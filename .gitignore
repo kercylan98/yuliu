@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+exports/
+coverage/
+*.db
+*.db-shm
+*.db-wal
+*.zip
+*.tsbuildinfo
+.env
+.DS_Store
+.taro/
+project.private.config.json

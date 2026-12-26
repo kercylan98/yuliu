@@ -1,0 +1,3118 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowDownLeft,
+  CalendarClock,
+  Copy,
+  CreditCard,
+  Eye,
+  EyeOff,
+  GitBranch,
+  Landmark,
+  Plus,
+  Repeat,
+  Trash2,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import {
+  D,
+  addMonths,
+  computeFinancingMonthlyPayment,
+  computeInvestmentRates,
+  diffDays,
+  normalizeAmountStages,
+  resolveEntryBranchMode,
+  type AmountStage,
+  type ConfirmedStatus,
+  type Entry,
+  type EntryBranchMode,
+  type EntryKind,
+  type FinancingPayload,
+  type IncomePayload,
+  type InvestmentOneoffEvent,
+  type InvestmentPayload,
+  type Ledger,
+  type LiabilityPayload,
+  type LiabilityPrepayment,
+  type OneoffMilestone,
+  type OneoffPayload,
+  type PrePeriod,
+  type RateStage,
+  type RecurringPayload,
+  type ReservePayload,
+  type RunSummary,
+} from '@yuliu/shared';
+import {
+  ENTRY_KIND_META,
+  INCOME_SUBKIND_OPTIONS,
+  fmtCompactMoney,
+  fmtMoney,
+} from '../../lib/format.js';
+import { DatePicker, MonthPicker } from '../common/DatePicker.js';
+import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
+import { RateStagesEditor } from '../common/RateStagesEditor.js';
+import { SegmentedTabs } from '../common/SegmentedTabs.js';
+import { Select } from '../common/Select.js';
+import {
+  AdvancedPlanSection,
+  AmountStagesEditor,
+  EntryMiniSparkline,
+  INCOME_STAGE_PRESETS,
+  INVESTMENT_CONTRIB_PRESETS,
+  InvestmentEventsEditor,
+  LIABILITY_STAGE_PRESETS,
+  LiabilityPrepaymentsEditor,
+  OneoffMilestonesEditor,
+  RECURRING_STAGE_PRESETS,
+} from './StageTimelineEditor.js';
+
+/** Smoothly animates vertical height changes via ResizeObserver (zero first-frame flash) */
+function SmoothHeightPanel({ children }: { children: ReactNode }) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | 'auto'>('auto');
+  const [animated, setAnimated] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    setHeight(el.scrollHeight);
+    const raf = requestAnimationFrame(() => setAnimated(true));
+    if (typeof ResizeObserver === 'undefined') {
+      return () => cancelAnimationFrame(raf);
+    }
+    const ro = new ResizeObserver(() => {
+      if (innerRef.current) {
+        setHeight(innerRef.current.scrollHeight);
+      }
+    });
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, []);
+
+  return (
+    <div
+      style={{
+        height: height === 'auto' ? 'auto' : `${height}px`,
+        transition: animated
+          ? 'height 240ms cubic-bezier(0.22, 1, 0.36, 1)'
+          : 'none',
+      }}
+      className="overflow-hidden"
+    >
+      <div ref={innerRef}>{children}</div>
+    </div>
+  );
+}
+
+interface PrePeriodEditorProps {
+  ledger: Ledger;
+  prePeriod: PrePeriod;
+  reserveEntry?: Entry | null;
+  saving: boolean;
+  disabled?: boolean;
+  onUpdateLedger: (patch: Partial<Ledger>) => void;
+  onUpdatePrePeriod: (patch: Partial<PrePeriod>) => void;
+  onUpdateReserve?: (amount: string, checkFrom: string) => void;
+  onClose: () => void;
+}
+
+export function PrePeriodEditor({
+  ledger,
+  prePeriod,
+  reserveEntry,
+  disabled,
+  onUpdateLedger,
+  onUpdatePrePeriod,
+  onUpdateReserve,
+  onClose,
+}: PrePeriodEditorProps) {
+  const reservePayload = reserveEntry?.payload as ReservePayload | undefined;
+  const [startingCash, setStartingCash] = useState(ledger.startingCash);
+  const [startDate, setStartDate] = useState(ledger.startDate);
+  const [horizonMonths, setHorizonMonths] = useState(String(ledger.horizonMonths));
+  const [preEndDate, setPreEndDate] = useState(prePeriod.endDate);
+  const [actualSpent, setActualSpent] = useState(prePeriod.actualSpent ?? '');
+  const [reserveAmt, setReserveAmt] = useState(reservePayload?.amount ?? '');
+  const [reserveCheckFrom, setReserveCheckFrom] = useState(
+    reservePayload?.checkFrom ?? ledger.startDate,
+  );
+  const [notes, setNotes] = useState(prePeriod.notes);
+
+  useEffect(() => {
+    setStartingCash(ledger.startingCash);
+    setStartDate(ledger.startDate);
+    setHorizonMonths(String(ledger.horizonMonths));
+  }, [ledger]);
+
+  useEffect(() => {
+    setPreEndDate(prePeriod.endDate);
+    setActualSpent(prePeriod.actualSpent ?? '');
+    setNotes(prePeriod.notes);
+  }, [prePeriod]);
+
+  useEffect(() => {
+    setReserveAmt(reservePayload?.amount ?? '');
+    setReserveCheckFrom(reservePayload?.checkFrom ?? ledger.startDate);
+  }, [reservePayload?.amount, reservePayload?.checkFrom, ledger.startDate]);
+
+  const days = Math.max(1, diffDays(startDate, preEndDate));
+
+  return (
+    <div className="flex h-full flex-col bg-[var(--surface)]">
+      <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        <h3 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
+          账本基准与备用金
+        </h3>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+        >
+          <X className="h-5 w-5 sm:h-4 sm:w-4" />
+        </button>
+      </div>
+
+      <div className="flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:text-xs">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="block">
+            <span className="text-zinc-500">起算日期</span>
+            <DatePicker
+              disabled={disabled}
+              value={startDate}
+              onChange={(v) => {
+                setStartDate(v);
+                onUpdateLedger({ startDate: v });
+                onUpdatePrePeriod({ startDate: v });
+              }}
+              className="mt-1.5 w-full"
+            />
+          </div>
+          <label className="block">
+            <span className="text-zinc-500">起算现金</span>
+            <input
+              type="number"
+              step="0.01"
+              disabled={disabled}
+              value={startingCash}
+              onChange={(e) => setStartingCash(e.target.value)}
+              onBlur={() => {
+                if (startingCash !== ledger.startingCash && startingCash !== '') {
+                  onUpdateLedger({ startingCash });
+                }
+              }}
+              className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+            />
+          </label>
+        </div>
+
+        <div className="rounded-xl bg-zinc-50 p-4 space-y-3 dark:bg-zinc-900/70">
+          <div className="font-semibold text-zinc-800 dark:text-zinc-200">
+            {`过渡期（起算至首薪日，共 ${days} 天）`}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="block">
+              <span className="text-zinc-500">首个发薪日</span>
+              <DatePicker
+                disabled={disabled}
+                value={preEndDate}
+                onChange={(v) => {
+                  setPreEndDate(v);
+                  onUpdatePrePeriod({ endDate: v });
+                }}
+                className="mt-1.5 w-full"
+              />
+            </div>
+            <label className="block">
+              <span className="text-zinc-500">过渡期日常花费</span>
+              <input
+                type="number"
+                step="0.01"
+                disabled={disabled}
+                placeholder="0"
+                value={actualSpent}
+                onChange={(e) => setActualSpent(e.target.value)}
+                onBlur={() => {
+                  const next = actualSpent.trim() === '' ? null : actualSpent.trim();
+                  if (next !== prePeriod.actualSpent) onUpdatePrePeriod({ actualSpent: next });
+                }}
+                className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+          </div>
+        </div>
+
+        {onUpdateReserve && (
+          <div className="rounded-xl bg-amber-50/60 p-4 space-y-3 dark:bg-amber-500/10">
+            <div className="font-semibold text-zinc-800 dark:text-zinc-200">
+              应急备用金（账户安全底线）
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-zinc-500">锁定金额</span>
+                <input
+                  type="number"
+                  step="100"
+                  placeholder="0"
+                  disabled={disabled}
+                  value={reserveAmt}
+                  onChange={(e) => setReserveAmt(e.target.value)}
+                  onBlur={() => onUpdateReserve(reserveAmt.trim() || '0', reserveCheckFrom)}
+                  className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </label>
+              <div className="block">
+                <span className="text-zinc-500">底线起始日</span>
+                <DatePicker
+                  disabled={disabled}
+                  value={reserveCheckFrom}
+                  onChange={(v) => {
+                    setReserveCheckFrom(v);
+                    onUpdateReserve(reserveAmt.trim() || '0', v);
+                  }}
+                  className="mt-1.5 w-full"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-2.5 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+              推演周期（6–360 个月）
+            </span>
+            <span className="text-xs text-zinc-400 tabular-nums">
+              {Number(horizonMonths) >= 12 && Number(horizonMonths) % 12 === 0
+                ? `${Number(horizonMonths) / 12} 年`
+                : `${horizonMonths} 个月`}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[6, 12, 24, 36, 60, 120, 180, 240, 360].map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  setHorizonMonths(String(m));
+                  onUpdateLedger({ horizonMonths: m });
+                }}
+                className={`btn-press rounded-lg px-2.5 py-1 text-xs font-medium tabular-nums ${
+                  Number(horizonMonths) === m
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {m >= 12 && m % 12 === 0 ? `${m / 12}年` : `${m}月`}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <label className="block">
+              <span className="text-zinc-500">自定义月数</span>
+              <input
+                type="number"
+                min={6}
+                max={360}
+                disabled={disabled}
+                value={horizonMonths}
+                onChange={(e) => setHorizonMonths(e.target.value)}
+                onBlur={() => {
+                  const n = Math.max(6, Math.min(360, Math.round(Number(horizonMonths) || 24)));
+                  setHorizonMonths(String(n));
+                  if (n !== ledger.horizonMonths) {
+                    onUpdateLedger({ horizonMonths: n });
+                  }
+                }}
+                className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+            <div className="flex items-end pb-2">
+              <label className="inline-flex items-center gap-2 text-zinc-600 dark:text-zinc-300">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100"
+                  disabled={disabled}
+                  checked={ledger.cashAdvanceConfig.enabled}
+                  onChange={(e) =>
+                    onUpdateLedger({
+                      cashAdvanceConfig: {
+                        ...ledger.cashAdvanceConfig,
+                        enabled: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                <span>缺口自动取现</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <label className="block">
+          <span className="text-zinc-500">备注</span>
+          <textarea
+            rows={2}
+            disabled={disabled}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            onBlur={() => {
+              if (notes !== prePeriod.notes) onUpdatePrePeriod({ notes });
+            }}
+            className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+interface EntryEditorProps {
+  entry: Entry;
+  firstMonthKey?: string;
+  ledger?: Ledger;
+  prePeriod?: PrePeriod;
+  runSummary?: RunSummary | null;
+  saving: boolean;
+  disabled?: boolean;
+  onUpdateEntry: (
+    entryId: string,
+    patch: Partial<Omit<Entry, 'payload'>> & { payload?: Record<string, unknown> },
+    immediate?: boolean,
+  ) => void;
+  onCloneEntry: (entry: Entry) => void;
+  onDeleteEntry?: (entry: Entry) => void;
+  onClose: () => void;
+}
+
+export function EntryEditor({
+  entry,
+  firstMonthKey,
+  ledger,
+  prePeriod,
+  runSummary,
+  disabled,
+  onUpdateEntry,
+  onCloneEntry,
+  onDeleteEntry,
+  onClose,
+}: EntryEditorProps) {
+  const [name, setName] = useState(entry.name);
+  const [source, setSource] = useState(entry.source);
+  const [notes, setNotes] = useState(entry.notes);
+  const [effectiveDate, setEffectiveDate] = useState(entry.effectiveDate ?? '');
+  const [endDate, setEndDate] = useState(entry.endDate ?? '');
+  const [altAmount, setAltAmount] = useState(entry.altAmount ?? '');
+  const [payload, setPayload] = useState<Record<string, unknown>>(
+    structuredClone(entry.payload as unknown as Record<string, unknown>),
+  );
+  const [newOverrideMonth, setNewOverrideMonth] = useState(firstMonthKey || '2027-02');
+  const [newOverrideVal, setNewOverrideVal] = useState('');
+
+  // Capture opening-time baseline summary for sticky bottom Live Impact Preview Bar
+  const baselineRef = useRef<{
+    entryId: string;
+    minAvail: string;
+    finalNetWorth: string;
+  } | null>(null);
+  if (runSummary && (!baselineRef.current || baselineRef.current.entryId !== entry.id)) {
+    baselineRef.current = {
+      entryId: entry.id,
+      minAvail: runSummary.globalMinAvailableBuffer,
+      finalNetWorth: runSummary.finalNetWorth ?? runSummary.finalBalance,
+    };
+  }
+
+  useEffect(() => {
+    setName(entry.name);
+    setSource(entry.source);
+    setNotes(entry.notes);
+    setEffectiveDate(entry.effectiveDate ?? '');
+    setEndDate(entry.endDate ?? '');
+    setAltAmount(entry.altAmount ?? '');
+    setPayload(structuredClone(entry.payload as unknown as Record<string, unknown>));
+  }, [entry]);
+
+  const patchPayload = (delta: Record<string, unknown>) => {
+    const next = { ...payload, ...delta };
+    setPayload(next);
+    onUpdateEntry(entry.id, { payload: next }, true);
+  };
+
+  const meta = ENTRY_KIND_META[entry.kind];
+  const branchMode: EntryBranchMode = resolveEntryBranchMode(entry);
+  const prob = entry.probability ?? 100;
+  const fallbackMonth = firstMonthKey || new Date().toISOString().slice(0, 7);
+
+  const previewEntry: Entry = {
+    ...entry,
+    payload: payload as unknown as Entry['payload'],
+  };
+
+  const liveDelta = (() => {
+    if (!runSummary || !baselineRef.current) return null;
+    const minDelta = D(runSummary.globalMinAvailableBuffer).minus(D(baselineRef.current.minAvail));
+    const nwNow = runSummary.finalNetWorth ?? runSummary.finalBalance;
+    const nwDelta = D(nwNow).minus(D(baselineRef.current.finalNetWorth));
+    if (minDelta.abs().lt(0.01) && nwDelta.abs().lt(0.01)) return null;
+    return {
+      minNow: runSummary.globalMinAvailableBuffer,
+      minDelta,
+      nwNow,
+      nwDelta,
+    };
+  })();
+
+  return (
+    <div className="flex h-full flex-col bg-[var(--surface)]">
+      <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 sm:text-[10px] dark:bg-zinc-800 dark:text-zinc-300">
+            {meta.short}
+          </span>
+          <h3 className="truncate text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
+            {entry.name}
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+        >
+          <X className="h-5 w-5 sm:h-4 sm:w-4" />
+        </button>
+      </div>
+
+      <div className="flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:text-xs">
+        {/* Quick Actions */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onCloneEntry(entry)}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 sm:text-[11px] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <Copy className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> 复制
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onUpdateEntry(entry.id, { isActive: !entry.isActive }, true)}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs sm:text-[11px] ${
+                entry.isActive
+                  ? 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                  : 'bg-rose-50 text-rose-700 font-medium dark:bg-rose-950/50 dark:text-rose-300'
+              }`}
+            >
+              {entry.isActive ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> 停用
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> 重新启用
+                </>
+              )}
+            </button>
+          </div>
+          {onDeleteEntry && !disabled && (
+            <button
+              type="button"
+              onClick={() => onDeleteEntry(entry)}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-rose-600 hover:bg-rose-50 sm:text-[11px] dark:hover:bg-rose-950/50"
+            >
+              <Trash2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> 删除
+            </button>
+          )}
+        </div>
+
+        {/* 3-Way Branch Mode Card: Certain / Choice (Do vs Skip) / Probability */}
+        {entry.kind !== 'reserve' && (
+          <div className="rounded-xl bg-zinc-50 p-4 space-y-2.5 dark:bg-zinc-900/70">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-200">
+                <GitBranch className="h-4 w-4 text-teal-700 sm:h-3.5 sm:w-3.5 dark:text-teal-400" />
+                <span>分支模式</span>
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
+                  branchMode === 'choice'
+                    ? 'bg-violet-50 text-violet-800 dark:bg-violet-500/20 dark:text-violet-300'
+                    : branchMode === 'probability'
+                      ? 'bg-teal-50 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300'
+                      : 'bg-zinc-200/70 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                }`}
+              >
+                {branchMode === 'choice'
+                  ? '做与不做 · 抉择'
+                  : branchMode === 'probability'
+                    ? `${prob}% 概率分支`
+                    : '100% 确定'}
+              </span>
+            </div>
+
+            <SegmentedTabs
+              variant="grid"
+              value={branchMode}
+              onChange={(nextMode) => {
+                if (disabled) return;
+                if (nextMode === 'certain') {
+                  onUpdateEntry(
+                    entry.id,
+                    { branchMode: 'certain', probability: 100, confirmedStatus: 'confirmed' },
+                    true,
+                  );
+                } else if (nextMode === 'choice') {
+                  onUpdateEntry(
+                    entry.id,
+                    { branchMode: 'choice', probability: 50, confirmedStatus: 'assumed' },
+                    true,
+                  );
+                } else {
+                  const nextP = prob >= 100 || prob <= 0 ? 50 : prob;
+                  onUpdateEntry(
+                    entry.id,
+                    { branchMode: 'probability', probability: nextP, confirmedStatus: 'assumed' },
+                    true,
+                  );
+                }
+              }}
+              items={[
+                {
+                  id: 'certain',
+                  label: '确定发生',
+                  activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                  activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                },
+                {
+                  id: 'choice',
+                  label: '做 / 不做',
+                  activeClass: 'bg-violet-600 shadow-2xs dark:bg-violet-500',
+                  activeTextClass: 'text-white',
+                },
+                {
+                  id: 'probability',
+                  label: '概率事件',
+                  activeClass: 'bg-teal-600 shadow-2xs dark:bg-teal-500',
+                  activeTextClass: 'text-white',
+                },
+              ]}
+            />
+
+            {branchMode === 'choice' && (
+              <div className="rounded-lg bg-violet-50/75 px-3 py-2 text-[11px] leading-relaxed text-violet-900 dark:bg-violet-500/15 dark:text-violet-200">
+                适合自主决定的选项（如买不买车、接不接项目）。系统将并行算出「做」与「不做」两条完整轨迹与差额，不做 50% 混合平均。
+              </div>
+            )}
+
+            {branchMode === 'probability' && (
+              <ProbabilitySlider
+                value={prob}
+                disabled={disabled}
+                onChange={(next) =>
+                  onUpdateEntry(
+                    entry.id,
+                    {
+                      branchMode: next >= 100 ? 'certain' : 'probability',
+                      probability: next,
+                      confirmedStatus: next >= 100 ? 'confirmed' : 'assumed',
+                    },
+                    true,
+                  )
+                }
+              />
+            )}
+
+            {branchMode !== 'certain' && (
+              <label className="block pt-1">
+                <span className="text-xs text-zinc-500 sm:text-[11px]">
+                  {branchMode === 'choice'
+                    ? '不做时的替代金额（默认 ¥0）'
+                    : '未发生时的备选金额（默认 ¥0）'}
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0"
+                  disabled={disabled}
+                  value={altAmount}
+                  onChange={(e) => setAltAmount(e.target.value)}
+                  onBlur={() =>
+                    onUpdateEntry(
+                      entry.id,
+                      { altAmount: altAmount.trim() === '' ? null : altAmount.trim() },
+                      true,
+                    )
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </label>
+            )}
+          </div>
+        )}
+
+        {/* Live In-Drawer Trajectory Mini Sparkline */}
+        {ledger && prePeriod && entry.kind !== 'reserve' && (
+          <EntryMiniSparkline entry={previewEntry} ledger={ledger} prePeriod={prePeriod} />
+        )}
+
+        {/* Kind-specific Core Fields */}
+        {entry.kind === 'income' && (() => {
+          const p = payload as unknown as IncomePayload;
+          const overrides = p.monthlyOverrides ?? {};
+          const unifiedStages = normalizeAmountStages(p.amountStages, p.growthStages);
+          const hasAdvanced =
+            unifiedStages.length > 0 ||
+            Object.keys(overrides).length > 0 ||
+            Boolean(p.startMonth || p.endMonth);
+          return (
+            <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              <div>
+                <div className="mb-1.5 text-zinc-500">收入类型</div>
+                <Select
+                  size="md"
+                  variant="bordered"
+                  className="w-full"
+                  disabled={disabled}
+                  value={p.subKind || 'salary'}
+                  onChange={(v) => patchPayload({ subKind: v })}
+                  options={INCOME_SUBKIND_OPTIONS.map((o) => ({
+                    value: o.value,
+                    label: o.label,
+                  }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">基础金额</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    disabled={disabled}
+                    value={p.amount ?? ''}
+                    onChange={(e) =>
+                      patchPayload({ amount: e.target.value === '' ? null : e.target.value })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div>
+                  <div className="mb-1.5 text-zinc-500">入账周期</div>
+                  <Select
+                    size="md"
+                    variant="bordered"
+                    className="w-full"
+                    disabled={disabled}
+                    value={p.frequency}
+                    onChange={(v) => patchPayload({ frequency: v })}
+                    options={[
+                      { value: 'monthly', label: '每月入账' },
+                      { value: 'quarterly', label: '每季入账' },
+                      { value: 'yearly', label: '每年入账' },
+                      { value: 'once', label: '单次入账' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {p.frequency !== 'once' ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    {p.frequency === 'yearly' ? (
+                      <label className="block">
+                        <span className="text-zinc-500">每年几月发放 (1–12)</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={12}
+                          disabled={disabled}
+                          value={p.payMonth ?? 12}
+                          onChange={(e) =>
+                            patchPayload({
+                              payMonth: Math.max(1, Math.min(12, Number(e.target.value) || 12)),
+                            })
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                    ) : p.frequency === 'quarterly' ? (
+                      <label className="block">
+                        <span className="text-zinc-500">季度首月 (1=1/4/7/10月, 3=3/6/9/12月)</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={3}
+                          disabled={disabled}
+                          value={p.payMonth ?? 3}
+                          onChange={(e) =>
+                            patchPayload({
+                              payMonth: Math.max(1, Math.min(3, Number(e.target.value) || 3)),
+                            })
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                    ) : null}
+                    <label className="block">
+                      <span className="text-zinc-500">入账日</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={31}
+                        disabled={disabled}
+                        value={p.dayOfMonth ?? 5}
+                        onChange={(e) =>
+                          patchPayload({ dayOfMonth: Number(e.target.value) || 5 })
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                  </div>
+
+                  <AdvancedPlanSection
+                    title="进阶规划（分阶段调薪 / 断档 / 单月覆写）"
+                    badge={
+                      unifiedStages.length > 0
+                        ? `${unifiedStages.length} 阶段`
+                        : Object.keys(overrides).length > 0
+                          ? `${Object.keys(overrides).length} 覆写`
+                          : null
+                    }
+                    defaultOpen={hasAdvanced}
+                  >
+                    <AmountStagesEditor
+                      stages={unifiedStages}
+                      baseAmount={p.amount ?? '10000'}
+                      disabled={disabled}
+                      title="多阶段收入计划（金额换挡 / 涨跌幅）"
+                      emptyHint="可设固定换挡金额（填 0 即停薪/退休）或按年/月比例涨跌"
+                      presets={INCOME_STAGE_PRESETS}
+                      onChange={(next) =>
+                        patchPayload({ amountStages: next, growthStages: undefined })
+                      }
+                    />
+
+                    <div className="grid grid-cols-2 gap-2.5 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800/80">
+                      <div className="block">
+                        <span className="text-[11px] text-zinc-500">起效月份（选填）</span>
+                        <MonthPicker
+                          size="sm"
+                          clearable
+                          disabled={disabled}
+                          value={p.startMonth ?? ''}
+                          onChange={(v) => patchPayload({ startMonth: v || null })}
+                          className="mt-1 w-full"
+                        />
+                      </div>
+                      <div className="block">
+                        <span className="text-[11px] text-zinc-500">终止月份（选填）</span>
+                        <MonthPicker
+                          size="sm"
+                          clearable
+                          disabled={disabled}
+                          value={p.endMonth ?? ''}
+                          onChange={(v) => patchPayload({ endMonth: v || null })}
+                          className="mt-1 w-full"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800">
+                      <div className="text-[11px] font-semibold text-zinc-500">
+                        指定单月金额覆写
+                      </div>
+                      {Object.entries(overrides).map(([mk, val]) => (
+                        <div key={mk} className="flex items-center gap-2">
+                          <span className="w-18 font-mono text-zinc-500">{mk}</span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            disabled={disabled}
+                            value={val}
+                            onChange={(e) =>
+                              patchPayload({
+                                monthlyOverrides: { ...overrides, [mk]: e.target.value },
+                              })
+                            }
+                            className="w-24 rounded-lg border border-zinc-200 bg-white px-2 py-1 tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => {
+                              const copy = { ...overrides };
+                              delete copy[mk];
+                              patchPayload({ monthlyOverrides: copy });
+                            }}
+                            className="rounded p-1 text-zinc-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <MonthPicker
+                          size="xs"
+                          disabled={disabled}
+                          value={newOverrideMonth}
+                          onChange={setNewOverrideMonth}
+                          className="w-28"
+                        />
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          placeholder="金额"
+                          disabled={disabled}
+                          value={newOverrideVal}
+                          onChange={(e) => setNewOverrideVal(e.target.value)}
+                          className="w-20 rounded-lg border border-zinc-200 bg-white px-2 py-1 tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => {
+                            if (!newOverrideMonth || !newOverrideVal) return;
+                            patchPayload({
+                              monthlyOverrides: {
+                                ...overrides,
+                                [newOverrideMonth]: newOverrideVal,
+                              },
+                            });
+                            setNewOverrideVal('');
+                          }}
+                          className="inline-flex items-center gap-0.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] text-white dark:bg-zinc-100 dark:text-zinc-900"
+                        >
+                          <Plus className="h-3 w-3" /> 添加
+                        </button>
+                      </div>
+                    </div>
+                  </AdvancedPlanSection>
+                </>
+              ) : (
+                <div className="block">
+                  <span className="text-zinc-500">到账日期</span>
+                  <DatePicker
+                    disabled={disabled}
+                    value={p.date ?? `${fallbackMonth}-05`}
+                    onChange={(v) => patchPayload({ date: v })}
+                    className="mt-1.5 w-full"
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {entry.kind === 'liability' && (() => {
+          const p = payload as unknown as LiabilityPayload;
+          const payStages = p.paymentStages ?? [];
+          const preps = p.prepayments ?? [];
+          return (
+            <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">每期月供</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    disabled={disabled}
+                    value={p.monthly ?? ''}
+                    onChange={(e) =>
+                      patchPayload({ monthly: e.target.value === '' ? null : e.target.value })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-zinc-500">剩余期数</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={360}
+                    disabled={disabled}
+                    value={p.remainingPeriods ?? ''}
+                    onChange={(e) =>
+                      patchPayload({
+                        remainingPeriods:
+                          e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="block">
+                  <span className="text-zinc-500">首期扣款月</span>
+                  <MonthPicker
+                    disabled={disabled}
+                    value={p.startMonth}
+                    onChange={(v) => patchPayload({ startMonth: v })}
+                    className="mt-1.5 w-full"
+                  />
+                </div>
+                <label className="block">
+                  <span className="text-zinc-500">每月扣款日</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={31}
+                    disabled={disabled}
+                    value={p.dayOfMonth ?? 5}
+                    onChange={(e) =>
+                      patchPayload({ dayOfMonth: Number(e.target.value) || 5 })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+
+              <AdvancedPlanSection
+                title="进阶规划（提前还本 / LPR 阶段月供调整）"
+                badge={
+                  preps.length + payStages.length > 0
+                    ? `${preps.length > 0 ? `${preps.length} 次还本` : ''}${preps.length > 0 && payStages.length > 0 ? ' · ' : ''}${payStages.length > 0 ? `${payStages.length} 阶段` : ''}`
+                    : null
+                }
+                defaultOpen={preps.length > 0 || payStages.length > 0}
+              >
+                <AmountStagesEditor
+                  stages={payStages}
+                  baseAmount={p.monthly ?? '3000'}
+                  disabled={disabled}
+                  title="阶段月供变化（如 LPR 重定价 / 宽限期）"
+                  emptyHint="默认各期月供一致；房贷/车贷利率调整时可设阶段月供"
+                  presets={LIABILITY_STAGE_PRESETS}
+                  onChange={(next) => patchPayload({ paymentStages: next })}
+                />
+                <LiabilityPrepaymentsEditor
+                  prepayments={preps}
+                  firstMonthKey={fallbackMonth}
+                  disabled={disabled}
+                  onChange={(next) => patchPayload({ prepayments: next })}
+                />
+              </AdvancedPlanSection>
+            </div>
+          );
+        })()}
+
+        {entry.kind === 'recurring' && (() => {
+          const p = payload as unknown as RecurringPayload;
+          const freq = p.frequency ?? 'monthly';
+          const unifiedStages = normalizeAmountStages(p.amountStages, p.growthStages);
+          const hasAdvanced =
+            unifiedStages.length > 0 ||
+            Boolean(p.adjustWithInflation) ||
+            Boolean(p.startMonth || p.endMonth);
+          return (
+            <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              {p.subKind === 'living' && (
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() =>
+                      patchPayload({ tierMode: 'low', amount: p.lowTierAmount ?? '1400' })
+                    }
+                    className={`flex-1 rounded-lg py-2 text-xs font-medium transition ${
+                      p.tierMode === 'low'
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-white text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                    }`}
+                  >
+                    低档 {fmtMoney(p.lowTierAmount ?? '1400')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() =>
+                      patchPayload({ tierMode: 'high', amount: p.highTierAmount ?? '2100' })
+                    }
+                    className={`flex-1 rounded-lg py-2 text-xs font-medium transition ${
+                      p.tierMode === 'high'
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-white text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                    }`}
+                  >
+                    高档 {fmtMoney(p.highTierAmount ?? '2100')}
+                  </button>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">
+                    {freq === 'yearly' ? '每年金额' : freq === 'quarterly' ? '每季金额' : '每月金额'}
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    disabled={disabled}
+                    value={p.amount ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? null : e.target.value;
+                      patchPayload({
+                        amount: val,
+                        ...(p.tierMode === 'low' ? { lowTierAmount: val } : {}),
+                        ...(p.tierMode === 'high' ? { highTierAmount: val } : {}),
+                      });
+                    }}
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div>
+                  <div className="mb-1.5 text-zinc-500">扣款周期</div>
+                  <Select
+                    size="md"
+                    variant="bordered"
+                    className="w-full"
+                    disabled={disabled}
+                    value={freq}
+                    onChange={(v) => patchPayload({ frequency: v })}
+                    options={[
+                      { value: 'monthly', label: '每月扣款' },
+                      { value: 'quarterly', label: '每季扣款' },
+                      { value: 'yearly', label: '每年扣款' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {freq === 'yearly' ? (
+                  <label className="block">
+                    <span className="text-zinc-500">每年几月扣款 (1–12)</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={12}
+                      disabled={disabled}
+                      value={p.chargeMonth ?? 1}
+                      onChange={(e) =>
+                        patchPayload({
+                          chargeMonth: Math.max(1, Math.min(12, Number(e.target.value) || 1)),
+                        })
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                ) : freq === 'quarterly' ? (
+                  <label className="block">
+                    <span className="text-zinc-500">季度首月 (1–3)</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={3}
+                      disabled={disabled}
+                      value={p.chargeMonth ?? 1}
+                      onChange={(e) =>
+                        patchPayload({
+                          chargeMonth: Math.max(1, Math.min(3, Number(e.target.value) || 1)),
+                        })
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                ) : null}
+                <label className="block">
+                  <span className="text-zinc-500">扣款日</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={31}
+                    disabled={disabled}
+                    value={p.dayOfMonth ?? 5}
+                    onChange={(e) =>
+                      patchPayload({ dayOfMonth: Number(e.target.value) || 5 })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+
+              <AdvancedPlanSection
+                title="进阶规划（阶段调价 / 通胀联动 / 起止月）"
+                badge={
+                  unifiedStages.length > 0
+                    ? `${unifiedStages.length} 阶段`
+                    : p.adjustWithInflation
+                      ? `通胀 +${p.inflationRateAnnual ?? '2.5'}%`
+                      : null
+                }
+                defaultOpen={hasAdvanced}
+              >
+                <AmountStagesEditor
+                  stages={unifiedStages}
+                  baseAmount={p.amount ?? '2000'}
+                  disabled={disabled}
+                  title="分阶段金额 / 涨跌幅（如房租续约、育儿阶段）"
+                  emptyHint="可设固定阶梯金额（0 即归零停付）或按比例随通胀增长"
+                  presets={RECURRING_STAGE_PRESETS}
+                  onChange={(next) =>
+                    patchPayload({
+                      amountStages: next,
+                      growthStages: undefined,
+                      adjustWithInflation: next.length > 0 ? false : p.adjustWithInflation,
+                    })
+                  }
+                />
+
+                {unifiedStages.length === 0 && (
+                  <div className="flex items-center justify-between gap-2 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800/80">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-teal-600"
+                        disabled={disabled}
+                        checked={Boolean(p.adjustWithInflation)}
+                        onChange={(e) =>
+                          patchPayload({
+                            adjustWithInflation: e.target.checked,
+                            inflationRateAnnual: p.inflationRateAnnual || '2.5',
+                          })
+                        }
+                      />
+                      <span>每年按通胀自动上调</span>
+                    </label>
+                    {p.adjustWithInflation && (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.5"
+                          disabled={disabled}
+                          value={p.inflationRateAnnual ?? '2.5'}
+                          onChange={(e) =>
+                            patchPayload({ inflationRateAnnual: e.target.value || '2.5' })
+                          }
+                          className="w-16 rounded-md border border-zinc-200 bg-white px-2 py-1 text-right text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                        <span className="text-[11px] text-zinc-400">%/年</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800/80">
+                  <div className="block">
+                    <span className="text-[11px] text-zinc-500">起效月份（选填）</span>
+                    <MonthPicker
+                      size="sm"
+                      clearable
+                      disabled={disabled}
+                      value={p.startMonth ?? ''}
+                      onChange={(v) => patchPayload({ startMonth: v || null })}
+                      className="mt-1 w-full"
+                    />
+                  </div>
+                  <div className="block">
+                    <span className="text-[11px] text-zinc-500">终止月份（选填）</span>
+                    <MonthPicker
+                      size="sm"
+                      clearable
+                      disabled={disabled}
+                      value={p.endMonth ?? ''}
+                      onChange={(v) => patchPayload({ endMonth: v || null })}
+                      className="mt-1 w-full"
+                    />
+                  </div>
+                </div>
+              </AdvancedPlanSection>
+            </div>
+          );
+        })()}
+
+        {entry.kind === 'oneoff' && (() => {
+          const p = payload as unknown as OneoffPayload;
+          const milestones = p.milestones ?? [];
+          const computedDefaultRepay = (() => {
+            const base = p.date ? addMonths(p.date.slice(0, 7), 1) : fallbackMonth;
+            return base < fallbackMonth ? fallbackMonth : base;
+          })();
+          return (
+            <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              <div>
+                <div className="mb-1.5 text-zinc-500">收入类型</div>
+                <Select
+                  size="md"
+                  variant="bordered"
+                  className="w-full"
+                  disabled={disabled}
+                  value={p.subKind || 'salary'}
+                  onChange={(v) => patchPayload({ subKind: v })}
+                  options={INCOME_SUBKIND_OPTIONS.map((o) => ({
+                    value: o.value,
+                    label: o.label,
+                  }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">金额</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    disabled={disabled}
+                    value={p.amount ?? ''}
+                    onChange={(e) =>
+                      patchPayload({ amount: e.target.value === '' ? null : e.target.value })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div className="block">
+                  <span className="text-zinc-500">发生日期</span>
+                  <DatePicker
+                    disabled={disabled}
+                    value={p.date ?? `${fallbackMonth}-05`}
+                    onChange={(v) => patchPayload({ date: v })}
+                    className="mt-1.5 w-full"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-5 pt-1 text-zinc-600 dark:text-zinc-300">
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100"
+                    disabled={disabled}
+                    checked={Boolean(p.useCreditCard)}
+                    onChange={(e) =>
+                      patchPayload({
+                        canUseCreditCard: e.target.checked || p.canUseCreditCard,
+                        useCreditCard: e.target.checked,
+                        creditCardRepayMonth: e.target.checked
+                          ? p.creditCardRepayMonth || computedDefaultRepay
+                          : null,
+                      })
+                    }
+                  />
+                  <span>刷卡支付</span>
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100"
+                    disabled={disabled}
+                    checked={Boolean(p.refundable)}
+                    onChange={(e) => patchPayload({ refundable: e.target.checked })}
+                  />
+                  <span>可退</span>
+                </label>
+              </div>
+              {p.useCreditCard && (
+                <div className="grid grid-cols-2 gap-3 animate-field-swap">
+                  <div className="block">
+                    <span className="text-zinc-500">还卡月份</span>
+                    <MonthPicker
+                      disabled={disabled}
+                      value={p.creditCardRepayMonth ?? computedDefaultRepay}
+                      onChange={(v) => patchPayload({ creditCardRepayMonth: v })}
+                      className="mt-1.5 w-full"
+                    />
+                  </div>
+                  <label className="block">
+                    <span className="text-zinc-500">还卡日</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={31}
+                      disabled={disabled}
+                      value={p.creditCardRepayDay ?? 5}
+                      onChange={(e) =>
+                        patchPayload({ creditCardRepayDay: Number(e.target.value) || 5 })
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                </div>
+              )}
+
+              <AdvancedPlanSection
+                title="进阶规划（分笔节点付款 / 远期价格浮幅）"
+                badge={
+                  milestones.length > 0
+                    ? `${milestones.length} 笔节点`
+                    : p.priceGrowthAnnual
+                      ? `调价 ${p.priceGrowthAnnual}%/年`
+                      : null
+                }
+                defaultOpen={milestones.length > 0 || Boolean(p.priceGrowthAnnual)}
+              >
+                <OneoffMilestonesEditor
+                  milestones={milestones}
+                  baseAmount={p.amount ?? '10000'}
+                  baseDate={p.date ?? `${fallbackMonth}-15`}
+                  priceGrowthAnnual={p.priceGrowthAnnual}
+                  disabled={disabled}
+                  onChangeMilestones={(next) => patchPayload({ milestones: next })}
+                  onChangePriceGrowth={(next) => patchPayload({ priceGrowthAnnual: next })}
+                />
+              </AdvancedPlanSection>
+            </div>
+          );
+        })()}
+
+        {entry.kind === 'financing' && (() => {
+          const p = payload as unknown as FinancingPayload;
+          const computedMp = computeFinancingMonthlyPayment(p);
+          const hasAdvanced = Boolean(
+            (p.repaymentMethod && p.repaymentMethod !== 'equal_installment') ||
+              p.annualInterestRate ||
+              (p.interestFreeMonths && p.interestFreeMonths > 0) ||
+              p.plannedSettlementMonth,
+          );
+          return (
+            <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">提款本金</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="100"
+                    disabled={disabled}
+                    value={p.principal ?? ''}
+                    onChange={(e) =>
+                      patchPayload({ principal: e.target.value === '' ? null : e.target.value })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-zinc-500">还款期数</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={360}
+                    disabled={disabled}
+                    value={p.periods ?? ''}
+                    onChange={(e) =>
+                      patchPayload({
+                        periods: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2.5 tabular-nums ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-700">
+                <span className="text-zinc-500">
+                  {p.repaymentMethod === 'interest_only'
+                    ? '前期月息'
+                    : p.repaymentMethod === 'equal_principal'
+                      ? '首期月供(递减)'
+                      : '配对月供'}
+                </span>
+                <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                  {fmtMoney(computedMp.toFixed(2))}/月
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="block">
+                  <span className="text-zinc-500">提款日</span>
+                  <DatePicker
+                    disabled={disabled}
+                    value={p.drawdownDate}
+                    onChange={(v) => patchPayload({ drawdownDate: v })}
+                    className="mt-1.5 w-full"
+                  />
+                </div>
+                <div className="block">
+                  <span className="text-zinc-500">首期还款月</span>
+                  <MonthPicker
+                    disabled={disabled}
+                    value={p.firstPaymentMonth}
+                    onChange={(v) => patchPayload({ firstPaymentMonth: v })}
+                    className="mt-1.5 w-full"
+                  />
+                </div>
+              </div>
+
+              <AdvancedPlanSection
+                title="进阶规划（还款方式 / 免息期 / 计划提前结清）"
+                badge={
+                  p.plannedSettlementMonth
+                    ? `${p.plannedSettlementMonth} 结清`
+                    : p.repaymentMethod === 'interest_only'
+                      ? '先息后本'
+                      : p.repaymentMethod === 'equal_principal'
+                        ? '等额本金'
+                        : null
+                }
+                defaultOpen={hasAdvanced}
+              >
+                <div>
+                  <div className="mb-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                    还款方式
+                  </div>
+                  <Select
+                    size="sm"
+                    variant="bordered"
+                    className="w-full"
+                    disabled={disabled}
+                    value={p.repaymentMethod ?? 'equal_installment'}
+                    onChange={(v) => patchPayload({ repaymentMethod: v })}
+                    options={[
+                      { value: 'equal_installment', label: '等额本息（每期月供固定）' },
+                      { value: 'equal_principal', label: '等额本金（本金固定、月供逐月递减）' },
+                      { value: 'interest_only', label: '先息后本（前期还息、末期还本）' },
+                    ]}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">年化利率 APR (%)</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.1"
+                      placeholder="如 4.5"
+                      disabled={disabled}
+                      value={p.annualInterestRate ?? ''}
+                      onChange={(e) =>
+                        patchPayload({
+                          annualInterestRate: e.target.value === '' ? null : e.target.value,
+                          ...(e.target.value !== ''
+                            ? { ratePerYuanNumerator: null, ratePerYuanDenominator: null }
+                            : {}),
+                        })
+                      }
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">前期免息月数</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={60}
+                      placeholder="0"
+                      disabled={disabled}
+                      value={p.interestFreeMonths ?? ''}
+                      onChange={(e) =>
+                        patchPayload({
+                          interestFreeMonths:
+                            e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)),
+                        })
+                      }
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                </div>
+                <div className="block">
+                  <span className="text-[11px] text-zinc-500">
+                    计划提前结清月份（选填 · 到月一次性清本并停后续月供）
+                  </span>
+                  <MonthPicker
+                    size="sm"
+                    clearable
+                    disabled={disabled}
+                    value={p.plannedSettlementMonth ?? ''}
+                    onChange={(v) => patchPayload({ plannedSettlementMonth: v || null })}
+                    className="mt-1 w-full"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 text-[11px] text-zinc-500">提前结清测算条款</div>
+                  <Select
+                    size="sm"
+                    variant="bordered"
+                    className="w-full"
+                    disabled={disabled}
+                    value={p.earlySettlement?.mode ?? 'linear_principal_waive_interest'}
+                    onChange={(v) =>
+                      patchPayload({
+                        earlySettlement: {
+                          ...(p.earlySettlement ?? { penaltyRate: '0' }),
+                          mode: v,
+                        },
+                      })
+                    }
+                    options={[
+                      { value: 'linear_principal_waive_interest', label: '还剩余本金、免未发生利息' },
+                      { value: 'equal_installment_irr', label: '等额本息摊销' },
+                      { value: 'full_remaining', label: '全额付清剩余本息' },
+                    ]}
+                  />
+                </div>
+              </AdvancedPlanSection>
+            </div>
+          );
+        })()}
+
+        {entry.kind === 'investment' && (() => {
+          const p = payload as unknown as InvestmentPayload;
+          const rates = computeInvestmentRates(p.returnRate, p.returnRatePeriod ?? 'annual');
+          const contribStages = p.contributionStages ?? [];
+          const retStages = p.returnStages ?? [];
+          const invEvents = p.oneoffEvents ?? [];
+          const advParts: string[] = [];
+          if (contribStages.length > 0) advParts.push(`投入${contribStages.length}阶段`);
+          if (retStages.length > 0) advParts.push(`收益${retStages.length}阶段`);
+          if (invEvents.length > 0) advParts.push(`${invEvents.length}事件`);
+          if (p.withdrawalMode && p.withdrawalMode !== 'none') advParts.push('含提取');
+          return (
+            <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">
+                    {p.frequency === 'yearly' ? '每年投入金额' : '每月定投金额'}
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="100"
+                    disabled={disabled}
+                    value={p.amount ?? ''}
+                    onChange={(e) =>
+                      patchPayload({ amount: e.target.value === '' ? null : e.target.value })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div>
+                  <div className="mb-1.5 text-zinc-500">投入周期</div>
+                  <Select
+                    size="md"
+                    variant="bordered"
+                    className="w-full"
+                    disabled={disabled}
+                    value={p.frequency ?? 'monthly'}
+                    onChange={(v) => patchPayload({ frequency: v })}
+                    options={[
+                      { value: 'monthly', label: '每月定投' },
+                      { value: 'yearly', label: '每年投入' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">预期收益率 (%)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.1"
+                    disabled={disabled}
+                    value={p.returnRate ?? '0'}
+                    onChange={(e) => patchPayload({ returnRate: e.target.value || '0' })}
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div>
+                  <div className="mb-1.5 text-zinc-500">收益率口径</div>
+                  <Select
+                    size="md"
+                    variant="bordered"
+                    className="w-full"
+                    disabled={disabled}
+                    value={p.returnRatePeriod ?? 'annual'}
+                    onChange={(v) => patchPayload({ returnRatePeriod: v })}
+                    options={[
+                      { value: 'annual', label: '年化 (%)' },
+                      { value: 'monthly', label: '月化 (%)' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg bg-violet-50/75 px-3 py-2 text-[11px] text-violet-800 tabular-nums dark:bg-violet-500/15 dark:text-violet-300">
+                <span>复利等效折算</span>
+                <span className="font-semibold">
+                  年化 {rates.effectiveAnnualRatePct}% · 月化 {rates.effectiveMonthlyRatePct}%
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">已有持仓本金 (选填)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="100"
+                    placeholder="0"
+                    disabled={disabled}
+                    value={p.initialPrincipal ?? ''}
+                    onChange={(e) =>
+                      patchPayload({
+                        initialPrincipal: e.target.value === '' ? null : e.target.value,
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-zinc-500">投资目标金额 (选填)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="1000"
+                    placeholder="如 200000"
+                    disabled={disabled}
+                    value={p.targetAmount ?? ''}
+                    onChange={(e) =>
+                      patchPayload({
+                        targetAmount: e.target.value === '' ? null : e.target.value,
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {p.frequency === 'yearly' ? (
+                  <label className="block">
+                    <span className="text-zinc-500">每年几月投入 (1-12)</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={12}
+                      disabled={disabled}
+                      value={p.investMonth ?? 1}
+                      onChange={(e) =>
+                        patchPayload({
+                          investMonth: Math.max(1, Math.min(12, Number(e.target.value) || 1)),
+                        })
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                ) : (
+                  <div className="block">
+                    <span className="text-zinc-500">开始定投月</span>
+                    <MonthPicker
+                      disabled={disabled}
+                      value={p.startMonth ?? fallbackMonth}
+                      onChange={(v) => patchPayload({ startMonth: v || null })}
+                      className="mt-1.5 w-full"
+                    />
+                  </div>
+                )}
+                <label className="block">
+                  <span className="text-zinc-500">每月扣款日</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={31}
+                    disabled={disabled}
+                    value={p.dayOfMonth ?? 10}
+                    onChange={(e) =>
+                      patchPayload({ dayOfMonth: Math.max(1, Math.min(31, Number(e.target.value) || 10)) })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+
+              <AdvancedPlanSection
+                title="进阶规划（阶梯定投 / 多阶段收益 / 冲击与提取）"
+                badge={advParts.length > 0 ? advParts.join(' · ') : null}
+                defaultOpen={advParts.length > 0 || Boolean(p.pauseWhenBelowReserve)}
+              >
+                <AmountStagesEditor
+                  stages={contribStages}
+                  baseAmount={p.amount ?? '2000'}
+                  disabled={disabled}
+                  title="定投投入额分阶段（阶梯加仓 / 暂停 / 递增）"
+                  emptyHint="可设置如：前 3 年每月 ¥2000 → 第 4 年起 ¥5000 → 第 11 年暂停(¥0)"
+                  presets={INVESTMENT_CONTRIB_PRESETS}
+                  onChange={(next) => patchPayload({ contributionStages: next })}
+                />
+
+                <div className="border-t border-zinc-200/70 pt-3 dark:border-zinc-800/80">
+                  <RateStagesEditor
+                    stages={retStages}
+                    disabled={disabled}
+                    defaultRate={p.returnRate || '8'}
+                    title="多阶段收益率（优先于上方单一收益率）"
+                    emptyHint="未配置阶段时按上方单一收益率复利；可添加多阶段应对不同市场周期"
+                    onChange={(next) => patchPayload({ returnStages: next })}
+                  />
+                </div>
+
+                <InvestmentEventsEditor
+                  events={invEvents}
+                  firstMonthKey={fallbackMonth}
+                  disabled={disabled}
+                  onChange={(next) => patchPayload({ oneoffEvents: next })}
+                />
+
+                {/* Cash-Reserve Safety Guard */}
+                <div className="border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-violet-600 dark:accent-violet-400"
+                      disabled={disabled}
+                      checked={Boolean(p.pauseWhenBelowReserve)}
+                      onChange={(e) => patchPayload({ pauseWhenBelowReserve: e.target.checked })}
+                    />
+                    <span>遇备用金缺口时自动暂停当月定投</span>
+                  </label>
+                </div>
+
+                {/* Withdrawal / Drawdown Phase */}
+                <div className="space-y-2.5 border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-zinc-700 sm:text-[11px] dark:text-zinc-200">
+                      后期提取回流现金（可选）
+                    </span>
+                    <Select
+                      size="sm"
+                      variant="bordered"
+                      className="w-[126px]"
+                      align="right"
+                      disabled={disabled}
+                      value={p.withdrawalMode ?? 'none'}
+                      onChange={(v) =>
+                        patchPayload({
+                          withdrawalMode: v,
+                          withdrawalStartMonth:
+                            v !== 'none' && !p.withdrawalStartMonth
+                              ? addMonths(fallbackMonth, 120)
+                              : p.withdrawalStartMonth,
+                          withdrawalRateAnnual:
+                            v === 'annual_pct' && !p.withdrawalRateAnnual
+                              ? '4'
+                              : p.withdrawalRateAnnual,
+                        })
+                      }
+                      options={[
+                        { value: 'none', label: '不提取' },
+                        { value: 'fixed', label: '每月固定提取' },
+                        { value: 'annual_pct', label: '按年化比例提取' },
+                      ]}
+                    />
+                  </div>
+                  {p.withdrawalMode && p.withdrawalMode !== 'none' && (
+                    <div className="animate-field-swap grid grid-cols-2 gap-3">
+                      <div className="block">
+                        <span className="text-zinc-500">提取起始月</span>
+                        <MonthPicker
+                          disabled={disabled}
+                          value={p.withdrawalStartMonth ?? addMonths(fallbackMonth, 120)}
+                          onChange={(v) => patchPayload({ withdrawalStartMonth: v })}
+                          className="mt-1.5 w-full"
+                        />
+                      </div>
+                      {p.withdrawalMode === 'fixed' ? (
+                        <label className="block">
+                          <span className="text-zinc-500">每月提取金额 (¥)</span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="100"
+                            placeholder="如 3000"
+                            disabled={disabled}
+                            value={p.withdrawalAmount ?? ''}
+                            onChange={(e) =>
+                              patchPayload({
+                                withdrawalAmount: e.target.value === '' ? null : e.target.value,
+                              })
+                            }
+                            className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                        </label>
+                      ) : (
+                        <label className="block">
+                          <span className="text-zinc-500">年化提取比例 (%)</span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="0.5"
+                            placeholder="如 4"
+                            disabled={disabled}
+                            value={p.withdrawalRateAnnual ?? '4'}
+                            onChange={(e) =>
+                              patchPayload({
+                                withdrawalRateAnnual: e.target.value === '' ? '4' : e.target.value,
+                              })
+                            }
+                            className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </AdvancedPlanSection>
+            </div>
+          );
+        })()}
+
+        {entry.kind === 'reserve' && (() => {
+          const p = payload as unknown as ReservePayload;
+          return (
+            <div className="grid grid-cols-2 gap-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              <label className="block">
+                <span className="text-zinc-500">锁定金额</span>
+                <input
+                  type="number"
+                  step="100"
+                  disabled={disabled}
+                  value={p.amount ?? ''}
+                  onChange={(e) =>
+                    patchPayload({ amount: e.target.value === '' ? null : e.target.value })
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </label>
+              <div className="block">
+                <span className="text-zinc-500">底线起始日</span>
+                <DatePicker
+                  disabled={disabled}
+                  value={p.checkFrom}
+                  onChange={(v) => patchPayload({ checkFrom: v })}
+                  className="mt-1.5 w-full"
+                />
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Collapsible Secondary Metadata */}
+        <details className="group border-t border-zinc-100 pt-3 dark:border-zinc-800">
+          <summary className="cursor-pointer list-none text-xs font-medium text-zinc-400 transition hover:text-zinc-700 sm:text-[11px] dark:hover:text-zinc-200">
+            更多设置（名称、生效区间、备注）
+          </summary>
+          <div className="mt-3 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-zinc-500">名称</span>
+                <input
+                  type="text"
+                  disabled={disabled}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onBlur={() => {
+                    if (name.trim() && name !== entry.name) {
+                      onUpdateEntry(entry.id, { name: name.trim() }, true);
+                    }
+                  }}
+                  className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </label>
+              <label className="block">
+                <span className="text-zinc-500">来源</span>
+                <input
+                  type="text"
+                  disabled={disabled}
+                  value={source}
+                  onChange={(e) => setSource(e.target.value)}
+                  onBlur={() => {
+                    if (source !== entry.source) onUpdateEntry(entry.id, { source }, true);
+                  }}
+                  className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="block">
+                <span className="text-zinc-500">生效日</span>
+                <DatePicker
+                  clearable
+                  disabled={disabled}
+                  value={effectiveDate}
+                  onChange={(v) => {
+                    setEffectiveDate(v);
+                    onUpdateEntry(entry.id, { effectiveDate: v || null }, true);
+                  }}
+                  className="mt-1.5 w-full"
+                />
+              </div>
+              <div className="block">
+                <span className="text-zinc-500">结束日</span>
+                <DatePicker
+                  clearable
+                  disabled={disabled}
+                  value={endDate}
+                  onChange={(v) => {
+                    setEndDate(v);
+                    onUpdateEntry(entry.id, { endDate: v || null }, true);
+                  }}
+                  className="mt-1.5 w-full"
+                />
+              </div>
+            </div>
+            <label className="block">
+              <span className="text-zinc-500">备注</span>
+              <textarea
+                rows={2}
+                disabled={disabled}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                onBlur={() => {
+                  if (notes !== entry.notes) onUpdateEntry(entry.id, { notes }, true);
+                }}
+                className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+          </div>
+        </details>
+      </div>
+
+      {/* Sticky Bottom Live Impact Preview Bar */}
+      {liveDelta && (
+        <div className="shrink-0 border-t border-zinc-200/80 bg-zinc-50/95 px-4 py-2.5 backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-900/95">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-semibold text-zinc-500 dark:text-zinc-400">
+              本次调整实时影响
+            </span>
+            <div className="flex flex-wrap items-center justify-end gap-1.5 tabular-nums">
+              {liveDelta.minDelta.abs().gte(0.01) && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 font-semibold ${
+                    liveDelta.minDelta.gt(0)
+                      ? 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300'
+                      : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                  }`}
+                >
+                  {`最低可花 ${liveDelta.minDelta.gt(0) ? '+' : ''}${fmtCompactMoney(liveDelta.minDelta.toNumber())}`}
+                </span>
+              )}
+              {liveDelta.nwDelta.abs().gte(0.01) && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 font-semibold ${
+                    liveDelta.nwDelta.gt(0)
+                      ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'
+                      : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                  }`}
+                >
+                  {`期末净资产 ${liveDelta.nwDelta.gt(0) ? '+' : ''}${fmtCompactMoney(liveDelta.nwDelta.toNumber())}`}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const MODAL_CATEGORIES: Array<{
+  kind: Exclude<EntryKind, 'reserve'>;
+  label: string;
+  short: string;
+  icon: typeof ArrowDownLeft;
+  activeClass: string;
+}> = [
+  {
+    kind: 'income',
+    label: '收入入账',
+    short: '收入',
+    icon: ArrowDownLeft,
+    activeClass: 'bg-teal-600 text-white shadow-xs dark:bg-teal-500 dark:text-zinc-950',
+  },
+  {
+    kind: 'recurring',
+    label: '日常固定',
+    short: '固定',
+    icon: Repeat,
+    activeClass: 'bg-zinc-900 text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-900',
+  },
+  {
+    kind: 'liability',
+    label: '分期还款',
+    short: '分期',
+    icon: CreditCard,
+    activeClass: 'bg-rose-600 text-white shadow-xs dark:bg-rose-500 dark:text-white',
+  },
+  {
+    kind: 'oneoff',
+    label: '单笔计划',
+    short: '单笔',
+    icon: CalendarClock,
+    activeClass: 'bg-amber-600 text-white shadow-xs dark:bg-amber-500 dark:text-zinc-950',
+  },
+  {
+    kind: 'financing',
+    label: '借贷周转',
+    short: '周转',
+    icon: Landmark,
+    activeClass: 'bg-indigo-600 text-white shadow-xs dark:bg-indigo-500 dark:text-white',
+  },
+  {
+    kind: 'investment',
+    label: '定投理财',
+    short: '定投',
+    icon: TrendingUp,
+    activeClass: 'bg-violet-600 text-white shadow-xs dark:bg-violet-500 dark:text-white',
+  },
+];
+
+export function NewEntryModal({
+  initialKind,
+  defaultDate,
+  firstMonthKey,
+  paydayDay = 5,
+  onCancel,
+  onCreate,
+}: {
+  initialKind: EntryKind;
+  defaultDate?: string;
+  firstMonthKey?: string;
+  paydayDay?: number;
+  onCancel: () => void;
+  onCreate: (input: {
+    kind: EntryKind;
+    name: string;
+    source: string;
+    isActive: boolean;
+    confirmedStatus: ConfirmedStatus;
+    branchMode?: EntryBranchMode;
+    probability?: number;
+    altAmount?: string | null;
+    effectiveDate: string | null;
+    endDate: string | null;
+    notes: string;
+    payload: Entry['payload'];
+  }) => Promise<void>;
+}) {
+  const safeInitial: Exclude<EntryKind, 'reserve'> =
+    initialKind === 'reserve' ? 'oneoff' : initialKind;
+  const baseDate = defaultDate || new Date().toISOString().slice(0, 10);
+  const effectiveFirstMonth = firstMonthKey || addMonths(baseDate.slice(0, 7), 1);
+  const defaultRepay = (() => {
+    const next = addMonths(baseDate.slice(0, 7), 1);
+    return next < effectiveFirstMonth ? effectiveFirstMonth : next;
+  })();
+
+  const [kind, setKind] = useState<Exclude<EntryKind, 'reserve'>>(safeInitial);
+  const [name, setName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [incomeSubKind, setIncomeSubKind] = useState<IncomePayload['subKind']>('salary');
+  const [incomeFreq, setIncomeFreq] = useState<'monthly' | 'quarterly' | 'yearly' | 'once'>('monthly');
+  const [recurringFreq, setRecurringFreq] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
+  const [anchorMonth, setAnchorMonth] = useState('12');
+  const [dayOfMonth, setDayOfMonth] = useState(String(paydayDay));
+  const [date, setDate] = useState(baseDate);
+  const [periods, setPeriods] = useState('12');
+  const [startMonth, setStartMonth] = useState(effectiveFirstMonth);
+  const [repayMonth, setRepayMonth] = useState(defaultRepay);
+  const [branchMode, setBranchMode] = useState<EntryBranchMode>('certain');
+  const [probability, setProbability] = useState(50);
+  const [altAmount, setAltAmount] = useState('');
+  const [useCreditCard, setUseCreditCard] = useState(false);
+
+  // Unified advanced planning state across all 6 types (collapsed by default for 3-second entry!)
+  const [incomeStages, setIncomeStages] = useState<AmountStage[]>([]);
+  const [recurringStages, setRecurringStages] = useState<AmountStage[]>([]);
+  const [recurringInf, setRecurringInf] = useState(false);
+  const [liabilityStages, setLiabilityStages] = useState<AmountStage[]>([]);
+  const [liabilityPreps, setLiabilityPreps] = useState<LiabilityPrepayment[]>([]);
+  const [oneoffMilestones, setOneoffMilestones] = useState<OneoffMilestone[]>([]);
+  const [oneoffPriceGrowth, setOneoffPriceGrowth] = useState<string | null>(null);
+  const [finMethod, setFinMethod] = useState<'equal_installment' | 'equal_principal' | 'interest_only'>('equal_installment');
+  const [finApr, setFinApr] = useState('');
+  const [finFreeMonths, setFinFreeMonths] = useState('');
+  const [finSettleMonth, setFinSettleMonth] = useState('');
+
+  // Investment / DCA state
+  const [invFreq, setInvFreq] = useState<'monthly' | 'yearly'>('monthly');
+  const [invMonth, setInvMonth] = useState('1');
+  const [invRate, setInvRate] = useState('8');
+  const [invRatePeriod, setInvRatePeriod] = useState<'annual' | 'monthly'>('annual');
+  const [invInitialPrincipal, setInvInitialPrincipal] = useState('');
+  const [invTargetAmount, setInvTargetAmount] = useState('');
+  const [invContribStages, setInvContribStages] = useState<AmountStage[]>([]);
+  const [invStages, setInvStages] = useState<RateStage[]>([]);
+  const [invEvents, setInvEvents] = useState<InvestmentOneoffEvent[]>([]);
+  const [invPauseGuard, setInvPauseGuard] = useState(true);
+  const [invWithdrawMode, setInvWithdrawMode] = useState<'none' | 'fixed' | 'annual_pct'>('none');
+  const [invWithdrawStart, setInvWithdrawStart] = useState(addMonths(effectiveFirstMonth, 120));
+  const [invWithdrawVal, setInvWithdrawVal] = useState('');
+
+  const invRatePreview = computeInvestmentRates(invRate || '0', invRatePeriod);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    const cleanAmt = amount.trim() === '' ? null : amount.trim();
+    const dayNum = Math.max(1, Math.min(31, Number(dayOfMonth) || paydayDay));
+    const ancNum = Math.max(1, Math.min(12, Number(anchorMonth) || 1));
+
+    let payload: Entry['payload'];
+    if (kind === 'income') {
+      payload = {
+        subKind: incomeSubKind,
+        amount: cleanAmt,
+        frequency: incomeFreq,
+        dayOfMonth: dayNum,
+        payMonth: incomeFreq === 'yearly' ? ancNum : incomeFreq === 'quarterly' ? Math.min(3, ancNum) : undefined,
+        date,
+        ...(incomeFreq !== 'once' && incomeStages.length > 0
+          ? { amountStages: incomeStages }
+          : {}),
+      };
+    } else if (kind === 'liability') {
+      payload = {
+        monthly: cleanAmt,
+        remainingPeriods: periods.trim() === '' ? null : Number(periods),
+        startMonth,
+        dayOfMonth: dayNum,
+        ...(liabilityStages.length > 0 ? { paymentStages: liabilityStages } : {}),
+        ...(liabilityPreps.length > 0 ? { prepayments: liabilityPreps } : {}),
+      };
+    } else if (kind === 'recurring') {
+      payload = {
+        subKind: 'other',
+        amount: cleanAmt,
+        frequency: recurringFreq,
+        chargeMonth: recurringFreq === 'yearly' ? ancNum : recurringFreq === 'quarterly' ? Math.min(3, ancNum) : undefined,
+        dayOfMonth: dayNum,
+        ...(recurringStages.length > 0 ? { amountStages: recurringStages } : {}),
+        ...(recurringStages.length === 0 && recurringInf
+          ? { adjustWithInflation: true, inflationRateAnnual: '2.5' }
+          : {}),
+      };
+    } else if (kind === 'oneoff') {
+      const safeRepay =
+        repayMonth && repayMonth >= effectiveFirstMonth ? repayMonth : effectiveFirstMonth;
+      payload = {
+        subKind: 'other',
+        amount: cleanAmt,
+        date,
+        canUseCreditCard: useCreditCard,
+        useCreditCard,
+        creditCardRepayMonth: useCreditCard ? safeRepay : null,
+        creditCardRepayDay: paydayDay,
+        refundable: false,
+        ...(oneoffMilestones.length > 0 ? { milestones: oneoffMilestones } : {}),
+        ...(oneoffPriceGrowth ? { priceGrowthAnnual: oneoffPriceGrowth } : {}),
+      };
+    } else if (kind === 'investment') {
+      payload = {
+        amount: cleanAmt,
+        frequency: invFreq,
+        dayOfMonth: dayNum,
+        investMonth: Math.max(1, Math.min(12, Number(invMonth) || 1)),
+        startMonth,
+        endMonth: null,
+        initialPrincipal: invInitialPrincipal.trim() === '' ? null : invInitialPrincipal.trim(),
+        returnRate: invRate.trim() === '' ? '0' : invRate.trim(),
+        returnRatePeriod: invRatePeriod,
+        ...(invContribStages.length > 0 ? { contributionStages: invContribStages } : {}),
+        ...(invStages.length > 0 ? { returnStages: invStages } : {}),
+        ...(invEvents.length > 0 ? { oneoffEvents: invEvents } : {}),
+        targetAmount: invTargetAmount.trim() === '' ? null : invTargetAmount.trim(),
+        pauseWhenBelowReserve: invPauseGuard,
+        withdrawalMode: invWithdrawMode,
+        withdrawalStartMonth: invWithdrawMode !== 'none' ? invWithdrawStart : null,
+        withdrawalAmount: invWithdrawMode === 'fixed' ? invWithdrawVal.trim() || null : null,
+        withdrawalRateAnnual:
+          invWithdrawMode === 'annual_pct' ? invWithdrawVal.trim() || '4' : null,
+      };
+    } else {
+      const hasCustomApr = finApr.trim() !== '';
+      payload = {
+        principal: cleanAmt,
+        periods: periods.trim() === '' ? null : Number(periods),
+        repaymentMethod: finMethod,
+        annualInterestRate: hasCustomApr ? finApr.trim() : null,
+        interestFreeMonths: finFreeMonths.trim() ? Math.max(0, Number(finFreeMonths)) : 0,
+        plannedSettlementMonth: finSettleMonth || null,
+        ratePerYuanNumerator: hasCustomApr ? null : '737.5',
+        ratePerYuanDenominator: hasCustomApr ? null : '15000',
+        monthlyPaymentOverride: null,
+        drawdownDate: date,
+        firstPaymentMonth: startMonth,
+        paymentDayOfMonth: paydayDay,
+        earlySettlement: { mode: 'linear_principal_waive_interest', penaltyRate: '0' },
+      };
+    }
+
+    const effectiveProb =
+      branchMode === 'certain' ? 100 : branchMode === 'choice' ? 50 : probability;
+    await onCreate({
+      kind,
+      name: name.trim(),
+      source: '',
+      isActive: true,
+      confirmedStatus: branchMode !== 'certain' || cleanAmt === null ? 'assumed' : 'confirmed',
+      branchMode,
+      probability: effectiveProb,
+      altAmount: branchMode !== 'certain' ? (altAmount.trim() || '0') : null,
+      effectiveDate: null,
+      endDate: null,
+      notes: '',
+      payload,
+    });
+  };
+
+  const namePlaceholder =
+    kind === 'income'
+      ? '如：月薪 / 项目奖金 / 年终奖 / 中奖 / 副业'
+      : kind === 'recurring'
+        ? '如：房租 / 餐饮交通 / 宽带'
+        : kind === 'liability'
+          ? '如：工行信用卡分期 / 车贷'
+          : kind === 'oneoff'
+            ? '如：春节红包 / 车险 / 旅游'
+            : kind === 'investment'
+              ? '如：沪深300定投 / 纳指ETF / 储蓄国债'
+              : '如：信用周转借款';
+
+  const amountLabel =
+    kind === 'financing'
+      ? '提款本金 (¥)'
+      : kind === 'liability'
+        ? '每期月供 (¥)'
+        : kind === 'investment'
+          ? invFreq === 'yearly'
+            ? '每年投入 (¥)'
+            : '每月定投 (¥)'
+          : kind === 'recurring' || (kind === 'income' && incomeFreq === 'monthly')
+            ? '每月金额 (¥)'
+            : '金额 (¥)';
+
+  return (
+    <div
+      onClick={onCancel}
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+    >
+      <form
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSubmit}
+        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[460px] sm:rounded-2xl"
+      >
+        {/* Mobile grab bar */}
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+        </div>
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 pt-3.5 pb-3 sm:pt-4">
+          <h3 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
+            记一笔
+          </h3>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          >
+            <X className="h-5 w-5 sm:h-4 sm:w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-4 text-sm sm:text-xs">
+          {/* Smooth Sliding 5-Category Segmented Selector */}
+          <div className="space-y-1.5">
+            <SegmentedTabs
+              variant="grid"
+              value={kind}
+              onChange={setKind}
+              items={MODAL_CATEGORIES.map((cat) => {
+                const Icon = cat.icon;
+                return {
+                  id: cat.kind,
+                  label: cat.short,
+                  icon: <Icon className="h-4 w-4 sm:h-3.5 sm:w-3.5" />,
+                  activeClass: cat.activeClass,
+                };
+              })}
+            />
+            <p className="px-0.5 text-xs text-zinc-400 sm:text-[11px] transition-opacity duration-150">
+              {ENTRY_KIND_META[kind].hint}
+            </p>
+          </div>
+
+          {/* Stable Core Fields (NEVER jump position across categories!) */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-zinc-500">项目名称 *</span>
+              <input
+                type="text"
+                required
+                autoFocus
+                placeholder={namePlaceholder}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base focus:border-zinc-400 focus:outline-none sm:rounded-lg sm:px-2.5 sm:py-2 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+            <label className="block">
+              <span className="text-zinc-500">{amountLabel}</span>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="输入金额"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold tabular-nums focus:border-zinc-400 focus:outline-none sm:rounded-lg sm:px-2.5 sm:py-2 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+          </div>
+
+          {/* Smooth Height-Morphing Category-Specific Panel */}
+          <SmoothHeightPanel>
+            <div
+              key={`${kind}-${incomeFreq}-${useCreditCard}-${invFreq}-${invRatePeriod}`}
+              className="animate-field-swap space-y-3 rounded-xl bg-zinc-50 p-3.5 dark:bg-zinc-900/70"
+            >
+              {kind === 'income' && (
+                <div className="space-y-3">
+                  <div>
+                    <div className="mb-1.5 text-zinc-500">收入类型</div>
+                    <Select
+                      size="md"
+                      variant="bordered"
+                      className="w-full"
+                      value={incomeSubKind}
+                      onChange={(v) => {
+                        const sub = v as IncomePayload['subKind'];
+                        setIncomeSubKind(sub);
+                        if (sub === 'windfall' || sub === 'rebate') setIncomeFreq('once');
+                        else if (sub === 'bonus') setIncomeFreq('yearly');
+                        else if (sub === 'salary') setIncomeFreq('monthly');
+                      }}
+                      options={INCOME_SUBKIND_OPTIONS.map((o) => ({
+                        value: o.value,
+                        label: o.label,
+                      }))}
+                    />
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 text-zinc-500">入账频率</div>
+                    <SegmentedTabs
+                      variant="grid"
+                      value={incomeFreq}
+                      onChange={setIncomeFreq}
+                      items={[
+                        {
+                          id: 'monthly',
+                          label: '每月',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                        {
+                          id: 'quarterly',
+                          label: '每季',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                        {
+                          id: 'yearly',
+                          label: '每年',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                        {
+                          id: 'once',
+                          label: '单次',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                      ]}
+                    />
+                  </div>
+
+                  {incomeFreq === 'once' ? (
+                    <div className="block">
+                      <span className="text-zinc-500">到账日期</span>
+                      <DatePicker
+                        value={date}
+                        onChange={setDate}
+                        className="mt-1.5 w-full"
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-3">
+                        {(incomeFreq === 'yearly' || incomeFreq === 'quarterly') && (
+                          <label className="block">
+                            <span className="text-zinc-500">
+                              {incomeFreq === 'yearly' ? '每年几月发放 (1–12)' : '季度首月 (1–3)'}
+                            </span>
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              max={incomeFreq === 'yearly' ? 12 : 3}
+                              value={anchorMonth}
+                              onChange={(e) => setAnchorMonth(e.target.value)}
+                              className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                            />
+                          </label>
+                        )}
+                        <label className="block">
+                          <span className="text-zinc-500">每月几号到账</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={31}
+                            value={dayOfMonth}
+                            onChange={(e) => setDayOfMonth(e.target.value)}
+                            className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                        </label>
+                      </div>
+
+                      <AdvancedPlanSection
+                        title="进阶规划（分阶段调薪 / 涨跌幅 · 可选）"
+                        badge={incomeStages.length > 0 ? `${incomeStages.length} 阶段` : null}
+                      >
+                        <AmountStagesEditor
+                          stages={incomeStages}
+                          baseAmount={amount || '10000'}
+                          presets={INCOME_STAGE_PRESETS}
+                          onChange={setIncomeStages}
+                        />
+                      </AdvancedPlanSection>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {kind === 'recurring' && (
+                <div className="space-y-3">
+                  <div>
+                    <div className="mb-1.5 text-zinc-500">扣款周期</div>
+                    <SegmentedTabs
+                      variant="grid"
+                      value={recurringFreq}
+                      onChange={setRecurringFreq}
+                      items={[
+                        {
+                          id: 'monthly',
+                          label: '每月',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                        {
+                          id: 'quarterly',
+                          label: '每季',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                        {
+                          id: 'yearly',
+                          label: '每年',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                      ]}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {recurringFreq !== 'monthly' && (
+                      <label className="block">
+                        <span className="text-zinc-500">
+                          {recurringFreq === 'yearly' ? '每年几月扣款 (1–12)' : '季度首月 (1–3)'}
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={recurringFreq === 'yearly' ? 12 : 3}
+                          value={anchorMonth}
+                          onChange={(e) => setAnchorMonth(e.target.value)}
+                          className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                    )}
+                    <label className="block">
+                      <span className="text-zinc-500">几号扣款</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={31}
+                        value={dayOfMonth}
+                        onChange={(e) => setDayOfMonth(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                  </div>
+
+                  <AdvancedPlanSection
+                    title="进阶规划（阶段调价 / 通胀联动 · 可选）"
+                    badge={
+                      recurringStages.length > 0
+                        ? `${recurringStages.length} 阶段`
+                        : recurringInf
+                          ? '通胀联动'
+                          : null
+                    }
+                  >
+                    <AmountStagesEditor
+                      stages={recurringStages}
+                      baseAmount={amount || '2000'}
+                      presets={RECURRING_STAGE_PRESETS}
+                      onChange={setRecurringStages}
+                    />
+                    {recurringStages.length === 0 && (
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-teal-600"
+                          checked={recurringInf}
+                          onChange={(e) => setRecurringInf(e.target.checked)}
+                        />
+                        <span>每年按通胀 (+2.5%) 自动递增</span>
+                      </label>
+                    )}
+                  </AdvancedPlanSection>
+                </div>
+              )}
+
+              {kind === 'liability' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <label className="block">
+                      <span className="text-zinc-500">剩余期数</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        value={periods}
+                        onChange={(e) => setPeriods(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                    <div className="block">
+                      <span className="text-zinc-500">首期扣款月</span>
+                      <MonthPicker
+                        value={startMonth}
+                        onChange={setStartMonth}
+                        className="mt-1.5 w-full"
+                      />
+                    </div>
+                    <label className="block">
+                      <span className="text-zinc-500">每月扣款日</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={31}
+                        value={dayOfMonth}
+                        onChange={(e) => setDayOfMonth(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                  </div>
+                  <AdvancedPlanSection
+                    title="进阶规划（提前还本 / 阶段月供 · 可选）"
+                    badge={
+                      liabilityPreps.length + liabilityStages.length > 0
+                        ? `${liabilityPreps.length + liabilityStages.length} 项`
+                        : null
+                    }
+                  >
+                    <AmountStagesEditor
+                      stages={liabilityStages}
+                      baseAmount={amount || '3000'}
+                      presets={LIABILITY_STAGE_PRESETS}
+                      onChange={setLiabilityStages}
+                    />
+                    <LiabilityPrepaymentsEditor
+                      prepayments={liabilityPreps}
+                      firstMonthKey={effectiveFirstMonth}
+                      onChange={setLiabilityPreps}
+                    />
+                  </AdvancedPlanSection>
+                </div>
+              )}
+
+              {kind === 'oneoff' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="block">
+                      <span className="text-zinc-500">发生日期</span>
+                      <DatePicker
+                        value={date}
+                        onChange={(nextDate) => {
+                          setDate(nextDate);
+                          const nextM = addMonths(nextDate.slice(0, 7), 1);
+                          setRepayMonth(nextM < effectiveFirstMonth ? effectiveFirstMonth : nextM);
+                        }}
+                        className="mt-1.5 w-full"
+                      />
+                    </div>
+                    <div className="flex items-end pb-2">
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100"
+                          checked={useCreditCard}
+                          onChange={(e) => setUseCreditCard(e.target.checked)}
+                        />
+                        <span>刷卡（下月还）</span>
+                      </label>
+                    </div>
+                  </div>
+                  {useCreditCard && (
+                    <div className="block">
+                      <span className="text-zinc-500">还卡月份</span>
+                      <MonthPicker
+                        value={repayMonth}
+                        onChange={setRepayMonth}
+                        className="mt-1.5 w-full"
+                      />
+                    </div>
+                  )}
+                  <AdvancedPlanSection
+                    title="进阶规划（分笔付款 / 远期调价 · 可选）"
+                    badge={oneoffMilestones.length > 0 ? `${oneoffMilestones.length} 笔` : null}
+                  >
+                    <OneoffMilestonesEditor
+                      milestones={oneoffMilestones}
+                      baseAmount={amount || '10000'}
+                      baseDate={date}
+                      priceGrowthAnnual={oneoffPriceGrowth}
+                      onChangeMilestones={setOneoffMilestones}
+                      onChangePriceGrowth={setOneoffPriceGrowth}
+                    />
+                  </AdvancedPlanSection>
+                </div>
+              )}
+
+              {kind === 'financing' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="block">
+                      <span className="text-zinc-500">提款日期</span>
+                      <DatePicker
+                        value={date}
+                        onChange={setDate}
+                        className="mt-1.5 w-full"
+                      />
+                    </div>
+                    <label className="block">
+                      <span className="text-zinc-500">还款期数</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        value={periods}
+                        onChange={(e) => setPeriods(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                    <div className="block">
+                      <span className="text-zinc-500">首期还款月</span>
+                      <MonthPicker
+                        value={startMonth}
+                        onChange={setStartMonth}
+                        className="mt-1.5 w-full"
+                      />
+                    </div>
+                  </div>
+
+                  <AdvancedPlanSection
+                    title="进阶规划（还款方式 / 年化利率 / 提前结清 · 可选）"
+                    badge={finSettleMonth ? `${finSettleMonth} 结清` : finMethod !== 'equal_installment' ? '自定义方式' : null}
+                  >
+                    <Select
+                      size="sm"
+                      variant="bordered"
+                      className="w-full"
+                      value={finMethod}
+                      onChange={(v) =>
+                        setFinMethod(v as 'equal_installment' | 'equal_principal' | 'interest_only')
+                      }
+                      options={[
+                        { value: 'equal_installment', label: '等额本息（每期月供固定）' },
+                        { value: 'equal_principal', label: '等额本金（月供逐月递减）' },
+                        { value: 'interest_only', label: '先息后本（末期还本）' },
+                      ]}
+                    />
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <label className="block">
+                        <span className="text-[11px] text-zinc-500">年化利率 APR (%)</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.1"
+                          placeholder="如 4.5"
+                          value={finApr}
+                          onChange={(e) => setFinApr(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11px] text-zinc-500">免息月数</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          placeholder="0"
+                          value={finFreeMonths}
+                          onChange={(e) => setFinFreeMonths(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                    </div>
+                    <div className="block">
+                      <span className="text-[11px] text-zinc-500">计划提前结清月（选填）</span>
+                      <MonthPicker
+                        size="sm"
+                        clearable
+                        value={finSettleMonth}
+                        onChange={setFinSettleMonth}
+                        className="mt-1 w-full"
+                      />
+                    </div>
+                  </AdvancedPlanSection>
+                </div>
+              )}
+
+              {kind === 'investment' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="mb-1.5 text-zinc-500">投入周期</div>
+                      <SegmentedTabs
+                        variant="grid"
+                        value={invFreq}
+                        onChange={setInvFreq}
+                        items={[
+                          {
+                            id: 'monthly',
+                            label: '每月定投',
+                            activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                            activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                          },
+                          {
+                            id: 'yearly',
+                            label: '每年投入',
+                            activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                            activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                          },
+                        ]}
+                      />
+                    </div>
+                    {invFreq === 'yearly' ? (
+                      <label className="block">
+                        <span className="text-zinc-500">每年几月投入</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={12}
+                          value={invMonth}
+                          onChange={(e) => setInvMonth(e.target.value)}
+                          className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                    ) : (
+                      <label className="block">
+                        <span className="text-zinc-500">每月几号扣款</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={31}
+                          value={dayOfMonth}
+                          onChange={(e) => setDayOfMonth(e.target.value)}
+                          className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="text-zinc-500">预期收益率 (%)</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.1"
+                        placeholder="如 8"
+                        value={invRate}
+                        onChange={(e) => setInvRate(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                    <div>
+                      <div className="mb-1.5 text-zinc-500">收益率口径</div>
+                      <SegmentedTabs
+                        variant="grid"
+                        value={invRatePeriod}
+                        onChange={setInvRatePeriod}
+                        items={[
+                          {
+                            id: 'annual',
+                            label: '年化 %',
+                            activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                            activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                          },
+                          {
+                            id: 'monthly',
+                            label: '月化 %',
+                            activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                            activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                          },
+                        ]}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-lg bg-violet-50/75 px-3 py-1.5 text-[11px] text-violet-800 tabular-nums dark:bg-violet-500/15 dark:text-violet-300">
+                    <span>复利折算</span>
+                    <span className="font-semibold">
+                      {`年化 ${invRatePreview.effectiveAnnualRatePct}% · 月化 ${invRatePreview.effectiveMonthlyRatePct}%`}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="text-zinc-500">已有持仓 (选填)</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="100"
+                        placeholder="0"
+                        value={invInitialPrincipal}
+                        onChange={(e) => setInvInitialPrincipal(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-zinc-500">投资目标 (选填)</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="1000"
+                        placeholder="如 200000"
+                        value={invTargetAmount}
+                        onChange={(e) => setInvTargetAmount(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                  </div>
+
+                  <AdvancedPlanSection
+                    title="进阶规划（阶梯投入 / 多阶段收益 / 冲击与提取 · 可选）"
+                    badge={
+                      invContribStages.length + invStages.length + invEvents.length > 0
+                        ? `${invContribStages.length + invStages.length + invEvents.length} 项`
+                        : null
+                    }
+                  >
+                    <AmountStagesEditor
+                      stages={invContribStages}
+                      baseAmount={amount || '2000'}
+                      title="定投投入额分阶段"
+                      presets={INVESTMENT_CONTRIB_PRESETS}
+                      onChange={setInvContribStages}
+                    />
+
+                    <div className="border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
+                      <RateStagesEditor
+                        stages={invStages}
+                        defaultRate={invRate || '8'}
+                        title="多阶段收益率"
+                        emptyHint="按阶段模拟牛熊周期收益率"
+                        onChange={setInvStages}
+                      />
+                    </div>
+
+                    <InvestmentEventsEditor
+                      events={invEvents}
+                      firstMonthKey={effectiveFirstMonth}
+                      onChange={setInvEvents}
+                    />
+
+                    <div className="space-y-2.5 border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-violet-600 dark:accent-violet-400"
+                          checked={invPauseGuard}
+                          onChange={(e) => setInvPauseGuard(e.target.checked)}
+                        />
+                        <span>遇备用金缺口时自动暂停当月定投</span>
+                      </label>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-zinc-500">后期提取回流（选填）</span>
+                        <Select
+                          size="sm"
+                          variant="bordered"
+                          className="w-[126px]"
+                          align="right"
+                          value={invWithdrawMode}
+                          onChange={(v) => {
+                            setInvWithdrawMode(v as 'none' | 'fixed' | 'annual_pct');
+                            if (v === 'annual_pct' && !invWithdrawVal) setInvWithdrawVal('4');
+                          }}
+                          options={[
+                            { value: 'none', label: '不提取' },
+                            { value: 'fixed', label: '每月固定提取' },
+                            { value: 'annual_pct', label: '按年化比例提取' },
+                          ]}
+                        />
+                      </div>
+
+                      {invWithdrawMode !== 'none' && (
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="block">
+                            <span className="text-zinc-500">提取起始月</span>
+                            <MonthPicker
+                              value={invWithdrawStart}
+                              onChange={setInvWithdrawStart}
+                              className="mt-1.5 w-full"
+                            />
+                          </div>
+                          <label className="block">
+                            <span className="text-zinc-500">
+                              {invWithdrawMode === 'fixed' ? '每月提取金额 (¥)' : '年化提取比例 (%)'}
+                            </span>
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              step={invWithdrawMode === 'fixed' ? '100' : '0.5'}
+                              placeholder={invWithdrawMode === 'fixed' ? '如 3000' : '如 4'}
+                              value={invWithdrawVal}
+                              onChange={(e) => setInvWithdrawVal(e.target.value)}
+                              className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  </AdvancedPlanSection>
+                </div>
+              )}
+            </div>
+          </SmoothHeightPanel>
+
+          {/* 3-Way Branch Mode: Certain / Choice (Do vs Skip) / Probability */}
+          <div className="rounded-xl bg-zinc-50 p-3.5 space-y-2.5 dark:bg-zinc-900/70">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-200">
+                <GitBranch className="h-4 w-4 text-teal-600 sm:h-3.5 sm:w-3.5 dark:text-teal-400" />
+                <span>分支模式</span>
+              </span>
+              <span
+                className={`font-bold tabular-nums ${
+                  branchMode === 'choice'
+                    ? 'text-violet-700 dark:text-violet-400'
+                    : branchMode === 'probability'
+                      ? 'text-teal-700 dark:text-teal-400'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                }`}
+              >
+                {branchMode === 'choice'
+                  ? '做与不做 · 抉择'
+                  : branchMode === 'probability'
+                    ? `${probability}% 概率分支`
+                    : '100% 确定'}
+              </span>
+            </div>
+
+            <SegmentedTabs
+              variant="grid"
+              value={branchMode}
+              onChange={(m) => {
+                setBranchMode(m);
+                if (m === 'probability' && (probability <= 0 || probability >= 100)) {
+                  setProbability(50);
+                }
+              }}
+              items={[
+                {
+                  id: 'certain',
+                  label: '确定发生',
+                  activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                  activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                },
+                {
+                  id: 'choice',
+                  label: '做 / 不做',
+                  activeClass: 'bg-violet-600 shadow-2xs dark:bg-violet-500',
+                  activeTextClass: 'text-white',
+                },
+                {
+                  id: 'probability',
+                  label: '概率事件',
+                  activeClass: 'bg-teal-600 shadow-2xs dark:bg-teal-500',
+                  activeTextClass: 'text-white',
+                },
+              ]}
+            />
+
+            {branchMode === 'choice' && (
+              <div className="rounded-lg bg-violet-50/75 px-2.5 py-1.5 text-[11px] text-violet-900 dark:bg-violet-500/15 dark:text-violet-200">
+                并行对比「做」与「不做」两条轨迹及差额，不做 50% 混合平均
+              </div>
+            )}
+
+            {branchMode === 'probability' && (
+              <ProbabilitySlider
+                value={probability}
+                onChange={(next) => {
+                  setProbability(next);
+                  if (next >= 100) setBranchMode('certain');
+                }}
+              />
+            )}
+
+            {branchMode !== 'certain' && (
+              <label className="block pt-0.5">
+                <span className="text-[11px] text-zinc-500">
+                  {branchMode === 'choice'
+                    ? '不做时的替代金额（默认 ¥0）'
+                    : '未发生时的备选金额（默认 ¥0）'}
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0"
+                  value={altAmount}
+                  onChange={(e) => setAltAmount(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </label>
+            )}
+          </div>
+        </div>
+
+        {/* Sticky Footer CTA */}
+        <div className="flex items-center justify-end gap-2.5 border-t border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="btn-press rounded-xl px-4 py-2.5 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-xs dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            className="btn-press flex-1 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 sm:flex-none sm:rounded-lg sm:px-4 sm:py-1.5 sm:text-xs dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+          >
+            保存条目
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

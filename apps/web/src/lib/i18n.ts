@@ -1,0 +1,3901 @@
+export type LangMode = 'zh-CN' | 'zh-TW' | 'en-US' | 'ja-JP' | 'ko-KR';
+
+export const LANGUAGE_OPTIONS: Array<{ id: LangMode; label: string; native: string }> = [
+  { id: 'zh-CN', label: '简体中文', native: '简体中文' },
+  { id: 'zh-TW', label: '繁體中文', native: '繁體中文' },
+  { id: 'en-US', label: 'English', native: 'English' },
+  { id: 'ja-JP', label: '日本語', native: '日本語' },
+  { id: 'ko-KR', label: '한국어', native: '한국어' },
+];
+
+export const DICT: Record<LangMode, Record<string, string>> = {
+  'zh-CN': {
+    brand: '预流',
+    navOverview: '总览',
+    navLedger: '账本',
+    navTimeline: '日历',
+    navTable: '明细',
+    navProfile: '我的',
+    navTools: '测算',
+    realLedger: '真实账本',
+    addEntry: '记一笔',
+    quickCmd: '快记',
+    shareData: '导出与分享',
+    settings: '偏好设置',
+    history: '历史版本',
+    reconciled: '已核平',
+    minSpendable: '最低可花余额',
+    safe: '安全',
+    belowReserve: '低于备用金',
+    probPanelTitle: '概率情景分支',
+    probSafetyRate: '达标安全概率',
+    probEmpty: '将任意条目的概率设为 1%–99%，即可在此实时拖拽推演分支走势',
+    probAllCertain: '当前均为确定项',
+    expectedLine: '加权期望',
+    optimisticLine: '乐观分支',
+    pessimisticLine: '悲观分支',
+    reserveLine: '备用金线',
+    turningPoints: '还款结束释放',
+    keyMilestones: '关键节点',
+    manageLedger: '管理账本',
+    newLedger: '新建账本',
+    importData: '导入数据',
+    loadDemo: '体验示例账本',
+    themeLight: '明亮',
+    themeDark: '暗黑',
+    themeSystem: '跟随系统',
+    powerSandboxTitle: '人生决策沙盘',
+    powerSandboxSub: '买车 / 裸辞 / 还贷vs投资',
+    powerStressTitle: '蒙特卡洛抗压体检',
+    powerStressSub: '500次波动胜率 · 断薪跑道',
+    powerCheckInTitle: '每月现实校准',
+    powerCheckInSub: '1分钟填余额 · 看蝴蝶效应',
+    powerPosterTitle: '生成脱敏海报',
+    powerPosterSub: '一键导出高清体检 PNG',
+  },
+  'zh-TW': {
+    brand: '預流',
+    navOverview: '總覽',
+    navLedger: '帳本',
+    navTimeline: '日曆',
+    navTable: '明細',
+    navProfile: '我的',
+    navTools: '測算',
+    realLedger: '真實帳本',
+    addEntry: '記一筆',
+    quickCmd: '快記',
+    shareData: '匯出與分享',
+    settings: '偏好設定',
+    history: '歷史版本',
+    reconciled: '已核平',
+    minSpendable: '最低可動用餘額',
+    safe: '安全',
+    belowReserve: '低於備用金',
+    probPanelTitle: '機率情境分支',
+    probSafetyRate: '達標安全機率',
+    probEmpty: '將任意項目的機率設為 1%–99%，即可在此即時拖曳推演分支走勢',
+    probAllCertain: '目前皆為確定項',
+    expectedLine: '加權期望',
+    optimisticLine: '樂觀分支',
+    pessimisticLine: '悲觀分支',
+    reserveLine: '備用金線',
+    turningPoints: '還款結束釋放',
+    keyMilestones: '關鍵節點',
+    manageLedger: '管理帳本',
+    newLedger: '新建帳本',
+    importData: '匯入資料',
+    loadDemo: '體驗範例帳本',
+    themeLight: '明亮',
+    themeDark: '暗黑',
+    themeSystem: '跟隨系統',
+    powerSandboxTitle: '人生決策沙盤',
+    powerSandboxSub: '買車 / 裸辭 / 還貸vs投資',
+    powerStressTitle: '蒙地卡羅抗壓健檢',
+    powerStressSub: '500次波動勝率 · 斷薪跑道',
+    powerCheckInTitle: '每月現實校準',
+    powerCheckInSub: '1分鐘填餘額 · 看蝴蝶效應',
+    powerPosterTitle: '產生脫敏海報',
+    powerPosterSub: '一鍵匯出高畫質健檢 PNG',
+  },
+  'en-US': {
+    brand: 'Yuliu',
+    navOverview: 'Overview',
+    navLedger: 'Ledger',
+    navTimeline: 'Calendar',
+    navTable: 'Table',
+    navProfile: 'Me',
+    navTools: 'Tools',
+    realLedger: 'Baseline',
+    addEntry: 'Add Entry',
+    quickCmd: 'Quick',
+    shareData: 'Export & Share',
+    settings: 'Settings',
+    history: 'History',
+    reconciled: 'Balanced',
+    minSpendable: 'Lowest Spendable',
+    safe: 'Safe',
+    belowReserve: 'Below Reserve',
+    probPanelTitle: 'Probability Branches',
+    probSafetyRate: 'Safety Odds',
+    probEmpty: 'Set any item probability between 1%–99% to drag & simulate branches live.',
+    probAllCertain: 'All items certain',
+    expectedLine: 'Expected',
+    optimisticLine: 'Optimistic',
+    pessimisticLine: 'Pessimistic',
+    reserveLine: 'Reserve Floor',
+    turningPoints: 'Debt Relief Milestones',
+    keyMilestones: 'Key Checkpoints',
+    manageLedger: 'Manage Ledger',
+    newLedger: 'New Ledger',
+    importData: 'Import Data',
+    loadDemo: 'Try Sample Ledger',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeSystem: 'System',
+    powerSandboxTitle: 'Decision Sandbox',
+    powerSandboxSub: 'Car / Sabbatical / Loan vs Invest',
+    powerStressTitle: 'Monte Carlo Stress Test',
+    powerStressSub: '500-path odds · Survival Runway',
+    powerCheckInTitle: 'Reality Check-In',
+    powerCheckInSub: '1-min balance sync · Butterfly effect',
+    powerPosterTitle: 'Checkup Poster',
+    powerPosterSub: 'Export private PNG card',
+  },
+  'ja-JP': {
+    brand: '予流 Yuliu',
+    navOverview: '概要',
+    navLedger: '家計簿',
+    navTimeline: 'カレンダー',
+    navTable: '明細表',
+    navProfile: 'マイページ',
+    navTools: '試算',
+    realLedger: 'ベースライン',
+    addEntry: '項目を追加',
+    quickCmd: 'クイック',
+    shareData: '共有・出力',
+    settings: '設定',
+    history: '履歴',
+    reconciled: '整合済',
+    minSpendable: '最低余剰キャッシュ',
+    safe: '安全',
+    belowReserve: '予備費割れ',
+    probPanelTitle: '確率シナリオ分岐',
+    probSafetyRate: '安全達成確率',
+    probEmpty: '項目の発生確率を 1%–99% に設定すると、ここで分岐をリアルタイム試算できます',
+    probAllCertain: 'すべて確定項目',
+    expectedLine: '加重期待値',
+    optimisticLine: '楽観シナリオ',
+    pessimisticLine: '悲観シナリオ',
+    reserveLine: '予備費ライン',
+    turningPoints: '返済完了による解放',
+    keyMilestones: '重要チェックポイント',
+    manageLedger: '帳簿を管理',
+    newLedger: '新規作成',
+    importData: 'インポート',
+    loadDemo: 'サンプルを試す',
+    themeLight: 'ライト',
+    themeDark: 'ダーク',
+    themeSystem: 'システム',
+    powerSandboxTitle: '人生決断サンドボックス',
+    powerSandboxSub: '購入 / 休職 / 繰上返済vs投資',
+    powerStressTitle: 'モンテカルロ耐久診断',
+    powerStressSub: '500回変動勝率・生存日数',
+    powerCheckInTitle: '月次残高キャリブレーション',
+    powerCheckInSub: '1分で実績同期・将来への影響',
+    powerPosterTitle: '診断ポスター出力',
+    powerPosterSub: '金額非表示の PNG カード保存',
+  },
+  'ko-KR': {
+    brand: '예류 Yuliu',
+    navOverview: '개요',
+    navLedger: '가계부',
+    navTimeline: '캘린더',
+    navTable: '명세표',
+    navProfile: '마이',
+    navTools: '시뮬레이션',
+    realLedger: '기준 원장',
+    addEntry: '항목 추가',
+    quickCmd: '빠른입력',
+    shareData: '내보내기·공유',
+    settings: '환경설정',
+    history: '기록',
+    reconciled: '검증완료',
+    minSpendable: '최저 가용현금',
+    safe: '안전',
+    belowReserve: '비상금 미달',
+    probPanelTitle: '확률 시나리오 분기',
+    probSafetyRate: '안전 달성 확률',
+    probEmpty: '항목 확률을 1%–99%로 설정하면 여기서 분기 추이를 실시간 시뮬레이션합니다',
+    probAllCertain: '모두 확정 항목',
+    expectedLine: '가중 기댓값',
+    optimisticLine: '낙관 분기',
+    pessimisticLine: '비관 분기',
+    reserveLine: '비상금 기준선',
+    turningPoints: '할부 종료 여력 확보',
+    keyMilestones: '주요 체크포인트',
+    manageLedger: '원장 관리',
+    newLedger: '새 원장',
+    importData: '데이터 가져오기',
+    loadDemo: '샘플 원장 체험',
+    themeLight: '라이트',
+    themeDark: '다크',
+    themeSystem: '시스템',
+    powerSandboxTitle: '인생 결정 샌드박스',
+    powerSandboxSub: '차량·주택 / 휴직 / 상환vs투자',
+    powerStressTitle: '몬테카를로 스트레스 진단',
+    powerStressSub: '500회 변동 승률 · 생존 일수',
+    powerCheckInTitle: '월간 현실 잔액 보정',
+    powerCheckInSub: '1분 잔액 입력 · 나비효과 확인',
+    powerPosterTitle: '진단 포스터 생성',
+    powerPosterSub: '금액 비공개 PNG 카드 저장',
+  },
+};
+
+// [zh-TW, en-US, ja-JP, ko-KR]
+type Quad = [string, string, string, string];
+
+const EXACT_PHRASES: Record<string, Quad> = {
+  // ===== 1. Core Shell, Nav, Buttons, Common =====
+  '预流': ['預流', 'Yuliu', '予流 Yuliu', '예류 Yuliu'],
+  '总览': ['總覽', 'Overview', '概要', '개요'],
+  '概览': ['概覽', 'Overview', '概要', '개요'],
+  '账本': ['帳本', 'Ledger', '家計簿', '가계부'],
+  '日历': ['日曆', 'Calendar', 'カレンダー', '캘린더'],
+  '明细': ['明細', 'Table', '明細表', '명세표'],
+  '测算': ['測算', 'Tools', '試算', '시뮬레이션'],
+  '我的': ['我的', 'Me', 'マイ', '마이'],
+  '记一笔': ['記一筆', 'Add Entry', '追加', '추가'],
+  '快记': ['快記', 'Quick', 'クイック', '빠른입력'],
+  '已核平': ['已核平', 'Balanced', '整合済', '검증완료'],
+  '各期收支已核平': ['各期收支已核平', 'All periods reconciled', '全期間収支整合済', '전 기간 수지 검증완료'],
+  '账目异常': ['帳目異常', 'Balance mismatch', '整合エラー', '잔액 불일치'],
+  '改动影响明细': ['改動影響明細', 'Impact Details', '変更影響の詳細', '변경 영향 상세'],
+  '变化明细': ['變化明細', 'Changes', '変更明細', '변동 상세'],
+  '撤销本次修改': ['撤銷本次修改', 'Undo Edit', '変更を元に戻す', '이번 수정 취소'],
+  '已更新': ['已更新', 'Updated', '更新済', '업데이트됨'],
+  '待确认': ['待確認', 'Assumed', '仮定', '가정'],
+  '确定': ['確定', 'Confirmed', '確定', '확정'],
+  '已确认': ['已確認', 'Confirmed', '確定済', '확인됨'],
+  '设为确定': ['設為確定', 'Mark Confirmed', '確定にする', '확정으로 설정'],
+  '待确认金额或到账时间': ['待確認金額或到帳時間', 'Amount or timing to be confirmed', '金額または入金時期が未確定', '금액 또는 입금 시점 미확정'],
+  '知道了': ['知道了', 'Got it', '了解', '확인'],
+  '按年': ['按年', 'Annual', '年率', '연율'],
+  '按月': ['按月', 'Monthly', '月率', '월율'],
+  '导入保存': ['匯入儲存', 'Save Copy', '保存', '저장'],
+  '退出': ['退出', 'Exit', '終了', '종료'],
+  '覆盖当前': ['覆蓋目前', 'Replace', '上書き', '덮어쓰기'],
+  '基准': ['基準', 'Baseline', '基準', '기준'],
+  '应用': ['套用', 'Apply', '適用', '적용'],
+  '剩': ['剩', 'Left', '残', '잔여'],
+  '期': ['期', 'mo', '回', '회'],
+  '借 ¥': ['借 ¥', 'Loan', '借入', '대출'],
+  '投 ¥': ['投 ¥', 'DCA', '積立', '적립'],
+  '方案 A（还贷）': ['方案 A（還貸）', 'Option A (Prepay)', '案A（繰上返済）', '안 A (중도상환)'],
+  '写入后仍支持 Ctrl+Z 一键撤销': ['寫入後仍支援 Ctrl+Z 一鍵撤銷', 'Still supports 1-click Undo (Ctrl+Z) after applying', '反映後も Ctrl+Z でいつでも元に戻せます', '적용 후에도 Ctrl+Z로 즉시 실행 취소 가능'],
+  '只需填今天账户实际余额，即刻看见偏差与对未来目标的蝴蝶效应': ['只需填今天帳戶實際餘額，即刻看見偏差與對未來目標的蝴蝶效應', 'Enter your real cash balance today to see drift & its butterfly effect on future goals.', '今日の実際の現金残高を入れるだけで、予定とのズレと将来への波及効果を即座に表示。', '오늘 실제 현금 잔액만 입력하면 예상과의 차이 및 미래 목표에 미치는 나비효과를 즉시 확인합니다.'],
+  '对投资目标影响：预计': ['對投資目標影響：預計', 'Impact on investment goal: est.', '投資目標への影響：約', '투자 목표 영향: 예상'],
+  '多账本横向对比': ['多帳本橫向對比', 'Compare Ledgers Side-by-Side', '複数帳簿の比較', '다중 원장 가로 비교'],
+  '总净资产轨迹': ['總淨資產軌跡', 'Net Worth Trajectory', '純資産推移', '총순자산 추이'],
+  '现金余额轨迹': ['現金餘額軌跡', 'Cash Balance Trajectory', '現金残高推移', '현금 잔액 추이'],
+  '本月无现金变动流水，余额保持不变': ['本月無現金變動流水，餘額保持不變', 'No cashflow events this month; balance unchanged.', '今月は入出金がなく、残高は変わりません。', '이번 달 현금 변동이 없어 잔액이 유지됩니다.'],
+  '低于备用线': ['低於備用線', 'Below Reserve', '予備費割れ', '비상금 미달'],
+  '账本基准与备用金': ['帳本基準與備用金', 'Baseline & Emergency Reserve', '初期設定と予備費', '원장 기준 및 비상금'],
+  '应急备用金（账户安全底线）': ['應急備用金（帳戶安全底線）', 'Emergency Reserve (Safety Floor)', '緊急予備費（安全ライン）', '비상금 (계좌 안전 마지노선)'],
+  '推演周期（6–360 个月）': ['推演週期（6–360 個月）', 'Projection Horizon (6–360 mo)', '予測期間（6〜360ヶ月）', '예측 기간 (6~360개월)'],
+  '未发生时的备选金额（默认 ¥0）': ['未發生時的備選金額（預設 0）', 'Fallback amount if it does not happen (default 0)', '発生しない場合の代替金額（既定 0）', '미발생 시 대체 금액 (기본 0)'],
+  '还款方式': ['還款方式', 'Repayment Method', '返済方式', '상환 방식'],
+  '计划提前结清月份（选填 · 到月一次性清本并停后续月供）': ['計畫提前結清月份（選填 · 到月一次性清本並停後續月供）', 'Planned Payoff Month (Opt. — clears balance & stops payments)', '繰上完済予定月（任意・一括返済で以降停止）', '중도완납 예정월 (선택 · 일시 상환 후 월납 종료)'],
+  '后期提取回流现金（可选）': ['後期提取回流現金（可選）', 'Post-Accumulation Drawdown (Opt.)', '後期取崩し（任意）', '후기 인출 회수 (선택)'],
+  '单次加仓 / 赎回 / 市场波动事件': ['單次加倉 / 贖回 / 市場波動事件', 'One-Off Top-Up / Redeem / Market Shock', 'スポット買付・取崩・市場ショック', '일시 추가매수 / 환매 / 시장 충격'],
+  '+ 加仓': ['+ 加倉', '+ Top-Up', '+ 追加買付', '+ 추가매수'],
+  '+ 赎回': ['+ 贖回', '+ Redeem', '+ 一部取崩', '+ 일부 환매'],
+  '+ 价格冲击%': ['+ 價格衝擊%', '+ Crash %', '+ 市場変動%', '+ 가격 충격%'],
+  '可模拟某月追加一笔奖金、临时赎回用钱，或测试熊市突然回撤 -25% 时的资产抗压度': ['可模擬某月追加一筆獎金、臨時贖回用錢，或測試熊市突然回撤 -25% 時的資產抗壓度', 'Simulate lump-sum bonuses, partial withdrawals, or a sudden -25% bear market drop.', 'ボーナス追加買付、臨時取崩し、-25%の下落ショック耐性を試算できます。', '보너스 추가매수, 임시 환매 또는 -25% 하락장 충격 내구도를 시뮬레이션합니다.'],
+  '计划提前还本（缩期数 / 降月供）': ['計畫提前還本（縮期數 / 降月供）', 'Planned Prepayments (Shorter Term / Lower Payment)', '繰上返済計画（期間短縮・返済軽減）', '중도상환 계획 (기간 단축 / 월납 축소)'],
+  '指定某月额外偿还一笔本金，自动计算缩短剩余期数或降低后续月供': ['指定某月額外償還一筆本金，自動計算縮短剩餘期數或降低後續月供', 'Add an extra principal payment in any month to shorten term or cut monthly payments.', '指定月に元本を繰上返済し、期間短縮や月額軽減を自動計算します。', '특정 월에 원금을 추가 상환해 남은 기간 단축 또는 월납 축소를 자동 계산합니다.'],
+  '月供不变 · 缩短剩余期数': ['月供不變 · 縮短剩餘期數', 'Same payment · Shorten term', '月額維持・期間短縮', '월납 유지 · 기간 단축'],
+  '期数不变 · 降低后续月供': ['期數不變 · 降低後續月供', 'Same term · Lower payment', '期間維持・月額軽減', '기간 유지 · 월납 축소'],
+  '分笔付款节点（定金 / 中期 / 尾款）': ['分筆付款節點（訂金 / 中期 / 尾款）', 'Split Payment Milestones (Deposit / Mid / Final)', '分割払マイルストーン（手付・中間・残金）', '분할 결제 단계 (계약금 / 중도금 / 잔금)'],
+  '装修、购车、婚礼等大额支出可拆为多笔按日期扣款，仍归在同一条目下管理': ['裝修、購車、婚禮等大額支出可拆為多筆按日期扣款，仍歸在同一項目下管理', 'Split major purchases (home, car, wedding) across dated milestones under one entry.', 'リフォーム・車・結婚などの大口支出を複数日に分けて1項目で管理できます。', '인테리어·차량·결혼 등 대형 지출을 날짜별로 나누어 하나의 항목으로 관리합니다.'],
+  '远期价格年化变动 %（选填）': ['遠期價格年化變動 %（選填）', 'Annual Future Price Change % (Opt.)', '将来の年間価格変動 %（任意）', '미래 연간 가격 변동률 % (선택)'],
+  '快捷键 Ctrl/⌘+K 随时唤起 · 全程本地解析，零延迟生成现金流条目': ['快捷鍵 Ctrl/⌘+K 隨時喚起 · 全程本地解析，零延遲產生現金流項目', 'Press Ctrl/⌘+K anytime · 100% local parsing with instant entry generation', 'Ctrl/⌘+K でいつでも起動・完全ローカル解析で即座に項目生成', 'Ctrl/⌘+K로 언제든 실행 · 100% 로컬 분석으로 즉시 항목 생성'],
+  '账单 CSV 仅在你的浏览器内存中聚类分析，绝不上传任何云端服务器，自动兼容 UTF-8 与 GBK 编码。': ['帳單 CSV 僅在你的瀏覽器記憶體中聚類分析，絕不上傳任何雲端伺服器，自動相容 UTF-8 與 GBK 編碼。', 'CSV statements are analyzed purely inside your browser memory—never uploaded to any server. Supports UTF-8 & GBK.', 'CSV 明細はブラウザ内のみで解析され、外部サーバーへ一切送信されません（UTF-8/GBK 自動対応）。', 'CSV 거래내역은 브라우저 메모리에서만 분석되며 외부 서버로 전송되지 않습니다 (UTF-8/GBK 자동 지원).'],
+  '先记下第一笔收入或支出': ['先記下第一筆收入或支出', 'Add your first income or expense', '最初の収入・支出を登録しましょう', '첫 수입 또는 지출을 먼저 입력하세요'],
+  '各月结余明细': ['各月結餘明細', 'Monthly Balance Breakdown', '月別収支明細', '월별 수지 상세'],
+  '添加收支条目后，这里会按日期展示每日进出账流水': ['新增收支項目後，這裡會按日期展示每日進出帳流水', 'Add entries to inspect daily cashflow events chronologically here.', '項目を追加すると、ここに日別の入出金履歴が表示されます。', '항목을 추가하면 날짜별 입출금 내역이 여기에 표시됩니다.'],
+  '暂无支出或定投结构数据，记下支出或定投后自动展示资金去向占比': ['暫無支出或定投結構資料，記下支出或定投後自動展示資金去向佔比', 'No expense or DCA data yet. Add outflows or investments to see allocation.', '支出・積立データがありません。登録すると支出構成グラフが表示されます。', '지출·적립 데이터가 없습니다. 항목을 추가하면 지출 구성이 표시됩니다.'],
+  '创建后进入账本自由增删改任意条目，不影响真实账本': ['建立後進入帳本自由增刪改任意項目，不影響真實帳本', 'Edit any entry freely inside the new scenario without affecting your baseline ledger.', '作成後、基準帳簿に影響せず自由に項目を編集できます。', '생성 후 기준 원장에 영향 없이 모든 항목을 자유롭게 편집할 수 있습니다.'],
+  '创建并自由编辑 →': ['建立並自由編輯 →', 'Create & Edit →', '作成して編集 →', '생성 후 편집 →'],
+  '直接像聊天一样写，逗号分隔可一次建多条：\n例如：每月10号发薪18000，房租3500，工行分期2400剩9期，每月定投纳指3000年化8%目标50万': [
+    '直接像聊天一樣寫，逗號分隔可一次建多條：\n例如：每月10號發薪18000，房租3500，分期2400剩9期，每月定投納指3000年化8%目標50萬',
+    'Type naturally, comma-separated to add multiple entries at once:\ne.g. Salary 18000 day 10, Rent 3500, Installment 2400 x 9 mo, Index DCA 3000 @ 8%',
+    'チャットのようにカンマ区切りで一括入力できます：\n例：毎月10日給料18000、家賃3500、分割2400残9回、積立3000年率8%',
+    '채팅처럼 쉼표로 구분해 여러 항목을 한 번에 입력하세요:\n예: 매월 10일 월급 18000, 월세 3500, 할부 2400 잔여 9회, 적립 3000 연 8%',
+  ],
+  '待填': ['待填', 'TBD', '未入力', '미입력'],
+  '请选择': ['請選擇', 'Select...', '選択してください', '선택하세요'],
+  '正在载入视图...': ['正在載入檢視...', 'Loading view...', '読み込み中...', '불러오는 중...'],
+  '取消': ['取消', 'Cancel', 'キャンセル', '취소'],
+  '保存': ['儲存', 'Save', '保存', '저장'],
+  '保存条目': ['儲存項目', 'Save Entry', '保存する', '항목 저장'],
+  '关闭': ['關閉', 'Close', '閉じる', '닫기'],
+  '清空': ['清空', 'Clear', 'クリア', '비우기'],
+  '清除': ['清除', 'Clear', 'クリア', '지우기'],
+  '确认': ['確認', 'Confirm', '確認', '확인'],
+  '撤销': ['復原', 'Undo', '元に戻す', '실행 취소'],
+  '重做': ['重做', 'Redo', 'やり直す', '다시 실행'],
+  '上一步': ['上一步', 'Undo', '元に戻す', '실행 취소'],
+  '下一步': ['下一步', 'Redo', 'やり直す', '다시 실행'],
+  '无可撤销操作': ['無可撤銷操作', 'Nothing to undo', '元に戻す操作なし', '취소할 작업 없음'],
+  '无可重做操作': ['無可重做操作', 'Nothing to redo', 'やり直す操作なし', '다시 실행할 작업 없음'],
+  '添加': ['新增', 'Add', '追加', '추가'],
+  '删除': ['刪除', 'Delete', '削除', '삭제'],
+  '复制': ['複製', 'Duplicate', '複製', '복제'],
+  '停用': ['停用', 'Disable', '無効化', '비활성화'],
+  '启用': ['啟用', 'Enable', '有効化', '활성화'],
+  '重命名': ['重新命名', 'Rename', '名前変更', '이름 변경'],
+  '持平': ['持平', 'Even', '同等', '동일'],
+  '状态': ['狀態', 'Status', '状態', '상태'],
+  '异常': ['異常', 'Error', '異常', '이상'],
+  '备注': ['備註', 'Notes', 'メモ', '메모'],
+  '名称': ['名稱', 'Name', '名称', '이름'],
+  '来源': ['來源', 'Source', '支払元 / 機関', '출처'],
+  '金额': ['金額', 'Amount', '金額', '금액'],
+  '底线': ['底線', 'Floor', '基準線', '기준선'],
+  '一句话极速建模 / 微信支付宝账单 CSV 导入 (Ctrl+K)': [
+    '一句話極速建模 / 微信支付寶帳單 CSV 匯入 (Ctrl+K)',
+    'Quick NLP Modeling / Local CSV Import (Ctrl+K)',
+    '自然文クイック入力 / CSV ローカル取込 (Ctrl+K)',
+    '자연어 빠른 모델링 / CSV 로컬 가져오기 (Ctrl+K)',
+  ],
+
+  // ===== 2. Overview Hero, Charts, Milestones & DCA =====
+  '期望最低可花余额': ['期望最低可動用餘額', 'Expected Min Spendable', '期待最低余剰キャッシュ', '기대 최저 가용현금'],
+  '最低可花余额': ['最低可動用餘額', 'Lowest Spendable Cash', '最低余剰キャッシュ', '최저 가용현금'],
+  '最低可花': ['最低可花', 'Min Spendable', '最低余剰', '최저 가용'],
+  '最低账面余额': ['最低帳面餘額', 'Lowest Cash Balance', '最低現金残高', '최저 현금잔액'],
+  '首薪账单后': ['首薪帳單後', 'After 1st Payday', '初回給料日後', '첫 급여일 후'],
+  '首薪账单后余额': ['首薪帳單後餘額', 'Balance After 1st Payday', '初回給料後残高', '첫 급여 후 잔액'],
+  '稳态月结余': ['穩態月結餘', 'Steady Monthly Net', '定常月収支', '안정기 월 수지'],
+  '过渡期末': ['過渡期末', 'Pre-Period End', '移行期末', '전환기 말'],
+  '过渡期末余额': ['過渡期末餘額', 'Pre-Period End Cash', '移行期末残高', '전환기 기말 잔액'],
+  '过渡期花费': ['過渡期花費', 'Pre-Period Spend', '移行期支出', '전환기 지출'],
+  '过渡期日常花费': ['過渡期日常花費', 'Pre-Period Spending', '移行期の日常支出', '전환기 일상 지출'],
+  '过渡期收支解剖': ['過渡期收支解剖', 'Pre-Period Breakdown', '移行期の収支詳細', '전환기 수지 상세'],
+  '下个释放点': ['下個釋放點', 'Next Relief', '次の解放月', '다음 여력 확보'],
+  '暂无分期到期': ['暫無分期到期', 'No installments ending', '終了予定の分割なし', '종료 예정 할부 없음'],
+  '余额走势': ['餘額走勢', 'Cash Curve', '残高推移', '잔액 추이'],
+  '资产净值': ['資產淨值', 'Net Worth', '純資産推移', '순자산 추이'],
+  '月度收支': ['月度收支', 'Cashflow', '月次収支', '월간 수지'],
+  '资金去向': ['資金去向', 'Breakdown', '支出内訳', '지출 구성'],
+  '余额': ['餘額', 'Cash', '残高', '잔액'],
+  '净资产': ['淨資產', 'Net Worth', '純資産', '순자산'],
+  '收支': ['收支', 'Flow', '収支', '수지'],
+  '去向': ['去向', 'Split', '内訳', '비중'],
+  '通胀折现': ['通膨折現', 'Inflation Adj.', 'インフレ割引', '물가 반영'],
+  '通胀': ['通膨', 'Real', '実質', '실질'],
+  '通胀联动': ['通膨聯動', 'Inflation-Linked', 'インフレ連動', '물가 연동'],
+  '现值': ['現值', 'Real', '実質', '실질'],
+  '全程': ['全程', 'All', '全期間', '전체'],
+  '账面余额': ['帳面餘額', 'Cash Balance', '現金残高', '현금 잔액'],
+  '可花余额': ['可動用餘額', 'Spendable Buffer', '余剰キャッシュ', '가용 현금'],
+  '月末余额': ['月末餘額', 'Closing Cash', '月末残高', '월말 잔액'],
+  '期末余额': ['期末餘額', 'Closing Cash', '期末残高', '기말 잔액'],
+  '期末现金余额': ['期末現金餘額', 'Ending Cash', '期末現金残高', '기말 현금 잔액'],
+  '期末投资市值': ['期末投資市值', 'Ending Portfolio', '期末投資評価額', '기말 투자 평가액'],
+  '期初现金': ['期初現金', 'Opening Cash', '期首残高', '기초 현금'],
+  '期初余额': ['期初餘額', 'Opening Cash', '期首残高', '기초 잔액'],
+  '当月进账': ['當月進帳', 'Inflow', '当月収入', '당월 유입'],
+  '当月支出': ['當月支出', 'Outflow', '当月支出', '당월 지출'],
+  '当期支出': ['當期支出', 'Outflow', '当期支出', '당기 지출'],
+  '其他支出': ['其他支出', 'Other Expenses', 'その他支出', '기타 지출'],
+  '融资欠款': ['融資欠款', 'Loan Debt', '借入残高', '대출 잔액'],
+  '自有净结余': ['自有淨結餘', 'Own Net Surplus', '自己純収支', '자체 순수지'],
+  '现金': ['現金', 'Cash', '現金', '현금'],
+  '投资市值': ['投資市值', 'Investments', '投資評価額', '투자 평가액'],
+  '进账': ['進帳', 'Inflow', '収入', '유입'],
+  '支出': ['支出', 'Outflow', '支出', '지출'],
+  '开支': ['開支', 'Outflow', '支出', '지출'],
+  '净结余': ['淨結餘', 'Net', '純収支', '순수지'],
+  '加权期望': ['加權期望', 'Expected', '期待値', '기댓값'],
+  '乐观分支': ['樂觀分支', 'Optimistic', '楽観', '낙관'],
+  '悲观分支': ['悲觀分支', 'Pessimistic', '悲観', '비관'],
+  '悲观': ['悲觀', 'Bear', '悲観', '비관'],
+  '乐观': ['樂觀', 'Bull', '楽観', '낙관'],
+  '含投资': ['含投資', 'Inv.', '投資込', '투자 포함'],
+  '月余': ['月餘', 'Monthly', '月収支', '월 수지'],
+  '月结余': ['月結餘', 'Monthly', '月収支', '월 수지'],
+  '关键里程碑': ['關鍵里程碑', 'Milestones', 'マイルストーン', '주요 마일스톤'],
+  '点击图表任意月份可解剖当月流水': ['點擊圖表任意月份可解剖當月流水', 'Click any month on chart to inspect events', 'グラフの月をクリックで明細を表示', '차트의 월을 클릭하면 상세 내역 확인'],
+  '点击查看当月收支解剖 →': ['點擊查看當月收支解剖 →', 'Click to inspect monthly breakdown →', 'クリックして当月明細を見る →', '클릭하여 해당 월 상세 보기 →'],
+  '点击查看当月收支解剖': ['點擊查看當月收支解剖', 'Click to inspect monthly breakdown', 'クリックして当月明細を見る', '클릭하여 해당 월 상세 보기'],
+  '低档': ['低檔', 'Low', '低水準', '절약'],
+  '高档': ['高檔', 'High', '高水準', '여유'],
+  '低口径': ['低口徑', 'Lean', '節約基準', '절약 기준'],
+  '高口径': ['高口徑', 'Full', '標準基準', '표준 기준'],
+  '更多设置（名称、生效区间、备注）': ['更多設定（名稱、生效區間、備註）', 'More Options (Name, Active Dates, Notes)', '詳細設定（名称・有効期間・メモ）', '추가 설정 (이름, 적용 기간, 메모)'],
+  '释放': ['釋放', 'Relief', '解放', '여력'],
+  '安全': ['安全', 'Safe', '安全', '안전'],
+  '余额不足': ['餘額不足', 'Deficit', '残高不足', '잔액 부족'],
+  '低于备用金': ['低於備用金', 'Below Reserve', '予備費割れ', '비상금 미달'],
+  '创建': ['建立', 'Create', '作成', '생성'],
+  '测试': ['測試', 'Test', '試算', '테스트'],
+  '使用中': ['使用中', 'Active', '使用中', '사용 중'],
+  '切换': ['切換', 'Switch', '切替', '전환'],
+  '改名': ['改名', 'Rename', '名前変更', '이름 변경'],
+  '数据分享、导出与导入': ['資料分享、匯出與匯入', 'Share, Export & Import', 'データ共有・出力・取込', '데이터 공유·내보내기·가져오기'],
+  '账本默认存在你的设备本地。生成压缩分享链接或数据包后，可发送给专业分析师查看或在另一台设备无损导入。': [
+    '帳本預設存在你的裝置本地。產生壓縮分享連結或資料包後，可傳送給專業分析師查看或在另一台裝置無損匯入。',
+    'Ledgers stay locally on your device by default. Generate a compressed share link or archive to share with an advisor or restore losslessly on another device.',
+    '帳簿は端末内にローカル保存されます。圧縮共有リンクやバックアップを作成し、別端末への無劣化復元や専門家への共有が可能です。',
+    '원장은 기본적으로 기기에 로컬 저장됩니다. 압축 공유 링크나 백업 파일로 다른 기기에 무손실 복원하거나 전문가에게 공유할 수 있습니다.',
+  ],
+  '复制分享链接': ['複製分享連結', 'Copy Share Link', '共有リンクをコピー', '공유 링크 복사'],
+  '已复制分享链接': ['已複製分享連結', 'Share Link Copied', '共有リンクをコピー済', '공유 링크 복사됨'],
+  '复制压缩分享码': ['複製壓縮分享碼', 'Copy Share Code', '共有コードをコピー', '공유 코드 복사'],
+  '已复制压缩分享码': ['已複製壓縮分享碼', 'Share Code Copied', '共有コードをコピー済', '공유 코드 복사됨'],
+  '已复制口令': ['已複製口令', 'Code Copied', 'コードをコピー済', '코드 복사됨'],
+  '一键分享给分析师或另一台设备': ['一鍵分享給分析師或另一台裝置', 'Share with an Advisor or Another Device', '専門家や別端末へワンクリック共有', '전문가 또는 다른 기기로 원클릭 공유'],
+  '全部条目、概率设置与假设情景已压缩编码，对方打开链接或粘贴分享码即可完整还原。': [
+    '全部項目、機率設定與假設情境已壓縮編碼，對方打開連結或貼上分享碼即可完整還原。',
+    'All entries, probabilities & scenarios are compressed—open the link or paste the code to restore losslessly.',
+    'すべての項目・確率・シナリオを圧縮済み。リンクを開くかコードを貼るだけで完全復元できます。',
+    '모든 항목·확률·시나리오가 압축되어 링크를 열거나 코드를 붙여넣으면 그대로 복원됩니다.',
+  ],
+  '导出压缩数据包': ['匯出壓縮資料包', 'Export Compressed Archive', '圧縮バックアップを保存', '압축 백업 파일 저장'],
+  '导出月度明细表': ['匯出月度明細表', 'Export Monthly Table', '月次明細表を出力', '월별 명세표 내보내기'],
+  '点击选择 `.yuliu` 压缩包或 JSON 文件': ['點擊選擇 `.yuliu` 壓縮包或 JSON 檔案', 'Click to choose a .yuliu archive or JSON file', 'クリックして .yuliu または JSON を選択', '클릭하여 .yuliu 또는 JSON 파일 선택'],
+  '导入数据': ['匯入資料', 'Import Data', 'データ取込', '데이터 가져오기'],
+  '导入账本数据包或分享码': ['匯入帳本資料包或分享碼', 'Import Ledger Archive or Share Code', '帳簿ファイル・共有コードを読込', '원장 파일 또는 공유 코드 가져오기'],
+  '覆盖当前账本': ['覆蓋目前帳本', 'Replace Current Ledger', '現在の帳簿を上書き', '현재 원장 덮어쓰기'],
+  '全程最低点': ['全程最低點', 'Lowest Point', '最低残高点', '최저 잔액 시점'],
+  '最低警戒点': ['最低警戒點', 'Lowest Alert', '最低警戒点', '최저 경계 시점'],
+  '分期全清': ['分期全清', 'Debt-Free', '分割完済', '할부 완납'],
+  '定投达标': ['定投達標', 'Goal Reached', '目標達成', '목표 달성'],
+  '已达成': ['已達成', 'Reached', '達成済', '달성 완료'],
+  '进入提取期': ['進入提取期', 'Drawdown Starts', '取崩し開始', '인출 시작'],
+  '具体概率分支（点击高亮走势）': ['具體機率分支（點擊高亮走勢）', 'Branch Paths (click to highlight)', '分岐一覧（クリックで強調）', '분기 목록 (클릭하여 강조)'],
+  '取消高亮': ['取消高亮', 'Clear highlight', '強調解除', '강조 해제'],
+  '全部确定': ['全部確定', 'All certain', 'すべて確定', '모두 확정'],
+  '设为 100% 确定': ['設為 100% 確定', 'Set 100% Certain', '100% 確定にする', '100% 확정으로 설정'],
+  '设为 50%': ['設為 50%', 'Set 50%', '50% に設定', '50% 설정'],
+  '+ 将任意条目设为概率分支...': ['+ 將任意項目設為機率分支...', '+ Add item as probability branch...', '+ 確率分岐に項目を追加...', '+ 확률 분기 항목 추가...'],
+  '新增定投': ['新增定投', 'Add DCA', '積立を追加', '적립 추가'],
+  '定投复利预期': ['定投複利預期', 'DCA Compounding Forecast', '積立複利予測', '적립 복리 예측'],
+  '累计本金': ['累計本金', 'Principal', '累計元本', '누적 원금'],
+  '复利收益': ['複利收益', 'Gain', '複利収益', '복리 수익'],
+  '期末市值': ['期末市值', 'Ending Value', '期末評価額', '기말 평가액'],
+  '无定投': ['無定投', 'No DCA', '積立なし', '적립 없음'],
+  '管理账本': ['管理帳本', 'Manage Ledger', '帳簿管理', '원장 관리'],
+  '还款结束释放': ['還款結束釋放', 'Debt Relief Milestones', '返済完了リリース', '상환 종료 여력'],
+  '关键节点': ['關鍵節點', 'Key Checkpoints', '主要チェックポイント', '핵심 체크포인트'],
+  '暂无即将结束的固定分期': ['暫無即將結束的固定分期', 'No fixed installments ending in horizon', '期間内に終了する分割払いはありません', '기간 내 종료 예정인 할부가 없습니다'],
+  '添加带剩余期数的分期后，会自动识别每月释放节点': [
+    '新增帶剩餘期數的分期後，會自動識別每月釋放節點',
+    'Add installments with remaining periods to auto-detect monthly relief milestones.',
+    '残回数付きの分割払いを追加すると、返済完了による解放月を自動検出します。',
+    '잔여 회차가 있는 할부를 추가하면 월별 여력 확보 시점이 자동 계산됩니다.',
+  ],
+  '账本已就绪': ['帳本已就緒', 'Ledger Ready', '準備完了', '원장 준비 완료'],
+  '记下你的第一笔收入或固定开支，走势图与压力节点会立即生成': [
+    '記下你的第一筆收入或固定開支，走勢圖與壓力節點會立即產生',
+    'Add your first income or fixed expense to generate your cashflow trajectory instantly.',
+    '最初の収入または固定費を登録すると、推移グラフと警戒ポイントが即座に表示されます。',
+    '첫 수입이나 고정 지출을 입력하면 현금흐름 곡선과 위험 시점이 즉시 계산됩니다.',
+  ],
+
+  // ===== 3. Categories & Filter Bar & Ledger Manage =====
+  '全部': ['全部', 'All', 'すべて', '전체'],
+  '收入入账': ['收入入帳', 'Income', '収入', '수입'],
+  '日常固定': ['日常固定', 'Fixed', '固定費', '고정지출'],
+  '分期还款': ['分期還款', 'Installments', '分割払い', '할부상환'],
+  '单笔计划': ['單筆計畫', 'One-Off', 'スポット支出', '일회성 지출'],
+  '借贷周转': ['借貸周轉', 'Financing', '借入・ローン', '대출·융자'],
+  '定投理财': ['定投理財', 'Investing', '積立投資', '적립투자'],
+  '应急备用金': ['應急備用金', 'Reserve', '緊急予備費', '비상금'],
+  '账户基准与应急备用金': ['帳戶基準與應急備用金', 'Baseline & Emergency Reserve', '初期設定と緊急予備費', '계좌 기준 및 비상금'],
+  '收入': ['收入', 'Income', '収入', '수입'],
+  '固定': ['固定', 'Fixed', '固定', '고정'],
+  '分期': ['分期', 'Installment', '分割', '할부'],
+  '单笔': ['單筆', 'One-off', '単発', '일회'],
+  '周转': ['周轉', 'Loan', '借入', '대출'],
+  '定投': ['定投', 'Invest', '投資', '투자'],
+  '仅概率项': ['僅機率項', 'Probabilistic', '確率項目のみ', '확률 항목만'],
+  '含停用': ['含停用', 'Show Inactive', '無効含む', '비활성 포함'],
+  '含提取': ['含提取', 'Drawdown', '取崩あり', '인출 포함'],
+  '更多设置': ['更多設定', 'More Settings', '詳細設定', '더보기 설정'],
+  '起算现金': ['起算現金', 'Starting Cash', '開始残高', '시작 현금'],
+  '首个发薪日': ['首個發薪日', 'First Payday', '初回給料日', '첫 급여일'],
+  '推演': ['推演', 'Horizon', '期間', '기간'],
+  '推演月数': ['推演月數', 'Horizon (mo)', '予測月数', '예측 개월 수'],
+  '基准设置': ['基準設定', 'Baseline', '基準設定', '기준 설정'],
+  '搜索收支条目...': ['搜尋收支項目...', 'Search entries...', '項目を検索...', '항목 검색...'],
+  '还没有收支条目，点击顶部右上角「+ 记一笔」添加你的收入或支出': [
+    '還沒有收支項目，點擊頂部右上角「+ 記一筆」新增你的收入或支出',
+    'No entries yet. Click "+ Add Entry" at top right to add income or expenses.',
+    '項目がありません。右上の「+ 項目を追加」から登録してください。',
+    '항목이 없습니다. 우측 상단 "+ 항목 추가"를 눌러 수입이나 지출을 추가하세요.',
+  ],
+  '还没有收支条目，点击右上角「+ 记一笔」开始记录': [
+    '還沒有收支項目，點擊右上角「+ 記一筆」開始記錄',
+    'No entries yet. Tap "+ Add Entry" at top right to begin.',
+    '項目がありません。右上の「+ 追加」から始めましょう。',
+    '항목이 없습니다. 우측 상단 "+ 추가"로 시작하세요.',
+  ],
+  '没有匹配的条目': ['沒有符合的項目', 'No matching entries', '該当する項目がありません', '일치하는 항목이 없습니다'],
+  '该分类下暂无条目': ['該分類下暫無項目', 'No entries in this category', 'この分類に項目はありません', '이 분류에 항목이 없습니다'],
+  '点击切换为 100% 确定项': ['點擊切換為 100% 確定項', 'Click to set 100% certain', 'クリックで100%確定に切替', '클릭하여 100% 확정으로 전환'],
+  '点击设为 50% 概率分支项': ['點擊設為 50% 機率分支項', 'Click to set 50% probability branch', 'クリックで50%確率分岐に設定', '클릭하여 50% 확률 분기로 설정'],
+  '详情与概率设置': ['詳情與機率設定', 'Details & Probability', '詳細・確率設定', '상세 및 확률 설정'],
+
+  // ===== 4. Day Timeline, Monthly Table, Drilldown & Identity =====
+  '日初': ['日初', 'Day Start', '期首残高', '일초 잔액'],
+  '日终余额': ['日終餘額', 'Day End Cash', '日末残高', '일말 잔액'],
+  '当日无现金流变动': ['當日無現金流變動', 'No cashflow events on this date', 'この日は入出金イベントがありません', '이 날에는 현금흐름 변동이 없습니다'],
+  '事件日': ['事件日', 'Event Days', 'イベント日', '이벤트 날짜'],
+  '上一个月': ['上一個月', 'Prev Month', '前月', '이전 달'],
+  '下一个月': ['下一個月', 'Next Month', '翌月', '다음 달'],
+  '在日历查看': ['在日曆查看', 'Open in Calendar', 'カレンダーで見る', '캘린더에서 보기'],
+  '进账拆列': ['進帳拆列', 'Split Inflows', '収入内訳', '유입 분리'],
+  '开支拆列': ['開支拆列', 'Split Outflows', '支出内訳', '지출 분리'],
+  '导出表格 (.csv)': ['匯出表格 (.csv)', 'Export (.csv)', 'CSV 出力', '표 내보내기 (.csv)'],
+  '导出 CSV': ['匯出 CSV', 'Export CSV', 'CSV 出力', 'CSV 내보내기'],
+  '期次': ['期次', 'Period', '期間', '회차'],
+  '期初': ['期初', 'Opening', '期首', '기초'],
+  '进账合计': ['進帳合計', 'Total In', '収入合計', '유입 합계'],
+  '开支合计': ['開支合計', 'Total Out', '支出合計', '지출 합계'],
+  '核对': ['核對', 'Check', '整合', '검증'],
+  '账目核对': ['帳目核對', 'Audit Check', '収支整合', '장부 검증'],
+  '自有进账': ['自有進帳', 'Own Inflow', '自己収入', '자체 수입'],
+  '自有收入': ['自有收入', 'Own Income', '自己収入', '자체 수입'],
+  '融资流入': ['融資流入', 'Financing In', '借入流入', '대출 유입'],
+  '消费开支': ['消費開支', 'Expense', '支出', '소비 지출'],
+  '开支扣款': ['開支扣款', 'Expense', '支出引落', '지출 출금'],
+  '还本付息': ['還本付息', 'Repayment', '返済', '원리금 상환'],
+  '债务偿还': ['債務償還', 'Debt Repay', '債務返済', '부채 상환'],
+  '确定轨迹': ['確定軌跡', 'Baseline Path', '確定推移', '확정 추이'],
+  '下月': ['下月', 'Next Mo.', '翌月', '익월'],
+  '(现值)': ['(現值)', '(Real)', '(実質)', '(실질)'],
+  '第': ['第', 'M', '第', '제'],
+  '至': ['至', 'to', '〜', '~'],
+  '末': ['末', 'End', '末', '말'],
+  '· 维持不变': ['· 維持不變', '· Unchanged', '· 変化なし', '· 변동 없음'],
+  '维持不变': ['維持不變', 'Unchanged', '変化なし', '변동 없음'],
+  '期末净资产': ['期末淨資產', 'Ending Net Worth', '期末純資産', '기말 순자산'],
+  '· 现金': ['· 現金', '· Cash', '· 現金', '· 현금'],
+  '最低可动用': ['最低可動用', 'Min Spendable', '最低余剰', '최저 가용'],
+  '1/5 账单后': ['1/5 帳單後', 'After 1st Payday', '初回給料日後', '첫 급여 후'],
+  '1 月取现': ['1 月取現', 'M1 Cash Advance', '1ヶ月目借入', '1월 현금서비스'],
+  '过渡期花费 X': ['過渡期花費 X', 'Pre-Period Spend X', '移行期支出 X', '전환기 지출 X'],
+  '融资提款额度': ['融資提款額度', 'Loan Principal', '借入金額', '대출 실행액'],
+  '月生活费口径': ['月生活費口徑', 'Monthly Living', '毎月の生活費', '월 생활비'],
+  '1 月公积金提取': ['1 月公積金提取', 'M1 Housing Fund', '1月積立金引出', '1월 주택기금'],
+  '13 薪到账金额': ['13 薪到帳金額', '13th Salary Bonus', '13ヶ月目賞与', '13월 상여금'],
+  '锁定备用金': ['鎖定備用金', 'Locked Reserve', '確保予備費', '확보 비상금'],
+  // Category Hints (format.ts)
+  '工资、奖金、公积金提取等自有进账': ['工資、獎金、公積金提取等自有進帳', 'Salary, bonus, side income & other own inflows', '給与・賞与・副業などの自己収入', '급여·성과급·부수입 등 자체 수입'],
+  '房租、餐饮通勤、订阅等每月规律支出': ['房租、餐飲通勤、訂閱等每月規律支出', 'Rent, dining, transit, subscriptions & recurring bills', '家賃・食費・交通費・サブスク等の固定支出', '월세·식비·교통비·구독료 등 정기 지출'],
+  '信用卡分期、车贷房贷，还完自动释放现金流': ['信用卡分期、車貸房貸，還完自動釋放現金流', 'Card installments, auto & home loans—auto-releases cash when paid off', 'カード分割・ローン（完済後に自動でキャッシュ解放）', '카드·자동차·주택 할부 (완납 시 현금 여력 자동 확보)'],
+  '红包、年缴保险、大额消费，支持现金或刷卡': ['紅包、年繳保險、大額消費，支援現金或刷卡', 'Travel, annual insurance & one-time bills (cash or credit card)', '旅行・保険・大口単発支出（現金・クレカ対応）', '여행·보험·일회성 대형 지출 (현금/카드 지원)'],
+  '借款提款并自动配对每期月供与欠款余额': ['借款提款並自動配對每期月供與欠款餘額', 'Loan drawdown auto-paired with monthly payments & debt balance', '借入と同時に毎月の返済と残債を自動連動', '대출 실행과 매월 상환·잔액을 자동 연동'],
+  '按月或按年定期投入，设定年化/月化预期收益与财富目标': ['按月或按年定期投入，設定年化/月化預期收益與財富目標', 'Monthly/yearly DCA with annual/monthly compounding & wealth target', '毎月・毎年の積立投資、複利利回りと目標額を設計', '월/연 정기 적립과 연·월 복리 수익률 및 목표 설정'],
+  '账户安全底线，低于此线将标记预警': ['帳戶安全底線，低於此線將標記預警', 'Emergency cash floor—alerts trigger whenever balance dips below', '安全ラインとなる予備費（下回ると警告表示）', '비상 안전 마지노선 (미달 시 경고 표시)'],
+  // Decision Sandbox & decisions.ts
+  '起始月份': ['起始月份', 'Start Month', '開始月', '시작 월'],
+  '首付': ['頭期款', 'Down Payment', '頭金', '선수금'],
+  '全款': ['全款', 'Full Cash', '一括払', '전액 현금'],
+  '由人生决策沙盘推演生成': ['由人生決策沙盤推演產生', 'Generated by Life Decision Sandbox', '人生決断サンドボックスで生成', '인생 결정 샌드박스에서 생성됨'],
+  '由人生决策沙盘生成': ['由人生決策沙盤產生', 'Generated by Decision Sandbox', '決断サンドボックスで生成', '결정 샌드박스에서 생성됨'],
+  '恢复收入': ['恢復收入', 'Income Resumes', '収入復帰', '소득 복귀'],
+  '过渡精简开支': ['過渡精簡開支', 'Lean Transition Spend', '移行期の節約支出', '전환기 긴축 지출'],
+  '闲钱提前还贷': ['閒錢提前還貸', 'Prepay Debt with Cash', '余剰資金で繰上返済', '여유자금 중도상환'],
+  '提前还贷等效减息': ['提前還貸等效減息', 'Interest Saved via Prepay', '繰上返済による利息軽減', '중도상환 이자 절감'],
+  '还贷本金': ['還貸本金', 'Loan Prepayment', '繰上返済元本', '상환 원금'],
+  '闲钱单笔投入理财': ['閒錢單筆投入理財', 'Lump-Sum Cash Investment', '余剰資金を一括投資', '여유자금 일시 투자'],
+  '闲钱投入': ['閒錢投入', 'Lump-Sum Invest', '余剰資金投資', '여유자금 투자'],
+  '黑天鹅突发支出压测': ['黑天鵝突發支出壓測', 'Black-Swan Emergency Stress Test', 'ブラックスワン突発支出テスト', '블랙스완 돌발 지출 테스트'],
+  '市场冲击': ['市場衝擊', 'Market Shock', '市場ショック', '시장 충격'],
+  // Quick Command & CSV Import
+  '每月10号发薪18000，房租3500，生活费2600，工行分期2400剩9期，每月定投纳指3000年化8%目标50万': [
+    '每月10號發薪18000，房租3500，生活費2600，分期2400剩9期，每月定投納指3000年化8%目標50萬',
+    'Salary 18000 on day 10, Rent 3500, Living 2600, Installment 2400 x 9 mo, Nasdaq DCA 3000/mo @ 8% goal 500K',
+    '毎月10日給料18000、家賃3500、生活費2600、分割2400残9回、毎月積立3000年率8%目標50万',
+    '매월 10일 급여 18000, 월세 3500, 생활비 2600, 할부 2400 잔여 9회, 나스닥 적립 3000 연8% 목표 50만',
+  ],
+  '每年12月年终奖3万 75%概率，明年3月买车15万，年度车险4500': [
+    '每年12月年終獎3萬 75%機率，明年3月買車15萬，年度車險4500',
+    'Yearly Dec bonus 30K (75% odds), Buy car 150K next Mar, Annual auto insurance 4500',
+    '毎年12月賞与3万(75%)、来年3月車購入15万、年間自動車保険4500',
+    '매년 12월 상여 3만 (75%), 내년 3월 차량 구매 15만, 연간 자동차보험 4500',
+  ],
+  '手头现金5万，备用金2万，每月定投沪深300 2000年化7%': [
+    '手頭現金5萬，備用金2萬，每月定投指數 2000年化7%',
+    'Cash on hand 50K, Reserve 20K, Monthly Index DCA 2000 @ 7%/yr',
+    '手元現金5万、予備費2万、毎月インデックス積立2000(年率7%)',
+    '보유 현금 5만, 비상금 2만, 매월 지수 적립 2000 연 7%',
+  ],
+  '未能识别有效交易流水，请确认上传的是微信/支付宝导出的 CSV 账单文件': [
+    '未能識別有效交易流水，請確認上傳的是微信/支付寶匯出的 CSV 帳單檔',
+    'No valid transactions detected. Please upload an exported CSV statement file.',
+    '有効な取引履歴を検出できませんでした。CSV 明細ファイルをご確認ください。',
+    '유효한 거래내역을 찾지 못했습니다. 내보낸 CSV 파일인지 확인해 주세요.',
+  ],
+  '文件读取失败，请重试': ['檔案讀取失敗，請重試', 'Failed to read file. Please try again.', 'ファイルの読み込みに失敗しました。', '파일 읽기에 실패했습니다. 다시 시도해 주세요.'],
+  '文件无法读取，请确认是 .yuliu 或 JSON 数据包': ['檔案無法讀取，請確認是 .yuliu 或 JSON 資料包', 'Unable to read file. Please select a valid .yuliu or JSON archive.', '読み込めません。.yuliu または JSON ファイルをご指定ください。', '파일을 읽을 수 없습니다. .yuliu 또는 JSON 파일인지 확인하세요.'],
+  '模拟微信账单(2个月).csv': ['模擬帳單(2個月).csv', 'Sample_Statement_(2mo).csv', 'サンプル明細(2ヶ月).csv', '샘플_거래내역(2개월).csv'],
+  '更新起始现金': ['更新起始現金', 'Update Starting Cash', '開始残高を更新', '시작 현금 업데이트'],
+  '指数定投': ['指數定投', 'Index DCA', 'インデックス積立', '지수 적립'],
+  '周转借款': ['周轉借款', 'Bridge Loan', 'つなぎ融資', '단기 대출'],
+  '月度收入': ['月度收入', 'Monthly Income', '月次収入', '월간 수입'],
+  '月度入账': ['月度入帳', 'Monthly Inflow', '月次入金', '월간 유입'],
+  '生活费': ['生活費', 'Living Expenses', '生活費', '생활비'],
+  '固定支出': ['固定支出', 'Fixed Expense', '固定支出', '고정 지출'],
+  '单笔计划支出': ['單筆計畫支出', 'One-Off Expense', 'スポット支出', '일회성 지출'],
+  '日常消费': ['日常消費', 'Daily Spending', '日常支出', '일상 소비'],
+  '账单CSV导入': ['帳單CSV匯入', 'CSV Statement Import', 'CSV明細取込', 'CSV 내역 가져오기'],
+  '日常消费基线（账单均值）': ['日常消費基線（帳單均值）', 'Daily Baseline (CSV Avg)', '日常消費ベースライン（平均）', '일상 소비 기준선 (평균)'],
+  '日常消费基线': ['日常消費基線', 'Daily Spend Baseline', '日常消費ベース', '일상 소비 기준'],
+  // ScenariosCompareView
+  '条目': ['項目', 'Entry', '項目', '항목'],
+  '假设情景': ['假設情境', 'Scenarios', 'シナリオ', '시나리오'],
+  '新建情景': ['新建情境', 'New Scenario', '新規シナリオ', '새 시나리오'],
+  '情景名称 *': ['情境名稱 *', 'Scenario Name *', 'シナリオ名 *', '시나리오 이름 *'],
+  '例如：提前结清分期 / 新增购车计划': ['例如：提前結清分期 / 新增購車計畫', 'e.g. Pay off installments early / Buy a car', '例：分割繰上完済 / 車購入プラン', '예: 할부 조기 상환 / 차량 구매 계획'],
+  '基于': ['基於', 'Based on', 'ベース', '기준'],
+  '当前真实账本': ['目前真實帳本', 'Current Baseline Ledger', '現在の基準帳簿', '현재 기준 원장'],
+  '备注（可选）': ['備註（可選）', 'Notes (Opt.)', 'メモ（任意）', '메모 (선택)'],
+  '记录假设前提': ['記錄假設前提', 'Document scenario assumptions', 'シナリオの前提条件を記録', '시나리오 가정 메모'],
+  '融资月供 / 总利息': ['融資月供 / 總利息', 'Loan Pmt / Total Interest', 'ローン返済 / 総利息', '대출 월납입 / 총이자'],
+  '每月结余': ['每月結餘', 'Monthly Net', '月間収支', '월간 수지'],
+  '当前查看': ['目前檢視', 'Viewing', '表示中', '보는 중'],
+  '看走势': ['看走勢', 'View Curve', '推移を見る', '추이 보기'],
+  '改参数': ['改參數', 'Edit Params', '条件を変更', '매개변수 수정'],
+  // Demo Ledger & All 4 Life Templates Entries / Stages / Notes
+  '信用卡取现': ['信用卡取現', 'Card Cash Advance', 'キャッシング', '카드 현금서비스'],
+  '信用卡周转': ['信用卡周轉', 'Credit Card Float', 'カードつなぎ枠', '카드 회전'],
+  '信用卡应急周转': ['信用卡應急周轉', 'Emergency Card Float', '緊急カード枠', '비상 카드 회전'],
+  '起算日至首个发薪日前的日常花销': ['起算日至首個發薪日前的日常花銷', 'Daily spending from start date until first payday', '開始日から初回給料日までの日常支出', '시작일부터 첫 급여일까지의 일상 지출'],
+  '起算日至首个发薪日前日常花销': ['起算日至首個發薪日前日常花銷', 'Daily spending before first payday', '開始日から初回給料日までの支出', '시작일부터 첫 급여일까지 지출'],
+  '稳健现金底盘 + 双概率分支 + 车贷释放拐点 + 阶梯定投达标百万资产示范': [
+    '穩健現金底盤 + 雙機率分支 + 車貸釋放拐點 + 階梯定投達標百萬資產示範',
+    'Strong cash base, 2 probability branches, debt-relief milestone & tiered DCA building 1M+ net worth.',
+    '堅実な現金基盤・2つの確率分岐・完済転換点・段階積立による資産形成デモ。',
+    '탄탄한 현금 기반, 2개 확률 분기, 할부 종료 전환점 및 계단식 적립 자산 형성 샘플.',
+  ],
+  '成长加薪 +8%/年': ['成長加薪 +8%/年', 'Career Growth +8%/yr', '成長昇給 +8%/年', '성장 인상 +8%/년'],
+  '稳健递增 +5%/年': ['穩健遞增 +5%/年', 'Steady Raise +5%/yr', '安定昇給 +5%/年', '안정 인상 +5%/년'],
+  '按 75% 兑现概率模拟双分支': ['按 75% 兌現機率模擬雙分支', '75% payout odds probability branch', '75% 支給確率の分岐モデル', '75% 지급 확률 분기 모델'],
+  '按 75% 兑现概率模拟分支': ['按 75% 兌現機率模擬分支', '75% payout odds branch', '75% 支給確率分岐', '75% 지급 확률 분기'],
+  '60% 概率触发的额外季度项目收入': ['60% 機率觸發的額外季度專案收入', 'Extra quarterly consulting deals (60% odds)', '60% 確率の四半期追加案件収入', '60% 확률의 분기 추가 프로젝트 수입'],
+  '机酒预订': ['機酒預訂', 'Flights & Hotels', '航空券・ホテル予約', '항공·숙소 예약'],
+  '行程尾款': ['行程尾款', 'Trip Balance', '旅行残金', '여행 잔금'],
+  '车贷期 ¥4000': ['車貸期 4000', 'Car Loan Phase 4,000', 'ローン期間 4,000', '차량할부기 4,000'],
+  '车贷结清加仓至 ¥7000': ['車貸結清加倉至 7000', 'Step-Up After Car Loan 7,000', '完済後増額 7,000', '할부종료 증액 7,000'],
+  '工资、分期释放拐点与大额账期时点推演': ['工資、分期釋放拐點與大額帳期時點推演', 'Salary, installment relief milestones & big-bill timing forecast', '給与・分割完済点・大口支払日の資金繰り予測', '급여·할부 종료점 및 대형 결제일 시점 예측'],
+  '当前薪资': ['目前薪資', 'Current Salary', '現在の給与', '현재 급여'],
+  '次年调薪': ['次年調薪', 'Next-Year Raise', '翌年昇給', '내년 인상'],
+  '首年租约': ['首年租約', 'Year-1 Lease', '1年目契約', '1년차 계약'],
+  '续约微调': ['續約微調', 'Renewal Adj.', '更新調整', '갱신 조정'],
+  '日常餐饮与通勤': ['日常餐飲與通勤', 'Daily Food & Transit', '食費・交通費', '일상 식비·교통비'],
+  '数码分期': ['數碼分期', 'Gadget Installment', 'ガジェット分割', '전자기기 할부'],
+  '课程/设备分期': ['課程/設備分期', 'Course / Gear Plan', '講座・機材分割', '강의·장비 할부'],
+  '年度旅行与体检': ['年度旅行與體檢', 'Annual Trip & Checkup', '年間旅行・健診', '연간 여행·검진'],
+  '春节大额开销': ['春節大額開銷', 'Holiday Big Spend', '年末年始の大口支出', '명절 대형 지출'],
+  '20 年收入增长、阶梯定投、市场回撤测试与后期 4% 提取回流': ['20 年收入增長、階梯定投、市場回撤測試與後期 4% 提取回流', '20Y income growth, tiered DCA, bear crash shock & 4% retirement drawdown', '20年の昇給・段階積立・下落テスト・後期4%取崩し', '20년 소득 성장, 계단식 적립, 하락장 충격 및 4% 인출'],
+  '主业税后收入': ['主業稅後收入', 'Primary Net Income', '本業手取り収入', '본업 세후 소득'],
+  '上升期 +8%/年': ['上升期 +8%/年', 'Growth +8%/yr', '成長期 +8%/年', '성장기 +8%/년'],
+  '稳态期 +2%/年': ['穩態期 +2%/年', 'Steady +2%/yr', '安定期 +2%/年', '안정기 +2%/년'],
+  '第16年起 FIRE 离职': ['第16年起 FIRE 離職', 'FIRE Retirement from Y16', '16年目よりFIRE退職', '16년차 FIRE 은퇴'],
+  '居住与房租': ['居住與房租', 'Housing & Rent', '住居費・家賃', '주거 및 월세'],
+  '日常生活开支': ['日常生活開支', 'Daily Living Costs', '日常生活費', '일상 생활비'],
+  '核心宽基指数定投': ['核心寬基指數定投', 'Core Broad Index DCA', 'コア指数積立投資', '핵심 지수 적립투자'],
+  '起步期 ¥4000': ['起步期 4000', 'Starter 4,000', '開始期 4,000', '시작기 4,000'],
+  '加速期 ¥7000': ['加速期 7000', 'Ramp-Up 7,000', '加速期 7,000', '가속기 7,000'],
+  '冲刺期 ¥9500': ['衝刺期 9500', 'Peak DCA 9,500', 'スパート 9,500', '스퍼트 9,500'],
+  '成长期 +8%/年': ['成長期 +8%/年', 'Growth +8%/yr', '成長期 +8%/年', '성장기 +8%/년'],
+  '平衡期 +6.5%/年': ['平衡期 +6.5%/年', 'Balanced +6.5%/yr', '均衡期 +6.5%/年', '균형기 +6.5%/년'],
+  '稳健提取期 +5%/年': ['穩健提取期 +5%/年', 'Drawdown +5%/yr', '取崩期 +5%/年', '인출기 +5%/년'],
+  '模拟熊市回撤 -20%': ['模擬熊市回撤 -20%', 'Simulated Bear Crash -20%', '弱気相場下落 -20%', '하락장 충격 -20%'],
+  '双职工家庭、房贷提前还本、育儿分阶段开支与大额购车规划': ['雙職工家庭、房貸提前還本、育兒分階段開支與大額購車規劃', 'Dual-income household, mortgage prepay, staged childcare & car upgrade', '共働き家計・繰上返済・育児段階費・車買替プラン', '맞벌이 가정, 주담대 중도상환, 단계별 육아비 및 차량 교체'],
+  '过渡期家庭开支': ['過渡期家庭開支', 'Pre-Period Household Spend', '移行期の家計支出', '전환기 가정 지출'],
+  '家庭应急备用金': ['家庭應急備用金', 'Family Emergency Fund', '家族の緊急予備費', '가정 비상금'],
+  '家庭月度净收入': ['家庭月度淨收入', 'Household Net Income', '世帯月間手取り', '가정 월 순소득'],
+  '稳步增长 +4%/年': ['穩步增長 +4%/年', 'Steady +4%/yr', '堅実成長 +4%/年', '안정 성장 +4%/년'],
+  '后5年平稳': ['後5年平穩', 'Final 5Y Flat', '後半5年横ばい', '후반 5년 유지'],
+  '家庭房贷月供': ['家庭房貸月供', 'Family Mortgage Payment', '住宅ローン返済', '주택담보대출 월상환'],
+  '第5年提前还本': ['第5年提前還本', 'Year-5 Principal Prepay', '5年目繰上返済', '5년차 중도상환'],
+  '育儿与教育开支': ['育兒與教育開支', 'Childcare & Education', '育児・教育費', '육아 및 교육비'],
+  '0–3岁托育奶粉': ['0–3歲托育奶粉', 'Ages 0–3 Nursery & Baby', '0〜3歳 保育・育児', '0~3세 보육·분유'],
+  '幼儿园阶段': ['幼兒園階段', 'Preschool Stage', '幼稚園ステージ', '유치원 단계'],
+  '小学兴趣与学杂': ['小學興趣與學雜', 'Primary School & Activities', '小学校・習い事', '초등 학비·예체능'],
+  '家庭日常开销': ['家庭日常開銷', 'Household Daily Living', '世帯の日常費', '가정 일상 지출'],
+  '年度车险、商保与物业': ['年度車險、商保與物業', 'Annual Auto, Health & HOA', '年間保険・管理費', '연간 보험 및 관리비'],
+  '家庭换车计划': ['家庭換車計畫', 'Family Car Upgrade', 'ファミリーカー買替', '가족 차량 교체'],
+  '购车定金': ['購車訂金', 'Car Deposit', '車両手付金', '차량 계약금'],
+  '提车尾款': ['提車尾款', 'Delivery Balance', '納車残金', '인도 잔금'],
+  '子女教育定投基金': ['子女教育定投基金', 'Kids Education DCA Fund', '教育資金積立ファンド', '자녀 교육 적립펀드'],
+  '基础顾问费 + 季度大单概率波动 + 6 个月安全底线': ['基礎顧問費 + 季度大單機率波動 + 6 個月安全底線', 'Base retainer + quarterly deal odds + 6-month runway floor', '基本顧問料・四半期案件変動・6ヶ月安全ライン', '기본 자문료 + 분기 수주 변동 + 6개월 안전선'],
+  '过渡期开支': ['過渡期開支', 'Pre-Period Spend', '移行期支出', '전환기 지출'],
+  '6个月生存安全垫': ['6個月生存安全墊', '6-Month Runway Cushion', '6ヶ月分の生存資金', '6개월 생존 자금'],
+  '长期客户月度顾问费': ['長期客戶月度顧問費', 'Retainer Monthly Income', '継続顧客の顧問料', '장기 고객 월 자문료'],
+  '季度项目大单回款': ['季度專案大單回款', 'Quarterly Big Project Fee', '四半期大型案件収入', '분기 대형 프로젝트 수입'],
+  '旺季大单 70% 概率，淡季保底 ¥8,000': ['旺季大單 70% 機率，淡季保底 8,000', 'Peak deal 70% odds, off-season floor 8,000', '繁忙期案件70%確率、閑散期最低保証8,000', '성수기 수주 70% 확률, 비수기 최저 8,000'],
+  '房租与工作室': ['房租與工作室', 'Rent & Studio', '家賃・スタジオ費', '월세 및 작업실'],
+  '生活费与订阅工具': ['生活費與訂閱工具', 'Living & SaaS Tools', '生活費・ツール課金', '생활비 및 구독 툴'],
+  '年度商业保险与税务预留': ['年度商業保險與稅務預留', 'Annual Insurance & Tax Reserve', '年間保険・税金積立', '연간 보험 및 세금 적립'],
+  '稳健债基/指数定投': ['穩健債基/指數定投', 'Balanced Bond / Index DCA', '堅実債券・指数積立', '안정 채권/지수 적립'],
+
+  // ===== 5. EntryEditorDrawer, StageTimelineEditor, RateStagesEditor =====
+  '发生概率': ['發生機率', 'Probability', '発生確率', '발생 확률'],
+  '概率情景设置': ['機率情境設定', 'Probability Branch', '確率分岐設定', '확률 분기 설정'],
+  '100% 确定': ['100% 確定', '100% Certain', '100% 確定', '100% 확정'],
+  '预期市值走势': ['預期市值走勢', 'Projected Portfolio', '予想評価額推移', '예상 평가액 추이'],
+  '未来走势预览': ['未來走勢預覽', 'Trajectory Preview', '推移プレビュー', '추이 미리보기'],
+  '每期现金投入/提取': ['每期現金投入/提取', 'Cash Contribution / Drawdown', '毎期の積立・取崩額', '매기 적립 / 인출액'],
+  '本次调整实时影响': ['本次調整即時影響', 'Live Edit Impact', 'リアルタイム影響', '실시간 변경 영향'],
+  '市值': ['市值', 'Value', '評価額', '평가액'],
+  '投入': ['投入', 'Flow', '積立額', '적립액'],
+  '首期': ['首期', 'Start', '初回', '초기'],
+  '峰值': ['峰值', 'Peak', '最大', '최고'],
+  '末期': ['末期', 'End', '最終', '말기'],
+  '期末': ['期末', 'End', '期末', '기말'],
+  '长期': ['長期', 'Ongoing', '無期限', '계속'],
+  '基础金额': ['基礎金額', 'Base Amount', '基本金額', '기본 금액'],
+  '入账周期': ['入帳週期', 'Frequency', '入金周期', '입금 주기'],
+  '入账频率': ['入帳頻率', 'Frequency', '入金頻度', '입금 빈도'],
+  '入账日': ['入帳日', 'Payday', '入金日', '입금일'],
+  '每月几号到账': ['每月幾號到帳', 'Day of Month', '毎月の入金日', '매월 입금일'],
+  '到账日期': ['到帳日期', 'Payment Date', '入金予定日', '입금 예정일'],
+  '每年几月发放 (1–12)': ['每年幾月發放 (1–12)', 'Payout Month (1–12)', '支給月 (1–12)', '지급 월 (1–12)'],
+  '季度首月 (1=1/4/7/10月, 3=3/6/9/12月)': ['季度首月 (1=1/4/7/10月, 3=3/6/9/12月)', 'Quarter Start Mo. (1 or 3)', '四半期開始月 (1 または 3)', '분기 시작월 (1 또는 3)'],
+  '起效月份（选填）': ['起效月份（選填）', 'Start Month (Opt.)', '開始月（任意）', '시작 월 (선택)'],
+  '终止月份（选填）': ['終止月份（選填）', 'End Month (Opt.)', '終了月（任意）', '종료 월 (선택)'],
+  '指定单月金额覆写': ['指定單月金額覆寫', 'Single-Month Override', '特定月の金額上書き', '특정 월 금액 덮어쓰기'],
+  '每月入账': ['每月入帳', 'Monthly', '毎月', '매월'],
+  '每季入账': ['每季入帳', 'Quarterly', '四半期ごと', '분기별'],
+  '每年入账': ['每年入帳', 'Yearly', '毎年', '매년'],
+  '单次入账': ['單次入帳', 'One-time', '単発', '1회성'],
+  '每月扣款': ['每月扣款', 'Monthly', '毎月', '매월'],
+  '每季扣款': ['每季扣款', 'Quarterly', '四半期ごと', '분기별'],
+  '每年扣款': ['每年扣款', 'Yearly', '毎年', '매년'],
+  '每月定投': ['每月定投', 'Monthly DCA', '毎月積立', '매월 적립'],
+  '每年投入': ['每年投入', 'Yearly DCA', '毎年積立', '매년 적립'],
+  '每月': ['每月', 'Monthly', '毎月', '매월'],
+  '每季': ['每季', 'Quarterly', '四半期', '매분기'],
+  '每年': ['每年', 'Yearly', '毎年', '매년'],
+  '单次': ['單次', 'Once', '単発', '단건'],
+  '每期月供': ['每期月供', 'Monthly Payment', '毎月返済額', '월 상환액'],
+  '剩余期数': ['剩餘期數', 'Remaining Periods', '残回数', '남은 회차'],
+  '首期扣款月': ['首期扣款月', 'First Payment Mo.', '初回引落月', '첫 상환월'],
+  '每月扣款日': ['每月扣款日', 'Billing Day', '毎月の引落日', '매월 결제일'],
+  '每年金额': ['每年金額', 'Yearly Amount', '年間金額', '연간 금액'],
+  '每季金额': ['每季金額', 'Quarterly Amount', '四半期金額', '분기 금액'],
+  '每月金额': ['每月金額', 'Monthly Amount', '月額', '월 금액'],
+  '扣款周期': ['扣款週期', 'Billing Cycle', '支払周期', '결제 주기'],
+  '每年几月扣款 (1–12)': ['每年幾月扣款 (1–12)', 'Billing Month (1–12)', '引落月 (1–12)', '결제 월 (1–12)'],
+  '季度首月 (1–3)': ['季度首月 (1–3)', 'Quarter Start (1–3)', '四半期開始月 (1–3)', '분기 시작월 (1–3)'],
+  '扣款日': ['扣款日', 'Day of Month', '引落日', '결제일'],
+  '几号扣款': ['幾號扣款', 'Day of Month', '引落日', '결제일'],
+  '每年按通胀自动上调': ['每年按通膨自動上調', 'Auto-adjust for inflation yearly', '毎年インフレ率で自動増額', '매년 물가상승률 자동 반영'],
+  '每年按通胀 (+2.5%) 自动递增': ['每年按通膨 (+2.5%) 自動遞增', 'Auto-grow +2.5%/yr with inflation', '毎年インフレ (+2.5%) 自動増加', '매년 물가 (+2.5%) 자동 증가'],
+  '发生日期': ['發生日期', 'Expense Date', '支出日', '지출 날짜'],
+  '刷卡支付': ['刷卡支付', 'Pay by Credit Card', 'クレカ払い', '신용카드 결제'],
+  '刷卡（下月还）': ['刷卡（下月還）', 'Credit Card (Next Mo.)', 'クレカ（翌月払）', '카드 결제 (익월 상환)'],
+  '可退': ['可退', 'Refundable', '返金可', '환불 가능'],
+  '还卡月份': ['還卡月份', 'Card Repay Month', 'カード引落月', '카드 결제월'],
+  '还卡日': ['還卡日', 'Card Repay Day', 'カード引落日', '카드 결제일'],
+  '提款本金': ['提款本金', 'Loan Principal', '借入元本', '대출 원금'],
+  '还款期数': ['還款期數', 'Loan Periods', '返済回数', '상환 기간'],
+  '前期月息': ['前期月息', 'Monthly Interest', '初期利息/月', '초기 월 이자'],
+  '首期月供(递减)': ['首期月供(遞減)', '1st Payment (Declining)', '初回返済(逓減)', '첫 상환액 (체감)'],
+  '配对月供': ['配對月供', 'Paired Monthly', '算出月返済', '계산된 월 상환'],
+  '提款日': ['提款日', 'Drawdown Date', '借入日', '대출 실행일'],
+  '提款日期': ['提款日期', 'Drawdown Date', '借入日', '대출 실행일'],
+  '首期还款月': ['首期還款月', 'First Repay Month', '初回返済月', '첫 상환월'],
+  '等额本息': ['等額本息', 'Equal Installment', '元利均等', '원리금균등'],
+  '等额本金': ['等額本金', 'Equal Principal', '元金均等', '원금균등'],
+  '先息后本': ['先息後本', 'Interest-Only', '利息先払・満期一括', '만기일시상환'],
+  '自定义方式': ['自訂方式', 'Custom Schedule', 'カスタム方式', '사용자 지정'],
+  '等额本息（每期月供固定）': ['等額本息（每期月供固定）', 'Equal Installment (Fixed Monthly)', '元利均等（毎月定額）', '원리금균등 (매월 동일)'],
+  '等额本金（本金固定、月供逐月递减）': ['等額本金（本金固定、月供逐月遞減）', 'Equal Principal (Declining Payment)', '元金均等（毎月減少）', '원금균등 (매월 감소)'],
+  '等额本金（月供逐月递减）': ['等額本金（月供逐月遞減）', 'Equal Principal (Declining)', '元金均等（毎月減少）', '원금균등 (매월 감소)'],
+  '先息后本（前期还息、末期还本）': ['先息後本（前期還息、末期還本）', 'Interest-Only (Balloon Principal)', '利息のみ・満期元本一括', '만기일시상환 (이자만 납부)'],
+  '先息后本（末期还本）': ['先息後本（末期還本）', 'Interest-Only (Balloon)', '満期元本一括', '만기일시상환'],
+  '年化利率 APR (%)': ['年化利率 APR (%)', 'Annual APR (%)', '年利率 APR (%)', '연이율 APR (%)'],
+  '前期免息月数': ['前期免息月數', 'Interest-Free Mo.', '無利息期間(月)', '무이자 개월 수'],
+  '免息月数': ['免息月數', '0% Intro Mo.', '無利息月数', '무이자 개월'],
+  '提前结清测算条款': ['提前結清測算條款', 'Early Settlement Rule', '繰上完済ルール', '중도상환 조건'],
+  '还剩余本金、免未发生利息': ['還剩餘本金、免未發生利息', 'Remaining principal only (no future interest)', '残元本のみ返済（将来利息免除）', '잔여 원금만 상환 (미래 이자 면제)'],
+  '等额本息摊销': ['等額本息攤銷', 'Amortized principal balance', '元利均等償却', '원리금균등 상각'],
+  '全额付清剩余本息': ['全額付清剩餘本息', 'Full remaining principal + interest', '残元利金を全額返済', '잔여 원리금 전액 상환'],
+  '计划提前结清月（选填）': ['計畫提前結清月（選填）', 'Planned Payoff Mo. (Opt.)', '繰上完済予定月（任意）', '중도상환 예정월 (선택)'],
+  '每年投入金额': ['每年投入金額', 'Yearly Contribution', '年間積立額', '연간 적립액'],
+  '每月定投金额': ['每月定投金額', 'Monthly DCA Amount', '毎月積立額', '월 적립액'],
+  '投入周期': ['投入週期', 'Contribution Cycle', '積立周期', '적립 주기'],
+  '预期收益率 (%)': ['預期收益率 (%)', 'Expected Return (%)', '期待利回り (%)', '기대 수익률 (%)'],
+  '收益率口径': ['收益率口徑', 'Rate Basis', '利回り基準', '수익률 기준'],
+  '年化 (%)': ['年化 (%)', 'Annual (%)', '年率 (%)', '연율 (%)'],
+  '月化 (%)': ['月化 (%)', 'Monthly (%)', '月率 (%)', '월율 (%)'],
+  '年化 %': ['年化 %', 'Annual %', '年率 %', '연율 %'],
+  '月化 %': ['月化 %', 'Monthly %', '月率 %', '월율 %'],
+  '年化': ['年化', 'Annual', '年率', '연율'],
+  '月化': ['月化', 'Monthly', '月率', '월율'],
+  '复利等效折算': ['複利等效折算', 'Compounded Equivalent', '複利換算', '복리 환산'],
+  '复利折算': ['複利折算', 'Equivalent', '複利換算', '복리 환산'],
+  '已有持仓本金 (选填)': ['已有持倉本金 (選填)', 'Existing Balance (Opt.)', '既存保有額（任意）', '기존 보유액 (선택)'],
+  '已有持仓 (选填)': ['已有持倉 (選填)', 'Initial Holdings (Opt.)', '既存保有額（任意）', '기존 보유액 (선택)'],
+  '投资目标金额 (选填)': ['投資目標金額 (選填)', 'Target Goal (Opt.)', '目標金額（任意）', '목표 금액 (선택)'],
+  '投资目标 (选填)': ['投資目標 (選填)', 'Target Goal (Opt.)', '目標金額（任意）', '목표 금액 (선택)'],
+  '每年几月投入 (1-12)': ['每年幾月投入 (1-12)', 'Invest Month (1–12)', '積立月 (1–12)', '적립 월 (1–12)'],
+  '每年几月投入': ['每年幾月投入', 'Invest Month', '積立月', '적립 월'],
+  '每月几号扣款': ['每月幾號扣款', 'Contribution Day', '毎月の積立日', '매월 적립일'],
+  '开始定投月': ['開始定投月', 'Start Month', '積立開始月', '적립 시작월'],
+  '提取起始月': ['提取起始月', 'Drawdown Start Mo.', '取崩開始月', '인출 시작월'],
+  '每月提取金额 (¥)': ['每月提取金額', 'Monthly Drawdown', '毎月取崩額', '월 인출액'],
+  '年化提取比例 (%)': ['年化提取比例 (%)', 'Annual Drawdown %', '年率取崩 (%)', '연간 인출률 (%)'],
+  '不提取': ['不提取', 'No Drawdown', '取崩しなし', '인출 안 함'],
+  '每月固定提取': ['每月固定提取', 'Fixed Monthly', '毎月定額取崩', '매월 정액 인출'],
+  '按年化比例提取': ['按年化比例提取', 'Annual % Rule', '年率％取崩', '연율 % 인출'],
+  '遇备用金缺口时自动暂停当月定投': ['遇備用金缺口時自動暫停當月定投', 'Auto-pause DCA when cash dips below reserve', '予備費割れ時は当月の積立を自動一時停止', '비상금 미달 시 해당 월 적립 자동 일시중지'],
+  '锁定金额': ['鎖定金額', 'Locked Reserve', '確保金額', '비상금 금액'],
+  '底线起始日': ['底線起始日', 'Enforce From', '監視開始日', '기준 적용일'],
+  '缺口自动取现': ['缺口自動取現', 'Auto Cash Advance', '不足時自動キャッシング', '부족 시 자동 현금서비스'],
+  '生效日': ['生效日', 'Effective From', '開始日', '시작일'],
+  '结束日': ['結束日', 'End Date', '終了日', '종료일'],
+  '项目名称 *': ['項目名稱 *', 'Entry Name *', '項目名 *', '항목 이름 *'],
+  '输入金额': ['輸入金額', 'Enter amount', '金額を入力', '금액 입력'],
+  '提款本金 (¥)': ['提款本金', 'Loan Principal', '借入元本', '대출 원금'],
+  '每期月供 (¥)': ['每期月供', 'Monthly Payment', '毎月返済額', '월 상환액'],
+  '每年投入 (¥)': ['每年投入', 'Yearly Contribution', '年間積立額', '연간 적립액'],
+  '每月定投 (¥)': ['每月定投', 'Monthly DCA', '毎月積立額', '월 적립액'],
+  '每月金额 (¥)': ['每月金額', 'Monthly Amount', '月額', '월 금액'],
+  '金额 (¥)': ['金額', 'Amount', '金額', '금액'],
+  '如：每月工资 / 年终奖 / 公积金': ['如：每月工資 / 年終獎 / 公積金', 'e.g. Salary / Bonus / Side Income', '例：月給 / ボーナス / 副業収入', '예: 월급 / 성과급 / 부수입'],
+  '如：房租 / 餐饮交通 / 宽带': ['如：房租 / 餐飲交通 / 寬頻', 'e.g. Rent / Groceries / Commute', '例：家賃 / 食費・交通費 / 通信費', '예: 월세 / 식비·교통비 / 통신비'],
+  '如：工行信用卡分期 / 车贷': ['如：信用卡分期 / 車貸', 'e.g. Auto Loan / Card Installment', '例：カーローン / 分割払い', '예: 자동차 할부 / 카드 할부'],
+  '如：春节红包 / 车险 / 旅游': ['如：春節紅包 / 車險 / 旅遊', 'e.g. Travel / Insurance / Gifts', '例：旅行 / 自動車保険 / 冠婚葬祭', '예: 여행 / 자동차 보험 / 경조사'],
+  '如：沪深300定投 / 纳指ETF / 储蓄国债': ['如：大盤指數定投 / 納指ETF / 債券', 'e.g. S&P 500 / Nasdaq ETF / Bonds', '例：全世界株式 / S&P500 積立', '예: S&P500 / 나스닥 ETF 적립'],
+  '如：信用周转借款': ['如：信用周轉借款', 'e.g. Personal Loan / Credit Line', '例：つなぎ融資 / ローン', '예: 신용대출 / 비상 대출'],
+  '如 4.5': ['如 4.5', 'e.g. 4.5', '例 4.5', '예 4.5'],
+  '如 200000': ['如 200000', 'e.g. 200000', '例 200000', '예 200000'],
+  '如 3000': ['如 3000', 'e.g. 3000', '例 3000', '예 3000'],
+  '如 4': ['如 4', 'e.g. 4', '例 4', '예 4'],
+  '如 8': ['如 8', 'e.g. 8', '例 8', '예 8'],
+  '例如 2.5（默认 0 不变）': ['例如 2.5（預設 0 不變）', 'e.g. 2.5 (default 0)', '例 2.5（既定 0）', '예 2.5 (기본 0)'],
+  // Stage & Accordion Titles
+  '进阶规划（分阶段 / 调价 / 特殊规则）': ['進階規劃（分階段 / 調價 / 特殊規則）', 'Advanced Stages & Rules', '詳細プラン（段階・変動・特別ルール）', '고급 계획 (단계 / 가격변동 / 특수규칙)'],
+  '进阶规划（分阶段调薪 / 断档 / 单月覆写）': ['進階規劃（分階段調薪 / 斷檔 / 單月覆寫）', 'Advanced (Pay Stages / Pause / Overrides)', '詳細設定（昇給・休職・単月上書き）', '고급 설정 (급여 단계 / 휴직 / 월별 덮어쓰기)'],
+  '进阶规划（分阶段调薪 / 涨跌幅 · 可选）': ['進階規劃（分階段調薪 / 漲跌幅 · 可選）', 'Advanced (Pay Stages / Growth · Opt.)', '詳細設定（段階昇給・増減率 · 任意）', '고급 설정 (급여 단계 / 증감률 · 선택)'],
+  '进阶规划（提前还本 / LPR 阶段月供调整）': ['進階規劃（提前還本 / LPR 階段月供調整）', 'Advanced (Prepayments / Rate Resets)', '詳細設定（繰上返済・返済額変更）', '고급 설정 (중도상환 / 상환액 변경)'],
+  '进阶规划（提前还本 / 阶段月供 · 可选）': ['進階規劃（提前還本 / 階段月供 · 可選）', 'Advanced (Prepayments / Stages · Opt.)', '詳細設定（繰上返済・段階返済 · 任意）', '고급 설정 (중도상환 / 단계 상환 · 선택)'],
+  '进阶规划（阶段调价 / 通胀联动 / 起止月）': ['進階規劃（階段調價 / 通膨聯動 / 起止月）', 'Advanced (Price Stages / Inflation / Dates)', '詳細設定（段階価格・インフレ・期間）', '고급 설정 (단계 가격 / 물가 연동 / 기간)'],
+  '进阶规划（阶段调价 / 通胀联动 · 可选）': ['進階規劃（階段調價 / 通膨聯動 · 可選）', 'Advanced (Stages / Inflation · Opt.)', '詳細設定（段階価格・インフレ · 任意）', '고급 설정 (단계 가격 / 물가 연동 · 선택)'],
+  '进阶规划（分笔节点付款 / 远期价格浮幅）': ['進階規劃（分筆節點付款 / 遠期價格浮幅）', 'Advanced (Split Milestones / Price Growth)', '詳細設定（分割払・将来価格変動）', '고급 설정 (분할 결제 / 미래 가격 변동)'],
+  '进阶规划（分笔付款 / 远期调价 · 可选）': ['進階規劃（分筆付款 / 遠期調價 · 可選）', 'Advanced (Milestones / Price Adj. · Opt.)', '詳細設定（分割払・価格調整 · 任意）', '고급 설정 (분할 결제 / 가격 조정 · 선택)'],
+  '进阶规划（还款方式 / 免息期 / 计划提前结清）': ['進階規劃（還款方式 / 免息期 / 計畫提前結清）', 'Advanced (Repayment Type / 0% Intro / Payoff)', '詳細設定（返済方式・無利息・繰上完済）', '고급 설정 (상환방식 / 무이자 / 중도완납)'],
+  '进阶规划（还款方式 / 年化利率 / 提前结清 · 可选）': ['進階規劃（還款方式 / 年化利率 / 提前結清 · 可選）', 'Advanced (Method / APR / Early Payoff · Opt.)', '詳細設定（方式・金利・繰上完済 · 任意）', '고급 설정 (방식 / 금리 / 중도완납 · 선택)'],
+  '进阶规划（阶梯定投 / 多阶段收益 / 冲击与提取）': ['進階規劃（階梯定投 / 多階段收益 / 衝擊與提取）', 'Advanced (Tiered DCA / Multi-Return / Shocks & Drawdown)', '詳細設定（段階積立・複数利回り・取崩）', '고급 설정 (계단식 적립 / 다단계 수익률 / 인출)'],
+  '进阶规划（阶梯投入 / 多阶段收益 / 冲击与提取 · 可选）': ['進階規劃（階梯投入 / 多階段收益 / 衝擊與提取 · 可選）', 'Advanced (Tiers / Returns / Drawdown · Opt.)', '詳細設定（段階積立・利回り・取崩 · 任意）', '고급 설정 (단계 적립 / 수익률 / 인출 · 선택)'],
+  '多阶段收入计划（金额换挡 / 涨跌幅）': ['多階段收入計畫（金額換檔 / 漲跌幅）', 'Multi-Stage Income Plan (Fixed Tiers / % Growth)', '多段階収入プラン（定額・増減率）', '다단계 수입 계획 (고정 금액 / 증감률)'],
+  '可设固定换挡金额（填 0 即停薪/退休）或按年/月比例涨跌': [
+    '可設固定換檔金額（填 0 即停薪/退休）或按年/月比例漲跌',
+    'Set fixed tiers (0 = sabbatical/retire) or annual/monthly % growth.',
+    '固定額（0＝休職/退職）または年率・月率の増減を設定可能。',
+    '고정 금액(0=휴직/은퇴) 또는 연·월 증감률을 설정할 수 있습니다.',
+  ],
+  '阶段月供变化（如 LPR 重定价 / 宽限期）': ['階段月供變化（如利率重定價 / 寬限期）', 'Payment Stages (Rate Resets / Grace Period)', '返済額ステージ（金利見直し・据置）', '상환액 단계 (금리 재산정 / 거치기간)'],
+  '默认各期月供一致；房贷/车贷利率调整时可设阶段月供': [
+    '預設各期月供一致；房貸/車貸利率調整時可設階段月供',
+    'Same monthly payment by default; add stages for rate adjustments.',
+    '既定は毎月定額。金利改定時に段階的な返済額を設定できます。',
+    '기본은 매월 동일하며 금리 조정 시 단계별 상환액을 설정할 수 있습니다.',
+  ],
+  '分阶段金额 / 涨跌幅（如房租续约、育儿阶段）': ['分階段金額 / 漲跌幅（如房租續約、育兒階段）', 'Staged Amount / % (Rent Renewal, Childcare)', '段階金額・増減率（家賃更新・育児期など）', '단계별 금액 / 증감률 (월세 갱신, 육아 등)'],
+  '可设固定阶梯金额（0 即归零停付）或按比例随通胀增长': [
+    '可設固定階梯金額（0 即歸零停付）或按比例隨通膨增長',
+    'Set fixed tiers (0 = stop) or grow proportionally with inflation.',
+    '固定ステージ（0＝停止）またはインフレ連動を設定可能。',
+    '고정 단계(0=종료) 또는 물가 연동 증가를 설정할 수 있습니다.',
+  ],
+  '定投投入额分阶段（阶梯加仓 / 暂停 / 递增）': ['定投投入額分階段（階梯加倉 / 暫停 / 遞增）', 'Tiered Contributions (Step-up / Pause / Growth)', '積立額ステージ（増額・休止・逓増）', '단계별 적립액 (증액 / 일시중지 / 증가)'],
+  '定投投入额分阶段': ['定投投入額分階段', 'Tiered Contributions', '積立額ステージ', '단계별 적립액'],
+  '可设置如：前 3 年每月 ¥2000 → 第 4 年起 ¥5000 → 第 11 年暂停(¥0)': [
+    '可設定如：前 3 年每月 2000 → 第 4 年起 5000 → 第 11 年暫停(0)',
+    'e.g. Y1–3: 2,000/mo → Y4+: 5,000/mo → Y11: pause (0)',
+    '例：1〜3年目 2,000/月 → 4年目〜 5,000 → 11年目休止(0)',
+    '예: 1~3년 월 2,000 → 4년차 5,000 → 11년차 일시중지(0)',
+  ],
+  '多阶段收益率（优先于上方单一收益率）': ['多階段收益率（優先於上方單一收益率）', 'Multi-Stage Return Rates (Overrides Base Rate)', '多段階利回り（上の単一利回りより優先）', '다단계 수익률 (상단 기본 수익률 우선 적용)'],
+  '多阶段收益率': ['多階段收益率', 'Multi-Stage Returns', '多段階利回り', '다단계 수익률'],
+  '未配置阶段时按上方单一收益率复利；可添加多阶段应对不同市场周期': [
+    '未配置階段時按上方單一收益率複利；可新增多階段應對不同市場週期',
+    'Uses base rate if empty; add stages to model bull/bear market cycles.',
+    '未設定時は上の基本利回りで複利計算。相場サイクル別に設定可。',
+    '미설정 시 상단 기본 수익률 적용, 시장 사이클별 단계 추가 가능.',
+  ],
+  '按阶段模拟牛熊周期收益率': ['按階段模擬牛熊週期收益率', 'Simulate bull & bear cycle returns by stage', '相場サイクル別の利回りを設定', '상승·하락 사이클별 수익률 설정'],
+  '后期提取回流（选填）': ['後期提取回流（選填）', 'Drawdown Phase (Opt.)', '後期取崩し（任意）', '후기 인출 설정 (선택)'],
+  '分阶段金额 / 涨跌幅': ['分階段金額 / 漲跌幅', 'Staged Amount / %', '段階金額・増減率', '단계별 금액 / 증감률'],
+  '支持按阶段设固定金额（填 0 即暂停）或按年/月比例涨跌': [
+    '支援按階段設固定金額（填 0 即暫停）或按年/月比例漲跌',
+    'Configure fixed tiers (0 = pause) or annual/monthly % changes.',
+    '段階ごとの定額（0＝休止）または年率・月率変動を設定できます。',
+    '단계별 고정 금액(0=중지) 또는 연·월 증감률을 설정할 수 있습니다.',
+  ],
+  '固定金额': ['固定金額', 'Fixed Amount', '固定額', '고정 금액'],
+  '按比例涨跌': ['按比例漲跌', '% Growth/Decline', '増減率 (%)', '비율 증감 (%)'],
+  '金额阶段': ['金額階段', 'Amount Stage', '金額ステージ', '금액 단계'],
+  '比例涨跌': ['比例漲跌', '% Stage', '増減ステージ', '비율 단계'],
+  '起始月': ['起始月', 'From Mo.', '開始月', '시작월'],
+  '结束月(空=长期)': ['結束月(空=長期)', 'To Mo. (∞)', '終了月(空=無期限)', '종료월(빈칸=계속)'],
+  '阶段金额（0=暂停）': ['階段金額（0=暫停）', 'Amount (0=Pause)', '金額 (0=休止)', '금액 (0=중지)'],
+  '涨跌幅 %': ['漲跌幅 %', 'Rate %', '増減率 %', '증감률 %'],
+  '口径': ['口徑', 'Basis', '基準', '기준'],
+  '年': ['年', 'Yr', '年', '년'],
+  '月': ['月', 'Mo', '月', '월'],
+  '添加阶段': ['新增階段', 'Add Stage', 'ステージ追加', '단계 추가'],
+  '删除阶段': ['刪除階段', 'Remove Stage', 'ステージ削除', '단계 삭제'],
+  '点击切换年化 / 月化': ['點擊切換年化 / 月化', 'Toggle Annual / Monthly', '年率・月率を切替', '연율 / 월율 전환'],
+  '每年稳涨 5%': ['每年穩漲 5%', 'Steady +5%/yr', '毎年 +5%', '매년 +5% 상승'],
+  '前10年+10% → 后降档': ['前10年+10% → 後降檔', 'Y1–10 +10% → Step Down', '10年+10%→減速', '10년 +10% → 둔화'],
+  '3年后涨薪30%': ['3年後漲薪30%', '+30% Raise in 3Y', '3年後 +30%', '3년 후 +30% 인상'],
+  '通胀 +2.5%/年': ['通膨 +2.5%/年', 'Inflation +2.5%/yr', 'インフレ +2.5%/年', '물가 +2.5%/년'],
+  '2年后涨 10%': ['2年後漲 10%', '+10% in 2Y', '2年後 +10%', '2년 후 +10%'],
+  '3年后归零': ['3年後歸零', 'Ends in 3Y', '3年後終了', '3년 후 종료'],
+  '阶梯加仓 (3年翻倍)': ['階梯加倉 (3年翻倍)', 'Double DCA in 3Y', '3年で倍増', '3년 후 2배 증액'],
+  '投入每年+5%': ['投入每年+5%', '+5%/yr Step-up', '毎年 +5% 増額', '매년 +5% 증액'],
+  '10年后停止投入': ['10年後停止投入', 'Stop After 10Y', '10年後停止', '10년 후 적립 중지'],
+  '第2年起月供降 8%': ['第2年起月供降 8%', '-8% Payment from Y2', '2年目から -8%', '2년차부터 -8%'],
+  '市场回撤压测': ['市場回撤壓測', 'Drawdown Shock', '下落テスト', '하락장 충격'],
+  '奖金加仓': ['獎金加倉', 'Bonus Top-Up', 'ボーナス追加', '보너스 추가매수'],
+  '部分止盈赎回': ['部分止盈贖回', 'Partial Redeem', '一部利確', '일부 환매'],
+  '价格波动': ['價格波動', 'Market Shock', '価格変動', '가격 변동'],
+  '部分赎回': ['部分贖回', 'Redeem', '一部取崩', '일부 환매'],
+  '单次加仓': ['單次加倉', 'Lump Top-Up', 'スポット買付', '일시 추가매수'],
+  '提前还本': ['提前還本', 'Prepayment', '繰上返済', '중도상환'],
+  '添加提前还本': ['新增提前還本', 'Add Prepayment', '繰上返済を追加', '중도상환 추가'],
+  '定金 30%': ['訂金 30%', '30% Deposit', '手付金 30%', '계약금 30%'],
+  '尾款 70%': ['尾款 70%', '70% Final', '残金 70%', '잔금 70%'],
+  '拆 30%+70%': ['拆 30%+70%', 'Split 30/70', '30%+70% 分割', '30%+70% 분할'],
+  '加一笔': ['加一筆', 'Milestone', '1回追加', '분할 추가'],
+  '阶段名': ['階段名', 'Stage Name', '段階名', '단계명'],
+  '分笔合计（覆盖单笔总额）': ['分筆合計（覆蓋單筆總額）', 'Milestone Total (Overrides Base)', '分割合計（総額を上書き）', '분할 합계 (총액 대체)'],
+  '正数=涨价/通胀 · 负数=降价': ['正數=漲價/通膨 · 負數=降價', '+ = price rise / - = drop', '+は値上がり・-は値下がり', '+ 상승 / - 하락'],
+
+  // ===== 6. Power Engine Modals =====
+  '人生决策沙盘': ['人生決策沙盤', 'Decision Sandbox', '人生決断サンドボックス', '인생 결정 샌드박스'],
+  '人生重大决策沙盘 · 平行宇宙对比': ['人生重大決策沙盤 · 平行宇宙對比', 'Life Decision Sandbox · Parallel Universe', '人生決断サンドボックス・パラレル比較', '인생 결정 샌드박스 · 평행우주 비교'],
+  '在不动真实账本的前提下，1 秒测清任何重大决策对未来现金流与净资产的真实影响': [
+    '在不動真實帳本的前提下，1 秒測清任何重大決策對未來現金流與淨資產的真實影響',
+    'Test major life decisions without touching your real ledger—see cashflow & net worth impact in 1s.',
+    '実際の家計簿を変更せず、人生の大きな決断が将来の資金繰りと純資産に与える影響を1秒で試算。',
+    '실제 원장을 건드리지 않고 큰 결정이 미래 현금흐름과 순자산에 미치는 영향을 1초 만에 비교합니다.',
+  ],
+  '买车 / 买房': ['買車 / 買房', 'Car / Home', '車・住宅購入', '차량 / 주택'],
+  '裸辞 / 降薪': ['裸辭 / 降薪', 'Sabbatical / Cut', '休職・減収', '휴직 / 감봉'],
+  '还贷 vs 投资': ['還貸 vs 投資', 'Prepay vs Invest', '繰上返済 vs 投資', '상환 vs 투자'],
+  '结婚 / 育儿': ['結婚 / 育兒', 'Family / Kids', '結婚・育児', '결혼 / 육아'],
+  '突发危机': ['突發危機', 'Black Swan', '突発リスク', '돌발 위기'],
+  '大额购置': ['大額購置', 'Big Purchase', '大型購入', '대형 구매'],
+  '职业变动': ['職業變動', 'Career Shift', 'キャリア変更', '커리어 변동'],
+  '闲钱 PK': ['閒錢 PK', 'Cash Battle', '余剰資金比較', '여유자금 비교'],
+  '家庭大事': ['家庭大事', 'Family Event', 'ライフイベント', '가정 행사'],
+  '黑天鹅': ['黑天鵝', 'Black Swan', 'ブラックスワン', '블랙스완'],
+  '购买新能源车': ['購買新能源車', 'Buy Electric Vehicle', 'EV 車購入', '전기차 구매'],
+  '迎接新生命': ['迎接新生命', 'New Baby Plan', '出産・育児計画', '출산·육아 계획'],
+  '闲钱提前还贷 vs 复利投资': ['閒錢提前還貸 vs 複利投資', 'Prepay Debt vs Compound Investing', '繰上返済 vs 複利投資', '중도상환 vs 복리 투자'],
+  '突发医疗/资产冲击': ['突發醫療/資產衝擊', 'Medical / Market Shock', '医療・資産ショック', '의료/자산 충격'],
+  '购置项目': ['購置項目', 'Purchase Item', '購入項目', '구매 항목'],
+  '购置月份': ['購置月份', 'Purchase Mo.', '購入月', '구매 월'],
+  '总价 (¥)': ['總價', 'Total Price', '総額', '총액'],
+  '首付 (¥ · 全款填总价)': ['頭期款 (全款填總價)', 'Down Payment', '頭金', '선수금'],
+  '贷(期)': ['貸(期)', 'Term (mo)', '回数', '할부(월)'],
+  '利率%': ['利率%', 'APR %', '金利%', '금리%'],
+  '持续月数': ['持續月數', 'Duration (mo)', '継続月数', '지속 개월'],
+  '期间收入保留 % (0=裸辞)': ['期間收入保留 % (0=裸辭)', 'Income Kept % (0=Quit)', '収入維持率 % (0=休職)', '소득 유지율 % (0=휴직)'],
+  '非房租开支主动缩减 %': ['非房租開支主動縮減 %', 'Lifestyle Cut %', '生活費削減 %', '생활비 절감 %'],
+  '操作月份': ['操作月份', 'Action Month', '実行月', '실행 월'],
+  '可用闲钱金额 (¥)': ['可用閒錢金額', 'Available Cash', '余剰資金', '여유 자금'],
+  '方案 A：贷款利率 %': ['方案 A：貸款利率 %', 'Option A: Debt APR %', '案A：借入金利 %', '안 A: 대출 금리 %'],
+  '方案 B：投资预期年化 %': ['方案 B：投資預期年化 %', 'Option B: Invest Return %', '案B：投資期待年率 %', '안 B: 투자 기대연율 %'],
+  '事件名称': ['事件名稱', 'Event Name', 'イベント名', '이벤트 이름'],
+  '初期一次性支出 (¥)': ['初期一次性支出', 'Upfront Cost', '初期費用', '초기 일시 지출'],
+  '新增月度支出 (¥)': ['新增月度支出', 'Added Monthly Cost', '追加月額支出', '월간 추가 지출'],
+  '突发月份': ['突發月份', 'Shock Month', '発生月', '발생 월'],
+  '突发大额现金支出 (¥)': ['突發大額現金支出', 'Sudden Cash Expense', '突発現金支出', '돌발 현금 지출'],
+  '同步投资市场暴跌 (%)': ['同步投資市場暴跌 (%)', 'Market Crash (%)', '市場急落 (%)', '시장 급락 (%)'],
+  '方案 A：提前还贷': ['方案 A：提前還貸', 'Option A: Prepay Debt', '案A：繰上返済', '안 A: 중도상환'],
+  '方案 A (还贷)': ['方案 A (還貸)', 'Option A (Prepay)', '案A (返済)', '안 A (상환)'],
+  '方案 B（投资）': ['方案 B（投資）', 'Option B (Invest)', '案B (投資)', '안 B (투자)'],
+  '方案 B (投资)': ['方案 B (投資)', 'Option B (Invest)', '案B (投資)', '안 B (투자)'],
+  '决策后': ['決策後', 'With Decision', '決断後', '결정 후'],
+  '仅测算，不改动账本': ['僅測算，不改動帳本', 'Discard Simulation', '試算のみで閉じる', '시뮬레이션만 닫기'],
+  '正式写入我的账本': ['正式寫入我的帳本', 'Apply to My Ledger', '家計簿に反映する', '내 원장에 적용'],
+  '最低可花余额（斩杀线）': ['最低可動用餘額（底線）', 'Lowest Spendable Floor', '最低余剰キャッシュ', '최저 가용현금 (마지노선)'],
+  '期末总净资产': ['期末總淨資產', 'Ending Net Worth', '期末純資産', '기말 총순자산'],
+  '资金链穿底检测': ['資金鏈穿底檢測', 'Solvency Check', '資金ショート判定', '자금 고갈 점검'],
+  '全程不穿底': ['全程不穿底', 'Always Solvent', '全期間ショートなし', '전 기간 흑자 유지'],
+  '原轨迹': ['原軌跡', 'Baseline', '元の推移', '기존 추이'],
+  '决策后轨迹': ['決策後軌跡', 'With Decision', '決断後の推移', '결정 후 추이'],
+  '总净资产': ['總淨資產', 'Net Worth', '純資産', '총순자산'],
+  '现金余额': ['現金餘額', 'Cash Balance', '現金残高', '현금 잔액'],
+  '全周期现金流安全，始终守住应急备用金底线': ['全週期現金流安全，始終守住應急備用金底線', 'Cashflow stays safely above your emergency reserve throughout.', '全期間を通じて予備費ラインを安全に維持できます。', '전 기간 동안 비상금 기준선을 안전하게 지킵니다.'],
+  '两套方案期末净资产基本持平': ['兩套方案期末淨資產基本持平', 'Both options finish with nearly identical net worth.', '両案の期末純資産はほぼ同等です。', '두 방안의 기말 순자산이 거의 동일합니다.'],
+
+  // Stress Checkup Modal
+  '蒙特卡洛 500 次真实波动 & 黑天鹅抗压体检': ['蒙地卡羅 500 次真實波動 & 黑天鵝抗壓健檢', 'Monte Carlo 500-Path & Stress Checkup', 'モンテカルロ500回変動 & 耐久診断', '몬테카를로 500회 변동 & 스트레스 진단'],
+  '本地毫秒级完成 500 组随机牛熊波动路径 + 失业生存跑道 + 突发支出承压评估': [
+    '本地毫秒級完成 500 組隨機牛熊波動路徑 + 失業生存跑道 + 突發支出承壓評估',
+    '500 local market-volatility simulations + unemployment runway + sudden shock stress test.',
+    'ローカルで500通りの市場変動・失業時の生存日数・突発支出への耐性を瞬時に診断します。',
+    '로컬에서 500회 시장 변동 시뮬레이션, 실직 생존 일수, 돌발 지출 내구도를 즉시 진단합니다.',
+  ],
+  '稳健债基 5%': ['穩健債基 5%', 'Bonds 5%', '債券 5%', '채권형 5%'],
+  '股债平衡 12%': ['股債平衡 12%', 'Balanced 12%', 'バランス 12%', '혼합형 12%'],
+  '宽基指数 18%': ['寬基指數 18%', 'Index 18%', 'インデックス 18%', '지수형 18%'],
+  '科技成长 26%': ['科技成長 26%', 'Growth 26%', 'グロース 26%', '성장주 26%'],
+  '未设目标': ['未設目標', 'No Goal', '目標未設定', '목표 미설정'],
+  '在定投条目填目标额即可测算胜率': ['在定投項目填目標額即可測算勝率', 'Set a goal on any DCA entry to compute win odds', '積立項目に目標額を設定すると勝率を算出', '적립 항목에 목표액을 입력하면 승률 계산'],
+  '当前假设年化波动率': ['目前假設年化波動率', 'Assumed Annual Volatility', '前提年率ボラティリティ', '가정 연 변동성'],
+  '（当前账本暂无定投条目，故呈现确定性现金轨迹）': ['（目前帳本暫無定投項目，故呈現確定性現金軌跡）', '(No DCA entries yet — showing deterministic cash path)', '（積立項目がないため確定現金推移を表示中）', '(적립 항목이 없어 확정 현금 추이를 표시합니다)'],
+  'P90 顺风行情': ['P90 順風行情', 'P90 Bull', 'P90 強気相場', 'P90 강세장'],
+  'P50 中位预期': ['P50 中位預期', 'P50 Median', 'P50 中央値', 'P50 중앙값'],
+  'P10 倒霉行情': ['P10 逆風行情', 'P10 Bear', 'P10 弱気相場', 'P10 약세장'],
+  '生成脱敏海报': ['產生脫敏海報', 'Export Poster', 'ポスター出力', '포스터 저장'],
+  '账本抗压防弹评级': ['帳本抗壓防彈評級', 'Resilience Grade', '家計耐久ランク', '재무 내구도 등급'],
+  '如果今天突然断薪 · 生存跑道': ['如果今天突然斷薪 · 生存跑道', 'If Income Stops Today · Runway', '今日収入が止まったら・生存日数', '오늘 소득이 끊기면 · 생존 기간'],
+  '蒙特卡洛目标胜率': ['蒙地卡羅目標勝率', 'Monte Carlo Goal Odds', '目標達成確率 (MC)', '목표 달성 승률 (MC)'],
+  '500 次随机市场波动置信扇形（总净资产 P10 / P50 / P90）': ['500 次隨機市場波動信賴扇形（總淨資產 P10 / P50 / P90）', '500-Path Market Volatility Fan (Net Worth P10 / P50 / P90)', '500回ランダム市場変動ファンチャート（純資産 P10 / P50 / P90）', '500회 시장 변동 신뢰 팬 차트 (순자산 P10 / P50 / P90)'],
+  'P10 逆风期末净资产': ['P10 逆風期末淨資產', 'P10 Bear Case', 'P10 逆風シナリオ', 'P10 약세장'],
+  'P50 中位期末净资产': ['P50 中位期末淨資產', 'P50 Median', 'P50 中央値', 'P50 중앙값'],
+  'P90 顺风期末净资产': ['P90 順風期末淨資產', 'P90 Bull Case', 'P90 順風シナリオ', 'P90 강세장'],
+  '突发大额支出抗冲击测试（首月突然支出）': ['突發大額支出抗衝擊測試（首月突發支出）', 'Sudden Emergency Expense Shock Test', '突発的な大口支出への耐性テスト', '돌발 대형 지출 충격 테스트'],
+  '全周期最脆弱的 3 个资金时点': ['全週期最脆弱的 3 個資金時點', 'Top 3 Tightest Cash Dates', '最も資金が逼迫する上位3時点', '가장 취약한 현금 시점 TOP 3'],
+  '安全守住备用金': ['安全守住備用金', 'Reserve intact', '予備費を維持', '비상금 유지'],
+  '不穿底，但动用备用金': ['不穿底，但動用備用金', 'Solvent, dips into reserve', '黒字だが予備費を使用', '흑자이나 비상금 사용'],
+  '抗风险极强 · 现金流底线稳固，具备充分的突发事件缓冲垫': ['抗風險極強 · 現金流底線穩固，具備充分的突發事件緩衝墊', 'Bulletproof — rock-solid cash floor with deep emergency buffer.', '極めて強固・予備費基盤が安定し突発支出への耐性が十分。', '매우 탄탄함 · 현금흐름 기반이 견고하고 충분한 비상 버퍼 보유.'],
+  '结构稳健 · 全程不穿底且具备较好的应急生存跑道': ['結構穩健 · 全程不穿底且具備較好的應急生存跑道', 'Resilient — always solvent with a healthy survival runway.', '堅実な構造・全期間黒字で十分な生存日数を確保。', '안정적 구조 · 전 기간 흑자 및 양호한 생존 런웨이 확보.'],
+  '总体可控 · 常规路径达标，但面对大额突发支出存在一定承压点': ['總體可控 · 常規路徑達標，但面對大額突發支出存在一定承壓點', 'Manageable — baseline holds, though large shocks add pressure.', '概ね安定・通常経路は安全だが大口突発支出にやや脆弱。', '대체로 안정 · 기본 경로는 안전하나 대형 돌발 지출에 압박 존재.'],
+  '局部紧绷 · 存在低于应急备用金的脆弱窗口，建议重点关注薄弱月份': ['局部緊繃 · 存在低於應急備用金的脆弱窗口，建議重點關注薄弱月份', 'Tight windows — dips below emergency reserve in certain months.', '一部逼迫・予備費を下回る脆弱な月があります。', '일부 긴장 구간 · 비상금 미달 취약 월이 존재합니다.'],
+  '高危预警 · 现有轨迹存在现金穿底或极短生存跑道风险': ['高危預警 · 現有軌跡存在現金穿底或極短生存跑道風險', 'High Risk — projected cash deficit or very short runway.', '高リスク警告・資金ショートまたは極端に短い生存期間。', '고위험 경고 · 현금 고갈 또는 매우 짧은 생존 기간 위험.'],
+  '抗压体检': ['抗壓健檢', 'Stress Test', '耐久診断', '스트레스 진단'],
+  '决策沙盘': ['決策沙盤', 'Decision Lab', '決断試算', '결정 샌드박스'],
+  '现实校准': ['現實校準', 'Check-In', '残高同期', '현실 보정'],
+  '一句话快记': ['一句話快記', 'Quick Input', 'ひとこと入力', '한줄 빠른입력'],
+  '体检海报': ['健檢海報', 'Poster PNG', '診断ポスター', '진단 포스터'],
+
+  // Quick Command, Check-In & Poster Modals
+  '极速建模 · 一句话快记 & 账单本地导入': ['極速建模 · 一句話快記 & 帳單本地匯入', 'Quick Command & Local CSV Import', 'クイック入力 & CSV ローカル取込', '빠른 모델링 & CSV 로컬 가져오기'],
+  '一句话自然语言建模': ['一句話自然語言建模', 'Natural Language Input', '自然文クイック入力', '자연어 한줄 입력'],
+  '微信 / 支付宝账单 CSV 导入': ['微信 / 支付寶帳單 CSV 匯入', 'Import Bill CSV Locally', '取引明細 CSV インポート', '거래내역 CSV 가져오기'],
+  '载入模拟账单体验': ['載入模擬帳單體驗', 'Try Sample CSV', 'サンプルCSVで試す', '샘플 CSV 체험'],
+  '试试点一句：': ['試試點一句：', 'Try an example:', '例文を試す：', '예시 눌러보기:'],
+  '纯本地隐私解析': ['純本地隱私解析', '100% Local Private Parsing', '完全ローカル解析', '100% 로컬 비공개 분석'],
+  '选择微信 / 支付宝导出的 .csv 账单文件': ['選擇微信 / 支付寶匯出的 .csv 帳單檔', 'Select exported .csv statement file', 'CSV 明細ファイルを選択', '내보낸 .csv 거래내역 선택'],
+  '微信账单': ['微信帳單', 'WeChat Pay CSV', 'WeChat明細', '위챗 내역'],
+  '支付宝账单': ['支付寶帳單', 'Alipay CSV', 'Alipay明細', '알리페이 내역'],
+  '通用账单': ['通用帳單', 'Generic CSV', '汎用明細', '일반 내역'],
+  '识别月均流入': ['識別月均流入', 'Detected Avg Inflow', '検出された月平均収入', '인식된 월평균 유입'],
+  '识别月均流出': ['識別月均流出', 'Detected Avg Outflow', '検出された月平均支出', '인식된 월평균 유출'],
+  '每月 1 分钟现实校准（预期 vs 现实）': ['每月 1 分鐘現實校準（預期 vs 現實）', '1-Min Reality Check-In (Plan vs Actual)', '月次残高キャリブレーション（予定 vs 実績）', '월간 1분 현실 보정 (예상 vs 실제)'],
+  '核对日期': ['核對日期', 'Check-In Date', '確認日', '기준일'],
+  '模型推演当日预期余额': ['模型推演當日預期餘額', 'Projected Balance on Date', '当日の予測残高', '해당일 예상 잔액'],
+  '今天全部活期/现金账户实际余额 (¥) *': ['今天全部活期/現金帳戶實際餘額 *', 'Actual Liquid Cash Balance Today *', '現在の現金残高（実績） *', '오늘 실제 현금 잔액 *'],
+  '一句话复盘备注（选填）': ['一句話復盤備註（選填）', 'Quick Reflection Note (Opt.)', 'ひとことメモ（任意）', '한줄 회고 메모 (선택)'],
+  '如：本月少聚餐两次 / 临时收到一笔报销': ['如：本月少聚餐兩次 / 臨時收到一筆報銷', 'e.g. Dining out less / received expense refund', '例：外食を控えた / 経費精算が入った', '예: 외식 줄임 / 경비 환급 입금'],
+  '领跑原预期轨迹': ['領跑原預期軌跡', 'Ahead of Plan', '計画より上振れ', '기존 예상보다 앞서감'],
+  '暂低于原预期轨迹': ['暫低於原預期軌跡', 'Behind Plan', '計画より下振れ', '기존 예상보다 낮음'],
+  '全程最低安全垫变化': ['全程最低安全墊變化', 'Min Safety Floor Shift', '最低安全ライン変化', '최저 안전마진 변화'],
+  '期末总净资产蝴蝶效应': ['期末總淨資產蝴蝶效應', 'Ending Net Worth Butterfly Effect', '期末純資産への波及効果', '기말 총순자산 나비효과'],
+  '校准账本并记录足迹': ['校準帳本並記錄足跡', 'Sync Balance & Record', '残高を同期して記録', '잔액 보정 및 기록'],
+  '高颜值财务体检海报': ['高顏值財務健檢海報', 'Financial Checkup Poster', '家計診断ポスター', '재무 진단 포스터'],
+  '2× Retina 高清 PNG · 适配小红书/朋友圈': ['2× Retina 高清 PNG · 適合社群分享', '2× Retina HD PNG · Ready to Share', '2× Retina 高画質 PNG・SNS共有対応', '2× Retina 고화질 PNG · 공유 최적화'],
+  '隐私脱敏已开启（隐藏具体金额）': ['隱私脫敏已開啟（隱藏具體金額）', 'Privacy Mode ON (Amounts Hidden)', '金額非表示モード ON', '금액 숨김 모드 ON'],
+  '显示完整金额': ['顯示完整金額', 'Show Exact Amounts', '金額を表示中', '전체 금액 표시'],
+  '下载高清海报 PNG': ['下載高畫質海報 PNG', 'Download HD PNG', '高画質 PNG を保存', '고화질 PNG 다운로드'],
+  '暗黑': ['暗黑', 'Dark', 'ダーク', '다크'],
+  '暖白': ['暖白', 'Light', 'ライト', '라이트'],
+  '明亮': ['明亮', 'Light', 'ライト', '라이트'],
+  '跟随系统': ['跟隨系統', 'System', 'システム', '시스템'],
+
+  // ===== 7. Personal, Settings, Share, Compare, Tools, Onboarding =====
+  '我的账本': ['我的帳本', 'My Ledgers', 'マイ帳簿', '내 원장'],
+  '对比账本': ['對比帳本', 'Compare', '帳簿比較', '원장 비교'],
+  '人生模板': ['人生範本', 'Templates', 'テンプレート', '인생 템플릿'],
+  '载入示例': ['載入範例', 'Load Demo', 'サンプル', '샘플 불러오기'],
+  '新建账本': ['新建帳本', 'New Ledger', '新規作成', '새 원장'],
+  '删除账本': ['刪除帳本', 'Delete Ledger', '帳簿を削除', '원장 삭제'],
+  '如：2027 家庭规划': ['如：2027 家庭規劃', 'e.g. 2027 Family Plan', '例：2027年家計プラン', '예: 2027 가족 계획'],
+  '精选人生场景模板': ['精選人生場景範本', 'Curated Life Templates', '厳選ライフテンプレート', '엄선된 라이프 템플릿'],
+  '一键创建可自由修改的独立账本，不会影响你现有的任何账本': [
+    '一鍵建立可自由修改的獨立帳本，不會影響你現有的任何帳本',
+    'Creates a standalone editable ledger without touching your existing ledgers.',
+    '既存の帳簿に影響せず、自由に編集できる独立帳簿を即作成します。',
+    '기존 원장에 영향을 주지 않고 자유롭게 수정 가능한 독립 원장을 만듭니다.',
+  ],
+  '偏好设置': ['偏好設定', 'Preferences', '環境設定', '환경설정'],
+  '外观主题': ['外觀主題', 'Appearance', 'テーマ', '테마'],
+  '语言与货币': ['語言與貨幣', 'Language & Currency', '言語と通貨', '언어 및 통화'],
+  '界面语言': ['介面語言', 'Language', '表示言語', '표시 언어'],
+  '货币单位': ['貨幣單位', 'Currency', '通貨', '통화 단위'],
+  '金额小数位柔化显示': ['金額小數點柔化顯示', 'Dim decimal cents', '小数点以下を薄く表示', '소수점 자리 흐리게 표시'],
+  '突出整数部分，扫读金额更轻松': ['突出整數部分，掃讀金額更輕鬆', 'Makes large figures easier to scan', '整数部分を強調し金額を見やすく', '정수 부분을 강조해 금액을 읽기 쉽게'],
+  '数值变动平滑过渡': ['數值變動平滑過渡', 'Smooth numeral transitions', '数値変化を滑らかに表示', '숫자 변화 부드럽게 전환'],
+  '数值变动平滑过渡动画': ['數值變動平滑過渡動畫', 'Smooth numeral transitions', '数値変化のスムーズアニメ', '숫자 변화 부드러운 전환'],
+  '长周期通胀折现（今日购买力）': ['長週期通膨折現（今日購買力）', 'Long-Horizon Inflation Adjustment', '長期インフレ割引（実質価値）', '장기 물가 할인 (오늘 구매력)'],
+  '拖拽概率滑块时数字丝滑滚动': ['拖曳機率滑桿時數字絲滑滾動', 'Animate balances when dragging sliders', 'スライダー操作時に数字をスムーズ更新', '슬라이더 조작 시 숫자 부드럽게 갱신'],
+  '本机浏览器存储': ['本機瀏覽器儲存', 'Local Browser Storage', 'ローカルブラウザ保存', '로컬 브라우저 저장소'],
+  '数据备份与分享': ['資料備份與分享', 'Backup & Share', 'バックアップと共有', '백업 및 공유'],
+  '备份与分享': ['備份與分享', 'Backup / Share', 'バックアップ・共有', '백업 · 공유'],
+  '分享与导出': ['分享與匯出', 'Share & Export', '共有・エクスポート', '공유 및 내보내기'],
+  '立即备份': ['立即備份', 'Backup Now', '今すぐ保存', '지금 백업'],
+  '导出与分享': ['匯出與分享', 'Export & Share', 'エクスポート・共有', '내보내기·공유'],
+  '导出压缩包 (.yuliu)': ['匯出壓縮檔 (.yuliu)', 'Export Archive (.yuliu)', '圧縮バックアップ (.yuliu)', '압축 백업 (.yuliu)'],
+  'Gzip 压缩，随时无损还原': ['Gzip 壓縮，隨時無損還原', 'Gzip compressed, lossless restore anytime', 'Gzip圧縮でいつでも無劣化復元', 'Gzip 압축, 언제든 무손실 복원'],
+  '.yuliu 压缩文件，随时可无损导入': ['.yuliu 壓縮檔，隨時可無損匯入', '.yuliu archive, lossless import anytime', '.yuliu 圧縮ファイル、いつでも復元可', '.yuliu 압축 파일, 언제든 무손실 복원'],
+  '导出月度表格 (.csv)': ['匯出月度表格 (.csv)', 'Export Monthly Table (.csv)', '月次明細表を出力 (.csv)', '월별 표 내보내기 (.csv)'],
+  'Excel / Numbers 直接打开': ['Excel / Numbers 直接開啟', 'Opens directly in Excel / Numbers', 'Excel / Numbers で直接開ける', 'Excel / Numbers에서 바로 열기'],
+  '通用 .csv 表格，Excel 直接打开': ['通用 .csv 表格，Excel 直接開啟', 'Standard .csv sheet for Excel', '汎用 .csv 表（Excel対応）', '범용 .csv 표 (Excel 지원)'],
+  '选择 .yuliu / JSON 文件': ['選擇 .yuliu / JSON 檔案', 'Choose .yuliu / JSON file', '.yuliu / JSON ファイルを選択', '.yuliu / JSON 파일 선택'],
+  '或粘贴 YL1:... 分享码 / 链接': ['或貼上 YL1:... 分享碼 / 連結', 'Or paste YL1:... share code / link', 'または YL1:... 共有コードを貼付', '또는 YL1:... 공유코드 / 링크 붙여넣기'],
+  '或粘贴分享链接 / 分享码': ['或貼上分享連結 / 分享碼', 'Or paste share link / code', '共有リンク・コードを貼り付け', '공유 링크 / 코드 붙여넣기'],
+  '粘贴 YL1:... 或完整分享链接': ['貼上 YL1:... 或完整分享連結', 'Paste YL1:... or full share URL', 'YL1:... または共有URLを貼付', 'YL1:... 또는 전체 공유 URL 입력'],
+  '解析成功': ['解析成功', 'Parsed OK', '解析成功', '분석 성공'],
+  '解析失败': ['解析失敗', 'Parse Failed', '解析失敗', '분석 실패'],
+  '暂无修改记录': ['暫無修改記錄', 'No edit history yet', '変更履歴はまだありません', '아직 변경 기록이 없습니다'],
+  '最近修改记录': ['最近修改記錄', 'Recent Edit History', '最近の変更履歴', '최근 수정 기록'],
+  '外观与偏好设置': ['外觀與偏好設定', 'Appearance & Preferences', '外観と環境設定', '테마 및 환경설정'],
+  '当前': ['目前', 'Current', '現在', '현재'],
+  '恢复': ['恢復', 'Restore', '復元', '복원'],
+  '恢复此版本': ['恢復此版本', 'Restore Version', 'この時点に戻す', '이 버전 복원'],
+  '作为新账本导入': ['作為新帳本匯入', 'Import as New Ledger', '新しい帳簿として取込', '새 원장으로 가져오기'],
+  '其他变动指标': ['其他變動指標', 'Other Changed Metrics', 'その他の変動指標', '기타 변동 지표'],
+  '未受影响': ['未受影響', 'Unchanged', '影響なし', '변동 없음'],
+  '全部期数余额未发生变化': ['全部期數餘額未發生變化', 'All periods remain unchanged', '全期間の残高に変化なし', '모든 기간 잔액 변동 없음'],
+  '过渡期保持不变': ['過渡期保持不變', 'Pre-period unchanged', '移行期は変化なし', '전환기 변동 없음'],
+  '第 1 月信用卡取现': ['第 1 月信用卡取現', 'M1 Cash Advance', '1ヶ月目キャッシング', '1개월 현금서비스'],
+  '第 1 月信用卡总占用': ['第 1 月信用卡總佔用', 'M1 Credit Card Usage', '1ヶ月目カード利用額', '1개월 카드 사용액'],
+  '更新数据': ['更新資料', 'Update Data', 'データ更新', '데이터 업데이트'],
+  // Edit History / Version Trigger Notes
+  '创建账本': ['建立帳本', 'Created ledger', '帳簿を作成', '원장 생성'],
+  '载入示例账本': ['載入範例帳本', 'Loaded sample ledger', 'サンプル帳簿を読込', '샘플 원장 불러오기'],
+  '导入并覆盖账本': ['匯入並覆蓋帳本', 'Imported & replaced ledger', '帳簿を上書き取込', '원장 덮어쓰기 가져오기'],
+  '导入账本': ['匯入帳本', 'Imported ledger', '帳簿をインポート', '원장 가져오기'],
+  '更新应急备用金': ['更新應急備用金', 'Updated emergency reserve', '緊急予備費を更新', '비상금 업데이트'],
+  '更新起算设置': ['更新起算設定', 'Updated baseline settings', '初期設定を更新', '기준 설정 업데이트'],
+  '更新条目': ['更新項目', 'Updated entry', '項目を更新', '항목 수정'],
+  '删除条目': ['刪除項目', 'Deleted entry', '項目を削除', '항목 삭제'],
+  '还原情景改动': ['還原情境改動', 'Reset scenario edits', 'シナリオ変更をリセット', '시나리오 변경 초기화'],
+  '更新情景信息': ['更新情境資訊', 'Updated scenario info', 'シナリオ情報を更新', '시나리오 정보 수정'],
+  '删除情景': ['刪除情境', 'Deleted scenario', 'シナリオを削除', '시나리오 삭제'],
+  '应用情景到真实账本': ['套用情境到真實帳本', 'Applied scenario to baseline', 'シナリオを基準帳簿へ反映', '시나리오를 기준 원장에 적용'],
+  '恢复历史版本': ['恢復歷史版本', 'Restored earlier version', '履歴バージョンを復元', '이전 버전 복원'],
+  '当前状态': ['目前狀態', 'Current state', '現在の状態', '현재 상태'],
+  '极速建模': ['極速建模', 'Quick modeling', 'クイック入力', '빠른 모델링'],
+  '上一步操作': ['上一步操作', 'Last edit', '直前の操作', '이전 작업'],
+  '重做操作': ['重做操作', 'Redo edit', 'やり直し操作', '다시 실행'],
+  '尚未导出本地备份，建议定期保存 .yuliu 防止清缓存丢失': [
+    '尚未匯出本地備份，建議定期儲存 .yuliu 防止清快取遺失',
+    'No local backup exported yet. Save a .yuliu file periodically to stay safe.',
+    'まだバックアップ未作成です。キャッシュ消去対策に定期保存を推奨します。',
+    '아직 로컬 백업이 없습니다. 캐시 삭제 대비를 위해 정기 저장을 권장합니다.',
+  ],
+  '清空本机全部账本': ['清空本機全部帳本', 'Clear all local ledgers', 'すべての帳簿を削除', '모든 로컬 원장 삭제'],
+  '清空本机全部账本数据': ['清空本機全部帳本資料', 'Wipe all local ledger data', '全ローカル帳簿データを削除', '모든 로컬 원장 데이터 초기화'],
+  '确认清空？建议先导出备份': ['確認清空？建議先匯出備份', 'Confirm wipe? Export backup first', '削除しますか？事前バックアップ推奨', '삭제할까요? 먼저 백업을 권장합니다'],
+  '确认清空': ['確認清空', 'Confirm Clear', '削除実行', '삭제 확인'],
+  '只读预览': ['唯讀預覽', 'Read-Only Preview', '閲覧プレビュー', '읽기 전용 미리보기'],
+  '只读预览模式': ['唯讀預覽模式', 'Read-Only Preview Mode', '閲覧専用プレビュー', '읽기 전용 미리보기 모드'],
+  '只读预览分享账本': ['唯讀預覽分享帳本', 'Preview Shared Ledger', '共有帳簿をプレビュー', '공유 원장 미리보기'],
+  '先只读预览': ['先唯讀預覽', 'Preview Read-Only', 'まずプレビュー', '읽기 전용 미리보기'],
+  '保存到我的账本': ['儲存到我的帳本', 'Save to My Ledgers', 'マイ帳簿に保存', '내 원장에 저장'],
+  '退出预览': ['退出預覽', 'Exit Preview', 'プレビュー終了', '미리보기 종료'],
+  '历史版本回溯': ['歷史版本回溯', 'Version History', '変更履歴', '변경 이력'],
+  '方案 A（基准）': ['方案 A（基準）', 'Plan A (Baseline)', '案 A（基準）', '방안 A (기준)'],
+  '方案 B（对比）': ['方案 B（對比）', 'Plan B (Compare)', '案 B（比較）', '방안 B (비교)'],
+  '指标': ['指標', 'Metric', '指標', '지표'],
+  '方案 A': ['方案 A', 'Plan A', '案 A', '방안 A'],
+  '方案 B': ['方案 B', 'Plan B', '案 B', '방안 B'],
+  'B 相对 A 差额': ['B 相對 A 差額', 'Delta (B − A)', '差分 (B − A)', '차이 (B − A)'],
+  '借款额度': ['借款額度', 'Loan Principal', '借入額', '대출 금액'],
+  '月生活费': ['月生活費', 'Monthly Living', '毎月の生活費', '월 생활비'],
+  '公积金': ['公積金', 'Housing Fund', '住宅積立金', '주택기금'],
+  '13 薪': ['13 薪', '13th Salary', '13ヶ月目賞与', '13월 급여'],
+  '备用金': ['備用金', 'Reserve', '予備費', '비상금'],
+  '压力测试': ['壓力測試', 'Sensitivity Scan', '感度テスト', '민감도 테스트'],
+  '日均': ['日均', 'Daily Avg', '日平均', '일평균'],
+  '第 1 月取现': ['第 1 月取現', 'M1 Cash Advance', '1ヶ月目借入', '1월 현금서비스'],
+  '第 3 月可花': ['第 3 月可花', 'M3 Spendable', '3ヶ月目余剰', '3월 가용'],
+  '自定义取值，如 0, 500, 1000, 1500': ['自訂取值，如 0, 500, 1000, 1500', 'Custom values, e.g. 0, 500, 1000, 1500', 'カスタム値（例：0, 500, 1000）', '사용자 값 (예: 0, 500, 1000)'],
+  '提前结清试算': ['提前結清試算', 'Early Payoff Calculator', '繰上完済試算', '중도상환 시산'],
+  '暂无启用中的融资方案': ['暫無啟用中的融資方案', 'No active financing plans', '有効な借入プランはありません', '활성화된 대출 항목이 없습니다'],
+  '结清后余额': ['結清後餘額', 'Cash After Payoff', '完済後残高', '상환 후 잔액'],
+  '已付利息': ['已付利息', 'Interest Paid', '支払済利息', '기납부 이자'],
+  '可省利息': ['可省利息', 'Interest Saved', '節約できる利息', '절감 이자'],
+
+  // Onboarding
+  '从你的真实数字开始': ['從你的真實數字開始', 'Start With Your Real Numbers', 'あなたのリアルな数字から始めよう', '나의 실제 숫자로 시작하세요'],
+  '创建账本，开始记账': ['建立帳本，開始記帳', 'Create Ledger & Start', '帳簿を作成して開始', '원장 만들고 시작하기'],
+  '导入压缩包 / 分享码': ['匯入壓縮檔 / 分享碼', 'Import Backup / Share Code', 'バックアップ・共有コード読込', '백업 / 공유코드 가져오기'],
+  '导入备份 / 分享码': ['匯入備份 / 分享碼', 'Import Backup / Share', 'バックアップ・共有読込', '백업 / 공유 가져오기'],
+  '先用示例账本逛逛': ['先用範例帳本逛逛', 'Explore Sample Ledger', 'サンプル帳簿を体験', '샘플 원장 둘러보기'],
+  '或选一套精选人生模板，3 秒开始规划': ['或選一套精選人生範本，3 秒開始規劃', 'Or launch a curated life scenario template in 1 click', 'または厳選テンプレートから3秒で開始', '또는 엄선된 인생 템플릿으로 3초 만에 시작'],
+  '纯本地计算 · 零推销 · 日级恒等核平': ['純本地計算 · 零推銷 · 日級恆等核平', '100% Local · Zero Sales · Daily Exact', 'ローカル計算・勧誘なし・日次整合', '100% 로컬 · 광고 없음 · 일별 정산'],
+  '不预填陌生数据，填 2 个起点数字，立刻算出未来每一天的余额底线与自由拐点。': ['不預填陌生資料，填 2 個起點數字，立刻算出未來每一天的餘額底線與自由拐點。', 'Zero pre-filled clutter. Enter 2 numbers to map your daily cash floor and freedom milestones.', '初期データなし。2つの数字を入れるだけで将来の残高底値と転換点を即座に算出。', '초기 데이터 없이 숫자 2개만 입력하면 미래 일별 최저 잔액과 전환점을 즉시 계산합니다.'],
+  '本机隐私存储 · 日级余额推演 · 30 秒建账': ['本機隱私儲存 · 日級餘額推演 · 30 秒建帳', 'Local Privacy · Daily Forecast · 30s Setup', '端末内保存・日次予測・30秒作成', '로컬 저장 · 일별 예측 · 30초 시작'],
+  '新建我的账本': ['新建我的帳本', 'Create Ledger', '新規作成', '새 원장 만들기'],
+  '模板与示例': ['範本與範例', 'Templates & Demo', 'テンプレート・例', '템플릿 · 샘플'],
+  '账本名称': ['帳本名稱', 'Ledger Name', '帳簿名', '원장 이름'],
+  '我的现金流账本': ['我的現金流帳本', 'My Cashflow Ledger', 'マイ家計キャッシュフロー', '나의 현금흐름 원장'],
+  '手头现有现金': ['手頭現有現金', 'Cash on Hand', '手元の現金', '현재 보유 현금'],
+  '应急备用金（选填）': ['應急備用金（選填）', 'Safety Reserve (Opt.)', '緊急予備費（任意）', '비상금 (선택)'],
+  '推演周期': ['推演週期', 'Projection Horizon', '予測期間', '예측 기간'],
+  '更多参数': ['更多參數', 'More Options', '詳細設定', '더보기'],
+  '起算日期': ['起算日期', 'Start Date', '開始日', '시작일'],
+  '每月发薪日': ['每月發薪日', 'Payday', '給料日', '월급일'],
+  '自定义月数': ['自訂月數', 'Custom Mo.', '月数指定', '개월 직접입력'],
+  '数据仅留本机': ['資料僅留本機', 'Stored Locally Only', '端末内のみ保存', '기기에만 저장'],
+  '不想从零填起？3 秒套用精选模板': ['不想從零填起？3 秒套用精選範本', 'Skip setup — launch a template in 3s', 'ゼロから入力せず3秒でテンプレート開始', '처음부터 쓰기 귀찮다면 3초 템플릿 시작'],
+  '一键生成独立账本，全部金额、阶段与概率随时自由修改': ['一鍵產生獨立帳本，全部金額、階段與機率隨時自由修改', 'Creates an independent ledger where every number, stage & odd is editable.', '独立した帳簿を即作成。金額・段階・確率はいつでも編集可能。', '독립 원장을 즉시 생성하며 금액·단계·확률을 자유롭게 수정할 수 있습니다.'],
+  '随时可删改': ['隨時可刪改', 'Fully Editable', 'いつでも編集可', '자유 편집'],
+  '先逛逛示例': ['先逛逛範例', 'Featured Demo', 'おすすめデモ', '추천 샘플'],
+  '5 年资产跃迁（示例账本）': ['5 年資產躍遷（範例帳本）', '5-Year Wealth Leap (Sample)', '5年資産ステップアップ（デモ）', '5년 자산 도약 (샘플 원장)'],
+  '5年资产跃迁（示例账本）': ['5年資產躍遷（範例帳本）', '5-Year Wealth Leap (Sample)', '5年資産ステップアップ（デモ）', '5년 자산 도약 (샘플 원장)'],
+  '体验完整决策沙盘、蒙特卡洛 500 次压测、阶梯定投复利与双概率分支': ['體驗完整決策沙盤、蒙地卡羅 500 次壓測、階梯定投複利與雙機率分支', 'Explore Decision Sandbox, 500-path Monte Carlo, tiered DCA & probability branches.', '意思決定サンドボックス・500回モンテカルロ・段階積立・確率分岐を一括体験。', '의사결정 샌드박스, 500회 몬테카를로, 계단식 적립과 확률 분기를 체험하세요.'],
+  '一键载入体验': ['一鍵載入體驗', 'Load Sample', 'サンプルを開く', '샘플 열기'],
+
+  // ===== 8. Mobile App Specific =====
+  '收支账本': ['收支帳本', 'Ledger', '家計簿', '가계부'],
+  '每日流水': ['每日流水', 'Daily Events', '日別明細', '일별 내역'],
+  '我的与设置': ['我的與設定', 'Profile & Settings', 'マイ設定', '마이 및 설정'],
+  '去账本看': ['去帳本看', 'View Ledger', '帳簿を見る', '원장 보기'],
+  '当前可花': ['當前可花', 'Spendable Now', '現在余剰', '현재 가용'],
+  '平行宇宙对比': ['平行宇宙對比', 'What-If Compare', 'パラレル比較', '평행우주 비교'],
+  '波动胜率 · 跑道': ['波動勝率 · 跑道', 'Odds & Runway', '勝率・生存日数', '승률 · 생존일수'],
+  '自然语言 / CSV': ['自然語言 / CSV', 'NLP / Bill CSV', '自然文 / CSV', '자연어 / CSV'],
+  '蝴蝶效应核对': ['蝴蝶效應核對', 'Butterfly Effect', '将来への影響確認', '나비효과 확인'],
+  '脱敏 PNG 导出': ['脫敏 PNG 匯出', 'Private PNG Card', '金額非表示PNG', '비공개 PNG 저장'],
+  '+ 收入入账': ['+ 收入入帳', '+ Income', '+ 収入', '+ 수입'],
+  '+ 日常固定': ['+ 日常固定', '+ Fixed', '+ 固定費', '+ 고정지출'],
+  '+ 分期还款': ['+ 分期還款', '+ Installment', '+ 分割払', '+ 할부'],
+  '+ 单笔计划': ['+ 單筆計畫', '+ One-Off', '+ 単発支出', '+ 일회지출'],
+  '+ 定投理财': ['+ 定投理財', '+ Invest', '+ 積立投資', '+ 적립투자'],
+
+  // ===== 9. Curated Templates & Showcase Demo Ledger Entries =====
+  '职场现金流避坑': ['職場現金流避坑', 'Career Cashflow Shield', '会社員キャッシュフロー防衛', '직장인 현금흐름 방어'],
+  '职场现金流避坑（2年）': ['職場現金流避坑（2年）', 'Career Cashflow Shield (2Y)', '会社員キャッシュフロー防衛（2年）', '직장인 현금흐름 방어 (2년)'],
+  '工资 + 年终奖概率 + 多笔分期拐点 + 信用账期，一眼看清哪天资金最紧': [
+    '工資 + 年終獎機率 + 多筆分期拐點 + 信用帳期，一眼看清哪天資金最緊',
+    'Salary, bonus odds, installment relief milestones & card cycles—spot tight dates at a glance.',
+    '給与・賞与確率・分割完済・カード支払日を一括管理し資金逼迫日を可視化。',
+    '급여·상여 확률·할부 종료·카드 결제일을 한눈에 파악해 자금 압박일을 대비합니다.',
+  ],
+  '分期释放拐点': ['分期釋放拐點', 'Debt Relief', '分割完済点', '할부 여력'],
+  '年终奖概率': ['年終獎機率', 'Bonus Odds', '賞与確率', '상여 확률'],
+  '底线预警': ['底線預警', 'Floor Alerts', '底値警告', '하한 경보'],
+  '阶梯定投 & FIRE 规划': ['階梯定投 & FIRE 規劃', 'Tiered DCA & FIRE Plan', '段階積立 & FIRE 設計', '계단식 적립 & FIRE 설계'],
+  '阶梯定投 & FIRE 规划（20年）': ['階梯定投 & FIRE 規劃（20年）', 'Tiered DCA & FIRE (20Y)', '段階積立 & FIRE 設計（20年）', '계단식 적립 & FIRE (20년)'],
+  '20 年职业收入曲线 + 阶梯加仓定投 + 市场回撤模拟 + 后期 4% 提取回流': [
+    '20 年職業收入曲線 + 階梯加倉定投 + 市場回撤模擬 + 後期 4% 提取回流',
+    '20-year income curve, tiered DCA step-ups, crash stress test & 4% retirement drawdown.',
+    '20年の収入曲線・段階積立増額・下落テスト・後期4%取崩しを網羅。',
+    '20년 소득 곡선, 계단식 적립, 하락장 시뮬레이션 및 후기 4% 인출 설계.',
+  ],
+  '阶梯定投': ['階梯定投', 'Tiered DCA', '段階積立', '계단식 적립'],
+  '4% 提取回流': ['4% 提取回流', '4% Drawdown', '4% 取崩し', '4% 인출'],
+  '回撤压测': ['回撤壓測', 'Crash Test', '下落耐性', '하락 압박'],
+  '家庭房贷 & 育儿长周期': ['家庭房貸 & 育兒長週期', 'Family Mortgage & Childcare', '住宅ローン & 育児長期計画', '가족 주담대 & 육아 장기계획'],
+  '家庭房贷 & 育儿规划（15年）': ['家庭房貸 & 育兒規劃（15年）', 'Family Mortgage & Kids (15Y)', '住宅ローン & 育児計画（15年）', '가족 주담대 & 육아 (15년)'],
+  '15 年双薪家庭 + 房贷第 5 年提前还本 + 育儿分阶段开支 + 换车分期付款': [
+    '15 年雙薪家庭 + 房貸第 5 年提前還本 + 育兒分階段開支 + 換車分期付款',
+    '15-year dual-income household, Year-5 mortgage prepay, staged childcare & car milestones.',
+    '15年共働き家計・5年目繰上返済・育児段階支出・車買替の分割払いを設計。',
+    '15년 맞벌이 가정, 5년차 주담대 중도상환, 단계별 육아비 및 차량 교체 계획.',
+  ],
+  '育儿阶梯开支': ['育兒階梯開支', 'Childcare Tiers', '育児段階費', '육아 단계비'],
+  '分笔购车': ['分筆購車', 'Split Car Buy', '車分割購入', '차량 분할구매'],
+  '自由职业防断流储备': ['自由職業防斷流儲備', 'Freelancer Runway Buffer', 'フリーランス資金防衛', '프리랜서 런웨이 방어'],
+  '自由职业防断流储备（3年）': ['自由職業防斷流儲備（3年）', 'Freelancer Buffer (3Y)', 'フリーランス防衛（3年）', '프리랜서 방어 (3년)'],
+  '底薪顾问费 + 季度大单概率分支 + 年度社保商保 + 缺口自动暂停定投': [
+    '底薪顧問費 + 季度大單機率分支 + 年度社保商保 + 缺口自動暫停定投',
+    'Base retainer, quarterly deal odds, annual insurance & reserve-guard auto-pause DCA.',
+    '基本顧問料・四半期案件確率・年間保険・予備費割れ時の積立自動停止。',
+    '기본 자문료, 분기 대형 수주 확률, 연간 보험 및 비상금 보호 자동 적립중지.',
+  ],
+  '季度大单概率': ['季度大單機率', 'Quarterly Odds', '四半期案件確率', '분기 수주 확률'],
+  '6个月安全垫': ['6個月安全墊', '6-Mo Cushion', '6ヶ月安全資金', '6개월 안전자금'],
+  '缺口停投': ['缺口停投', 'Auto-Pause DCA', '不足時休止', '부족 시 중지'],
+  // Demo ledger entry titles
+  '税后月薪': ['稅後月薪', 'Net Monthly Salary', '手取り月給', '세후 월급'],
+  '年度绩效奖金': ['年度績效獎金', 'Annual Performance Bonus', '年間業績賞与', '연간 성과급'],
+  '季度专业顾问/副业回款': ['季度專業顧問/副業回款', 'Quarterly Consulting Income', '四半期副業・顧問収入', '분기 자문/부수입'],
+  '品质公寓房租': ['品質公寓房租', 'Apartment Rent', 'マンション家賃', '아파트 월세'],
+  '餐饮、社交与通勤': ['餐飲、社交與通勤', 'Dining, Social & Commute', '食費・交際・交通費', '식비·교제·교통비'],
+  '新能源车免息分期': ['新能源車免息分期', '0% EV Car Installment', 'EV車無利息分割', '전기차 무이자 할부'],
+  '办公设备免息分期': ['辦公設備免息分期', '0% Tech Gear Installment', 'PC機材無利息分割', '장비 무이자 할부'],
+  '年度体检与保险': ['年度體檢與保險', 'Annual Health & Insurance', '年間健診・保険料', '연간 검진 및 보험'],
+  '欧洲深度自由行计划': ['歐洲深度自由行計畫', 'Europe Travel Plan', 'ヨーロッパ自由旅行', '유럽 자유여행 계획'],
+  '核心宽基 + 纳指阶梯定投': ['核心寬基 + 納指階梯定投', 'Core Index + Nasdaq Tiered DCA', '全世界株＋ナスダック段階積立', '지수 + 나스닥 계단식 적립'],
+  '房租': ['房租', 'Rent', '家賃', '월세'],
+  '年终奖': ['年終獎', 'Year-End Bonus', '年末賞与', '연말 상여금'],
+  '宽基指数定投': ['寬基指數定投', 'Broad Index DCA', 'インデックス積立', '지수 적립투자'],
+
+  // Rich Income Sub-Categories (Beyond 13th Salary)
+  '收入类型': ['收入類型', 'Income Type', '収入タイプ', '수입 유형'],
+  '工资薪金': ['工資薪金', 'Salary / Wages', '給与・月給', '급여 / 월급'],
+  '工资': ['工資', 'Salary', '給与', '급여'],
+  '年终奖 / 13薪': ['年終獎 / 13薪', 'Year-End Bonus / 13th', '年末賞与・13ヶ月給与', '연말 상여 / 13월 급여'],
+  '项目奖金 / 绩效提成': ['專案獎金 / 績效提成', 'Project Bonus / Commission', 'プロジェクト賞与・歩合', '프로젝트 보너스 / 인센티브'],
+  '项目奖金': ['專案獎金', 'Project Bonus', 'プロジェクト賞与', '프로젝트 보너스'],
+  '副业 / 咨询 / 兼职': ['副業 / 顧問 / 兼職', 'Side Hustle / Consulting', '副業・コンサル・兼業', '부업 / 자문 / 프리랜서'],
+  '副业': ['副業', 'Side Income', '副業', '부업'],
+  '股息 / 利息 / 分红': ['股息 / 利息 / 分紅', 'Dividends / Interest', '配当・利息・分配金', '배당 / 이자 / 분배금'],
+  '分红': ['分紅', 'Dividend', '配当', '배당'],
+  '中奖 / 礼金 / 意外之财': ['中獎 / 禮金 / 意外之財', 'Windfall / Lottery / Gift', '当選・祝儀・臨時収入', '당첨 / 축의금 / 횡재'],
+  '中奖/意外': ['中獎/意外', 'Windfall', '臨時・当選', '당첨/횡재'],
+  '中奖/意外之财': ['中獎/意外之財', 'Windfall / Lottery', '当選・臨時収入', '당첨 / 횡재'],
+  '公积金提取': ['公積金提取', 'Housing Fund Withdrawal', '住宅積立引出', '주택기금 인출'],
+  '报销 / 退税 / 回款': ['報銷 / 退稅 / 回款', 'Reimbursement / Tax Refund', '還付・経費精算・回収', '환급 / 정산 / 회수'],
+  '退税/回款': ['退稅/回款', 'Refund / Rebate', '還付・回収', '환급/회수'],
+  '其他收入': ['其他收入', 'Other Income', 'その他収入', '기타 수입'],
+  '如：月薪 / 项目奖金 / 年终奖 / 中奖 / 副业': [
+    '如：月薪 / 專案獎金 / 年終獎 / 中獎 / 副業',
+    'e.g. Salary / Project Bonus / Year-End / Lottery / Side Hustle',
+    '例：月給・プロジェクト賞与・年末賞与・当選・副業',
+    '예: 월급 / 프로젝트 보너스 / 연말 상여 / 당첨 / 부업',
+  ],
+
+  // Choice (Do vs Skip) vs Probability Branch Modeling
+  '分支模式': ['分支模式', 'Branch Mode', '分岐モード', '분기 모드'],
+  '确定发生': ['確定發生', 'Certain', '確定', '확정'],
+  '做 / 不做': ['做 / 不做', 'Do / Skip', 'する・しない', '실행 / 보류'],
+  '做/不做': ['做/不做', 'Do / Skip', 'する/しない', '실행/보류'],
+  '做与不做 · 抉择': ['做與不做 · 抉擇', 'Do vs Skip · Choice', 'する・しない（選択）', '실행 vs 보류 · 선택'],
+  '做 / 不做（抉择分支）': ['做 / 不做（抉擇分支）', 'Do vs Skip (Choice Branch)', 'する・しない（選択分岐）', '실행 / 보류 (선택 분기)'],
+  '概率事件': ['機率事件', 'Odds', '確率イベント', '확률 이벤트'],
+  '适合自主决定的选项（如买不买车、接不接项目）。系统将并行算出「做」与「不做」两条完整轨迹与差额，不做 50% 混合平均。': [
+    '適合自主決定的選項（如買不買車、接不接專案）。系統將並行算出「做」與「不做」兩條完整軌跡與差額，不做 50% 混合平均。',
+    'Best for your own choices (e.g. buy a car, take a project). Computes both "Do" and "Skip" paths & exact delta—never a 50% blended average.',
+    'ご自身の選択（車購入・案件受注など）に最適。「する」と「しない」の2経路と差額を並列算出し、50%平均は行いません。',
+    '직접 결정하는 선택지(차량 구매, 프로젝트 수주 등)에 적합합니다. 50% 평균 대신 "실행"과 "보류" 두 경로와 차이를 나란히 계산합니다.',
+  ],
+  '并行对比「做」与「不做」两条轨迹及差额，不做 50% 混合平均': [
+    '並行對比「做」與「不做」兩條軌跡及差額，不做 50% 混合平均',
+    'Compares "Do" vs "Skip" paths & exact delta—never blends as 50%.',
+    '「する」と「しない」の2経路と差額を並列比較（50%平均なし）。',
+    '50% 평균 없이 "실행"과 "보류" 두 경로와 차이를 직접 비교합니다.',
+  ],
+  '不做时的替代金额（默认 ¥0）': [
+    '不做時的替代金額（預設 ¥0）',
+    'Alternative amount if skipped (default ¥0)',
+    'しない場合の代替金額（既定 ¥0）',
+    '보류 시 대체 금액 (기본 ¥0)',
+  ],
+  '抉择与概率分支': ['抉擇與機率分支', 'Choices & Probability', '選択と確率分岐', '선택 및 확률 분기'],
+  '抉择分支（做 / 不做）': ['抉擇分支（做 / 不做）', 'Choice Branches (Do / Skip)', '選択分岐（する / しない）', '선택 분기 (실행 / 보류)'],
+  '并行对比「做」与「不做」真实轨迹': [
+    '並行對比「做」與「不做」真實軌跡',
+    'Comparing Exact "Do" vs "Skip" Paths',
+    '「する」と「しない」の実軌跡を並列比較',
+    '"실행" vs "보류" 실제 경로 직접 비교',
+  ],
+  '点击下方任意方案即可在左侧曲线高亮对应轨迹，决断后可一键拍板锁定。': [
+    '點擊下方任意方案即可在左側曲線高亮對應軌跡，決斷後可一鍵拍板鎖定。',
+    'Click any option below to spotlight its curve, or lock in your final choice in 1 click.',
+    '下の選択肢をクリックすると左グラフに強調表示され、決断後はワンクリックで確定できます。',
+    '아래 선택안을 클릭해 곡선을 강조하거나, 결정 후 원클릭으로 확정할 수 있습니다.',
+  ],
+  '做（执行）': ['做（執行）', 'Do (Commit)', 'する（実行）', '실행'],
+  '不做（放弃）': ['不做（放棄）', 'Skip (Pass)', 'しない（見送り）', '보류 (미실행)'],
+  '做 vs 不做：': ['做 vs 不做：', 'Do vs Skip: ', 'する vs しない：', '실행 vs 보류: '],
+  '拍板：选做': ['拍板：選做', 'Lock: Do', '確定：する', '확정: 실행'],
+  '放弃': ['放棄', 'Skip', '見送る', '포기'],
+  '将任意条目设为「做/不做」抉择或 1%–99% 概率事件，即可在此实时对比多条平行轨迹': [
+    '將任意項目設為「做/不做」抉擇或 1%–99% 機率事件，即可在此即時對比多條平行軌跡',
+    'Mark any item as a "Do/Skip" choice or a 1%–99% odds event to compare parallel cashflow paths.',
+    '任意の項目を「する/しない」選択または 1%–99% 確率に設定すると、並行軌跡をリアルタイム比較できます。',
+    '임의 항목을 "실행/보류" 선택 또는 1%–99% 확률로 설정하면 병렬 현금흐름 경로를 실시간 비교합니다.',
+  ],
+  '全部决策组合（点击高亮走势）': [
+    '全部決策組合（點擊高亮走勢）',
+    'Decision Paths (click to spotlight)',
+    '選択組み合わせ一覧（クリックで強調）',
+    '선택 조합 목록 (클릭하여 강조)',
+  ],
+  '具体分支（点击高亮走势）': [
+    '具體分支（點擊高亮走勢）',
+    'Branch Paths (click to spotlight)',
+    '分岐一覧（クリックで強調）',
+    '분기 경로 (클릭하여 강조)',
+  ],
+  '方案': ['方案', 'Option', '案', '선택'],
+  '抉择方案': ['抉擇方案', 'Choice Path', '選択案', '선택안'],
+  '设为「做/不做」': ['設為「做/不做」', 'Set Do / Skip', 'する/しないに設定', '실행/보류 설정'],
+  '设为概率事件': ['設為機率事件', 'Set Odds %', '確率に設定', '확률로 설정'],
+  '+ 选择条目设为「做/不做」抉择...': [
+    '+ 選擇項目設為「做/不做」抉擇...',
+    '+ Pick item as Do / Skip choice...',
+    '+ 項目を「する/しない」選択に追加...',
+    '+ 항목을 실행/보류 선택으로 추가...',
+  ],
+  '+ 选择条目设为概率事件...': [
+    '+ 選擇項目設為機率事件...',
+    '+ Pick item as probability event...',
+    '+ 項目を確率イベントに追加...',
+    '+ 항목을 확률 이벤트로 추가...',
+  ],
+  '选中方案最低可花': ['選中方案最低可花', 'Selected Path Min Buffer', '選択案の最低可処分', '선택안 최저 가용현금'],
+  '保守方案最低可花': ['保守方案最低可花', 'Conservative Path Min Buffer', '保守案の最低可処分', '보수안 최저 가용현금'],
+  '最优方案': ['最優方案', 'Best Path', '最良案', '최적안'],
+  '保守方案': ['保守方案', 'Conservative', '保守案', '보수안'],
+  '点击切换为概率分支项': ['點擊切換為機率分支項', 'Click to switch to probability %', 'クリックで確率分岐に切替', '클릭하여 확률 분기로 전환'],
+  '点击设为「做/不做」抉择分支': ['點擊設為「做/不做」抉擇分支', 'Click to set as Do / Skip choice', 'クリックで「する/しない」選択に設定', '클릭하여 실행/보류 선택 분기로 설정'],
+  '详情与分支设置': ['詳情與分支設定', 'Details & Branching', '詳細・分岐設定', '상세 및 분기 설정'],
+
+  // Dynamic Any-Entry Sensitivity Scanner
+  '压力测试（任意条目扫描）': ['壓力測試（任意項目掃描）', 'Stress Scanner (Any Entry)', 'ストレステスト（任意項目）', '스트레스 스캐너 (전체 항목)'],
+
+  // Full Excel, 1-Click PDF & Standalone Read-Only HTML / Online Read-Only Mode
+  '全细节 Excel (.xlsx)': ['全細節 Excel (.xlsx)', 'Full Excel (.xlsx)', '詳細 Excel (.xlsx)', '전체 상세 Excel (.xlsx)'],
+  '一键导出 PDF': ['一鍵匯出 PDF', 'Export PDF', 'PDF 出力', 'PDF 내보내기'],
+  '一键导出 PDF 报告': ['一鍵匯出 PDF 報告', '1-Click PDF Report', 'PDF レポート出力', '원클릭 PDF 보고서'],
+  '只读网页 (.html)': ['唯讀網頁 (.html)', 'Read-Only HTML', '閲覧専用 HTML', '읽기 전용 HTML'],
+  '导出只读网页 (.html)': ['匯出唯讀網頁 (.html)', 'Export Read-Only Page (.html)', '閲覧専用ページ (.html)', '읽기 전용 웹페이지 (.html)'],
+  '6张表：概览/条目/月度/流水/分支/定投': [
+    '6張表：概覽/項目/月度/流水/分支/定投',
+    '6 sheets: Overview, Entries, Monthly, Daily, Branches, DCA',
+    '6シート：概要・項目・月次・日次・分岐・積立',
+    '6개 시트: 개요/항목/월간/일별/분기/적립',
+  ],
+  '6 张工作表：概览/条目/月度/流水/分支/定投': [
+    '6 張工作表：概覽/項目/月度/流水/分支/定投',
+    '6 worksheets: Overview, Entries, Monthly, Daily, Branches & DCA',
+    '6シート構成：概要・項目・月次・日次・分岐・積立',
+    '6개 워크시트: 개요/항목/월간/일별/분기/적립',
+  ],
+  '含走势图、抉择分支与全部明细': [
+    '含走勢圖、抉擇分支與全部明細',
+    'Charts, choices, branches & complete tables',
+    '推移グラフ・選択分岐・全明細を収録',
+    '차트, 선택 분기 및 전체 상세 내역 포함',
+  ],
+  'A4 排版，含走势图与全部明细': [
+    'A4 排版，含走勢圖與全部明細',
+    'Print-ready A4 layout with charts & full tables',
+    'A4 レイアウト・グラフと全明細付き',
+    'A4 레이아웃, 차트 및 전체 내역 포함',
+  ],
+  '纯展示无编辑，发给任何人双击离线看': [
+    '純展示無編輯，發給任何人雙擊離線看',
+    'Zero edit controls — offline single-file viewer',
+    '編集UIゼロ・誰でもオフライン閲覧可能',
+    '편집 UI 없음 · 누구나 오프라인 열람 가능',
+  ],
+  '零编辑控件，离线双击直接展示': [
+    '零編輯控制項，離線雙擊直接展示',
+    'Zero edit controls — open offline in any browser',
+    '編集機能なし・オフラインで即閲覧',
+    '편집 컨트롤 없음 · 오프라인 즉시 열람',
+  ],
+  '导出压缩数据包 (.yuliu)': ['匯出壓縮資料包 (.yuliu)', 'Compressed Backup (.yuliu)', '圧縮バックアップ (.yuliu)', '압축 백업 (.yuliu)'],
+  '随时可无损导入还原': ['隨時可無損匯入還原', 'Lossless backup & restore anytime', 'いつでも無劣化で復元可能', '언제든 무손실 복원 가능'],
+  '导出轻量月度表 (.csv)': ['匯出輕量月度表 (.csv)', 'Lightweight Monthly CSV', '軽量月次テーブル (.csv)', '경량 월간 표 (.csv)'],
+  '单表纯文本 CSV，任意表格软件打开': [
+    '單表純文字 CSV，任意試算表軟體開啟',
+    'Single plain CSV sheet for any spreadsheet app',
+    '単一 CSV シート（各種表計算ソフト対応）',
+    '단일 CSV 파일 (모든 스프레드시트 호환)',
+  ],
+  '复制只读链接': ['複製唯讀連結', 'Copy Read-Only Link', '閲覧専用リンクをコピー', '읽기 전용 링크 복사'],
+  '已复制只读链接': ['已複製唯讀連結', 'Read-Only Link Copied', '閲覧専用リンクをコピー済', '읽기 전용 링크 복사됨'],
+  '只读展示视图': ['唯讀展示檢視', 'Read-Only View', '閲覧専用ビュー', '읽기 전용 보기'],
+  '· 仅用于审阅与报表导出，不包含任何编辑控件': [
+    '· 僅用於審閱與報表匯出，不包含任何編輯控制項',
+    '· Review & export only — zero editing controls',
+    '・閲覧と出力専用（編集機能なし）',
+    '· 열람 및 내보내기 전용 (편집 기능 없음)',
+  ],
+  '只读展示页面 · 不含编辑功能': [
+    '唯讀展示頁面 · 不含編輯功能',
+    'Read-Only View · No Editing',
+    '閲覧専用ページ・編集不可',
+    '읽기 전용 페이지 · 편집 불가',
+  ],
+  '只读视图 · 不可编辑': ['唯讀檢視 · 不可編輯', 'Read-Only · View Only', '閲覧専用・編集不可', '읽기 전용 · 편집 불가'],
+  '只读视图': ['唯讀檢視', 'Read-Only', '閲覧専用', '읽기 전용'],
+  '只读分析报告（纯客观算账，不含任何编辑项）': [
+    '唯讀分析報告（純客觀算帳，不含任何編輯項）',
+    'Read-Only Analytical Report (Pure Math · Zero Edit Controls)',
+    '閲覧専用分析レポート（客観試算・編集不可）',
+    '읽기 전용 분석 보고서 (객관 계산 · 편집 불가)',
+  ],
+  '独立只读报告页面（不含任何编辑功能）': [
+    '獨立唯讀報告頁面（不含任何編輯功能）',
+    'Standalone Read-Only Page (Zero Edit Controls)',
+    '独立閲覧専用レポート（編集機能なし）',
+    '독립 읽기 전용 페이지 (편집 기능 없음)',
+  ],
+  '预流全细节报表': ['預流全細節報表', 'Yuliu_Full_Report', 'Yuliu_詳細レポート', 'Yuliu_전체상세보고서'],
+  '预流只读报告': ['預流唯讀報告', 'Yuliu_ReadOnly', 'Yuliu_閲覧専用', 'Yuliu_읽기전용'],
+  '全细节现金流预测报告': ['全細節現金流預測報告', 'Full-Detail Cashflow Forecast Report', '詳細キャッシュフロー予測レポート', '전체 상세 현금흐름 예측 보고서'],
+  '现金流预测全细节报告': ['現金流預測全細節報告', 'Full-Detail Cashflow Report', 'キャッシュフロー詳細レポート', '현금흐름 전체 상세 보고서'],
+  '概览与指标': ['概覽與指標', 'Overview & KPIs', '概要・主要指標', '개요 및 지표'],
+  '条目全量配置': ['項目全量配置', 'All Entries', '全項目設定', '전체 항목 설정'],
+  '月度全明细表': ['月度全明細表', 'Monthly Full Detail', '月次全明細', '월간 전체 상세'],
+  '逐日事件流水': ['逐日事件流水', 'Daily Event Ledger', '日次イベント明細', '일별 이벤트 내역'],
+  '定投与假设清单': ['定投與假設清單', 'DCA & Assumptions', '積立・前提一覧', '적립 및 가정 목록'],
+  '核心指标': ['核心指標', 'Key Metric', '主要指標', '핵심 지표'],
+  '数值': ['數值', 'Value', '数値', '수치'],
+  '补充说明': ['補充說明', 'Notes', '補足', '비고'],
+  '导出时间': ['匯出時間', 'Exported', '出力日時', '내보낸 시간'],
+  '生成时间': ['產生時間', 'Generated', '生成日時', '생성 시간'],
+  '币种': ['幣種', 'Currency', '通貨', '통화'],
+  '全部通过': ['全部通過', 'All Passed', 'すべて合格', '모두 통과'],
+  '存在异常': ['存在異常', 'Discrepancy', '不一致あり', '불일치 발생'],
+  '还款释放拐点': ['還款釋放拐點', 'Debt Relief Turning Points', '返済完了の転換点', '상환 종료 전환점'],
+  '释放金额/月': ['釋放金額/月', 'Monthly Released', '月間解放額', '월 해방액'],
+  '释放后月结余': ['釋放後月結餘', 'Post-Release Monthly Net', '解放後の月間収支', '해방 후 월수지'],
+  '累计释放/月': ['累計釋放/月', 'Cumulative Released/mo', '累計解放額/月', '누적 월 해방액'],
+  '子类型': ['子類型', 'Sub-Type', 'サブ種別', '세부 유형'],
+  '启用状态': ['啟用狀態', 'Status', '状態', '상태'],
+  '启用中': ['啟用中', 'Active', '有効', '활성'],
+  '已停用': ['已停用', 'Paused', '停止中', '중지됨'],
+  '备选金额': ['備選金額', 'Alt Amount', '代替金額', '대체 금액'],
+  '金额/月供': ['金額/月供', 'Amount / Payment', '金額・月額', '금액 / 월납'],
+  '周期与日期': ['週期與日期', 'Schedule & Dates', '周期・日付', '주기 및 날짜'],
+  '进阶规则（分阶段/提前还本/提取）': [
+    '進階規則（分階段/提前還本/提取）',
+    'Advanced Rules (Stages / Prepay / Drawdown)',
+    '高度設定（段階・繰上・取崩）',
+    '고급 규칙 (단계 / 중도상환 / 인출)',
+  ],
+  '进阶规则与备注': ['進階規則與備註', 'Advanced Rules & Notes', '高度設定・メモ', '고급 규칙 및 메모'],
+  '当期净现金流': ['當期淨現金流', 'Net Cashflow', '当期純収支', '당기 순현금흐름'],
+  '投资本金': ['投資本金', 'Inv. Principal', '投資元本', '투자 원금'],
+  '投资收益': ['投資收益', 'Inv. Gain', '運用益', '투자 수익'],
+  '总资产': ['總資產', 'Total Assets', '総資産', '총자산'],
+  '日内最低余额': ['日內最低餘額', 'Min Intraday Bal.', '日中最低残高', '일중 최저 잔액'],
+  '最低余额日期': ['最低餘額日期', 'Min Balance Date', '最低残高日', '최저 잔액일'],
+  '恒等式核对': ['恆等式核對', 'Audit', '検算', '검증'],
+  '通过': ['通過', 'Pass', '合格', '통과'],
+  '资金性质': ['資金性質', 'Flow Type', '資金区分', '자금 성격'],
+  '归属列': ['歸屬列', 'Category', '区分', '항목열'],
+  '现金变动': ['現金變動', 'Cash Delta', '現金増減', '현금 변동'],
+  '变动后余额': ['變動後餘額', 'Balance After', '変動後残高', '변동 후 잔액'],
+  '债务变动': ['債務變動', 'Debt Delta', '残債増減', '부채 변동'],
+  '变动后欠款': ['變動後欠款', 'Debt After', '変動後残債', '변동 후 부채'],
+  '确定性': ['確定性', 'Certainty', '確実性', '확실성'],
+  '分支/待定': ['分支/待定', 'Branch / Assumed', '分岐・未確定', '분기 / 미확정'],
+  '抉择分支对比（做 vs 不做）': [
+    '抉擇分支對比（做 vs 不做）',
+    'Choice Comparison (Do vs Skip)',
+    '選択比較（する vs しない）',
+    '선택 비교 (실행 vs 보류)',
+  ],
+  '抉择分支（做 / 不做）与概率分支汇总': [
+    '抉擇分支（做 / 不做）與機率分支彙總',
+    'Choice (Do vs Skip) & Probability Branches',
+    '選択（する/しない）・確率分岐サマリー',
+    '선택 (실행/보류) 및 확률 분기 요약',
+  ],
+  '抉择项': ['抉擇項', 'Choice Item', '選択項目', '선택 항목'],
+  '做 · 最低可花': ['做 · 最低可花', 'Do · Min Buffer', 'する・最低可処分', '실행 · 최저 가용'],
+  '不做 · 最低可花': ['不做 · 最低可花', 'Skip · Min Buffer', 'しない・最低可処分', '보류 · 최저 가용'],
+  '最低可花差额': ['最低可花差額', 'Min Buffer Delta', '最低可処分差額', '최저 가용 차이'],
+  '做 · 期末净资产': ['做 · 期末淨資產', 'Do · End Net Worth', 'する・期末純資産', '실행 · 기말 순자산'],
+  '不做 · 期末净资产': ['不做 · 期末淨資產', 'Skip · End Net Worth', 'しない・期末純資産', '보류 · 기말 순자산'],
+  '净资产差额': ['淨資產差額', 'Net Worth Delta', '純資産差額', '순자산 차이'],
+  '做 · 安全率': ['做 · 安全率', 'Do · Safe %', 'する・安全率', '실행 · 안전율'],
+  '不做 · 安全率': ['不做 · 安全率', 'Skip · Safe %', 'しない・安全率', '보류 · 안전율'],
+  '分支编号': ['分支編號', 'Branch ID', '分岐ID', '분기 ID'],
+  '分支组合': ['分支組合', 'Branch Combination', '分岐組み合わせ', '분기 조합'],
+  '权重/概率': ['權重/機率', 'Weight / Odds', '確率', '가중치 / 확률'],
+  '最低余额日': ['最低餘額日', 'Min Date', '最低日', '최저일'],
+  '期末现金': ['期末現金', 'Ending Cash', '期末現金', '기말 현금'],
+  '备用金状态': ['備用金狀態', 'Reserve Status', '予備費状態', '비상금 상태'],
+  '现金穿底': ['現金穿底', 'Negative Cash', '資金ショート', '현금 부족'],
+  '定投账户': ['定投帳戶', 'DCA Account', '積立口座', '적립 계좌'],
+  '期初持仓': ['期初持倉', 'Initial Principal', '初期保有額', '초기 보유액'],
+  '累计投入本金': ['累計投入本金', 'Total Contributed', '累計積立元本', '누적 투입 원금'],
+  '年化收益率': ['年化收益率', 'Annual Return', '年率利回り', '연 수익률'],
+  '财富目标': ['財富目標', 'Target Goal', '目標金額', '목표 금액'],
+  '预计达标月': ['預計達標月', 'Est. Target Month', '達成見込月', '달성 예상월'],
+  '假设与待确认项': ['假設與待確認項', 'Assumptions & Unconfirmed', '前提・未確定項目', '가정 및 미확정 항목'],
+  '当前值': ['目前值', 'Current Value', '現在値', '현재값'],
+  '潜在影响': ['潛在影響', 'Impact Range', '影響範囲', '예상 영향'],
+  '数据基准': ['資料基準', 'Data Baseline', 'データ基準', '데이터 기준'],
+  '全程生效': ['全程生效', 'Active Full Horizon', '全期間適用', '전 기간 적용'],
+  '融资总利息': ['融資總利息', 'Total Loan Interest', '総支払利息', '총 대출 이자'],
+  '含投资市值': ['含投資市值', 'Incl. Investments', '投資評価額含む', '투자 평가액 포함'],
+  '资金走势与安全底线': ['資金走勢與安全底線', 'Cashflow Trajectory & Safety Floor', '資金推移と安全ライン', '자금 추이 및 안전 마지노선'],
+  '绿色实线': ['綠色實線', 'Teal Solid', '緑実線', '청록 실선'],
+  '紫色虚线': ['紫色虛線', 'Violet Dashed', '紫破線', '보라 점선'],
+  '全部收支与规则明细': ['全部收支與規則明細', 'Complete Entries & Rules', '全項目・ルール明細', '전체 수지 및 규칙 상세'],
+  '全部条目与规则明细（只读）': ['全部項目與規則明細（唯讀）', 'All Entries & Rules (Read-Only)', '全項目・ルール一覧（閲覧専用）', '전체 항목 및 규칙 (읽기 전용)'],
+  '全部分支轨迹': ['全部分支軌跡', 'All Branch Trajectories', '全分岐シミュレーション', '전체 분기 경로'],
+  '切换明暗': ['切換明暗', 'Toggle Theme', 'テーマ切替', '테마 전환'],
+  '打印 / 存为 PDF': ['列印 / 存為 PDF', 'Print / Save PDF', '印刷 / PDF 保存', '인쇄 / PDF 저장'],
+  '将鼠标移至曲线节点查看各月精确数据': [
+    '將滑鼠移至曲線節點檢視各月精確資料',
+    'Hover over chart points to inspect exact monthly figures',
+    'グラフの点にカーソルを合わせると各月の詳細が表示されます',
+    '차트 포인트에 마우스를 올려 월별 상세 수치를 확인하세요',
+  ],
+  '当日余额': ['當日餘額', 'Day Balance', '当日残高', '당일 잔액'],
+  '欠款余额': ['欠款餘額', 'Debt Balance', '残債', '부채 잔액'],
+  '当月新增释放': ['當月新增釋放', 'Monthly Released', '当月解放額', '해당 월 해방액'],
+  '累计月释放': ['累計月釋放', 'Cumulative / mo', '累計解放/月', '누적 월 해방'],
+  '该月后月结余': ['該月後月結餘', 'Monthly Net After', '解放後の月収支', '해방 후 월수지'],
+  '单月覆写': ['單月覆寫', 'Monthly Override', '単月指定', '특정 월 지정'],
+  '调供': ['調供', 'Pmt Stages', '返済段階', '상환 단계'],
+  '调价': ['調價', 'Price Adj.', '価格変動', '가격 변동'],
+  '阶段收益': ['階段收益', 'Return Stages', '段階利回り', '단계 수익률'],
+  '投入阶段': ['投入階段', 'Contrib. Stages', '積立段階', '적립 단계'],
+  '提取': ['提取', 'Drawdown', '取崩し', '인출'],
+  '融': ['融', 'Loan', '借', '대출'],
+  '只读分享链接解析失败': ['唯讀分享連結解析失敗', 'Failed to parse read-only share link', '閲覧専用リンクの解析に失敗しました', '읽기 전용 공유 링크 분석 실패'],
+  '核对异常': ['核對異常', 'Audit Error', '検算異常', '검증 오류'],
+
+  // Quick Spend Safety Check ("能花吗") & Unexpected Friction Buffer ("意外支出冗余")
+  '能花吗 · 快捷安全判断': ['能花嗎 · 快捷安全判斷', 'Can I Spend This? · Quick Check', '使って大丈夫？・安全クイック診断', '써도 될까? · 빠른 안전 진단'],
+  '能花吗 · 快捷判断': ['能花嗎 · 快捷判斷', 'Can I Spend This?', '使って大丈夫？', '써도 될까?'],
+  '输入日期与金额，立即用当前账本日级流水精算是否安全与风险在哪': [
+    '輸入日期與金額，立即用目前帳本日級流水精算是否安全與風險在哪',
+    'Enter date & amount to run an exact day-level check on safety and risk timing.',
+    '日付と金額を入力し、現在の帳簿の日次明細から安全性とリスク日を即座に算出します。',
+    '날짜와 금액을 입력하면 현재 원장의 일별 흐름으로 안전 여부와 리스크 시점을 즉시 계산합니다.',
+  ],
+  '输入日期金额 · 3秒查风险': ['輸入日期金額 · 3秒查風險', 'Date & amount · 3s risk check', '日付と金額で3秒リスク診断', '날짜·금액 · 3초 리스크 확인'],
+  '输入消费日期与金额，3 秒查安全线与风险日': [
+    '輸入消費日期與金額，3 秒查安全線與風險日',
+    'Enter date & amount for a 3-second floor & risk date check',
+    '日付と金額を入力して3秒で安全ラインとリスク日を確認',
+    '소비 날짜와 금액 입력, 3초 만에 안전선과 위험일 확인',
+  ],
+  '预期支出金额 *': ['預期支出金額 *', 'Planned Spend Amount *', '予定支出金額 *', '예상 지출 금액 *'],
+  '输入计划花费金额': ['輸入計畫花費金額', 'Enter planned amount', '予定金額を入力', '예상 지출액 입력'],
+  '计划消费日期': ['計畫消費日期', 'Planned Date', '予定支出日', '예상 소비일'],
+  '当前日': ['當前日', 'Today', '基準日', '기준일'],
+  '一周后': ['一週後', '+1 Week', '1週間後', '1주 후'],
+  '下个发薪日': ['下個發薪日', 'Next Payday', '次の給料日', '다음 월급일'],
+  '支付方式': ['支付方式', 'Payment Method', '支払方法', '결제 방식'],
+  '现金直付': ['現金直付', 'Cash Now', '現金一括', '현금 즉시'],
+  '刷卡下月还': ['刷卡下月還', 'Card Next Mo.', 'カード翌月払', '카드 익월결제'],
+  '分期付款': ['分期付款', 'Installments', '分割払い', '할부 결제'],
+  '还卡账单月份': ['還卡帳單月份', 'Card Repayment Month', 'カード引落月', '카드 결제월'],
+  '分期期数': ['分期期數', 'Periods', '分割回数', '할부 개월'],
+  '年化费率 %': ['年化費率 %', 'APR %', '年率 %', '연이율 %'],
+  '消费名称（选填，保存时使用）': ['消費名稱（選填，儲存時使用）', 'Item Name (Optional, used if saved)', '支出名（任意・保存時に使用）', '지출 이름 (선택, 저장 시 사용)'],
+  '如：换手机 / 短途旅行 / 体检': ['如：換手機 / 短途旅行 / 體檢', 'e.g. New Phone / Short Trip / Checkup', '例：スマホ買替・小旅行・人間ドック', '예: 휴대폰 교체 / 단기 여행 / 건강검진'],
+  '叠加意外支出冗余': ['疊加意外支出冗餘', 'Include Unexpected Buffer', '突発支出バッファを重ねる', '예상 외 지출 버퍼 반영'],
+  '开启后按更贴近现实的每月意外开销从严评估': [
+    '開啟後按更貼近現實的每月意外開銷從嚴評估',
+    'Stress-test against realistic monthly unexpected friction',
+    '毎月の突発的な出費を加味して厳しめに安全判定',
+    '현실적인 월간 돌발 지출을 반영해 보수적으로 평가',
+  ],
+  '已同步当前账本日级流水': ['已同步目前帳本日級流水', 'Synced with Daily Ledger Timeline', '現在の帳簿の日次明細と同期済', '현재 원장 일별 흐름 동기화 완료'],
+  '在左侧输入金额，立即定位这笔支出是否安全与风险落点': [
+    '在左側輸入金額，立即定位這筆支出是否安全與風險落點',
+    'Enter an amount to inspect safety status, risk dates & limits',
+    '左に金額を入力すると、安全判定とリスク日を即座に特定します',
+    '금액을 입력하면 안전 판정과 리스크 시점을 즉시 확인합니다',
+  ],
+  '该日期最高安全额度': ['該日期最高安全額度', 'Max Safe Spend on This Date', 'この日の安全支出上限', '해당일 최대 안전 한도'],
+  '当日当前账面余额': ['當日目前帳面餘額', 'Current Balance on This Date', 'この日の現在予測残高', '해당일 현재 예상 잔액'],
+  '仅做客观日级现金流精算与风险归因，绝不自动写入账本，也不做消费或借贷推荐。': [
+    '僅做客觀日級現金流精算與風險歸因，絕不自動寫入帳本，也不做消費或借貸推薦。',
+    'Objective day-level cashflow math only — never auto-saves and gives zero spending or loan advice.',
+    '客観的な日次キャッシュフロー試算のみ行い、自動保存や消費・借入の推奨は一切行いません。',
+    '객관적 일별 현금흐름 정산과 리스크 분석만 수행하며 자동 저장이나 소비·대출 권유를 하지 않습니다.',
+  ],
+  '安全 · 全程守住备用金底线': ['安全 · 全程守住備用金底線', 'Safe · Reserve Floor Stays Intact', '安全・全期間で予備費ラインを維持', '안전 · 전 기간 비상금 기준 유지'],
+  '按当前账本与日级流水测算，这笔支出不会击穿备用金安全线': [
+    '按目前帳本與日級流水測算，這筆支出不會擊穿備用金安全線',
+    'Across every day in the forecast, this spend keeps your reserve floor intact.',
+    '全期間の日次予測において、この支出は予備費ラインを下回りません。',
+    '전체 기간 일별 예측에서 이 지출은 비상금 안전선을 침범하지 않습니다.',
+  ],
+  '触及备用金 · 不断流但跌破安全线': ['觸及備用金 · 不斷流但跌破安全線', 'Caution · Solvent, Dips Into Reserve', '注意・黒字だが予備費ライン割れ', '주의 · 흑자이나 비상금 기준 미달'],
+  '账面余额仍为正，但会在部分日期动用锁定备用金': [
+    '帳面餘額仍為正，但會在部分日期動用鎖定備用金',
+    'Cash stays positive, but dips into your locked emergency reserve on some dates.',
+    '残高はプラスを維持しますが、一部の日付で緊急予備費を取り崩します。',
+    '현금 잔액은 플러스지만 일부 날짜에 잠금 비상금을 사용하게 됩니다.',
+  ],
+  '现金穿底风险 · 余额转负或触发取现': ['現金穿底風險 · 餘額轉負或觸發取現', 'Cash Deficit Risk · Goes Negative or Triggers Advance', '資金ショート警告・残高マイナスまたは借入発生', '현금 고갈 위험 · 잔액 마이너스 또는 현금서비스'],
+  '将在特定日期出现现金缺口，请重点核对下方风险日期与叠加账单': [
+    '將在特定日期出現現金缺口，請重點核對下方風險日期與疊加帳單',
+    'Cash runs short on specific dates — check the risk window and colliding bills below.',
+    '特定日に資金不足が発生します。下のリスク日と重複する支出を確認してください。',
+    '특정 날짜에 현금 부족이 발생합니다. 아래 위험일과 겹치는 지출을 확인하세요.',
+  ],
+  '消费当日账面余额': ['消費當日帳面餘額', 'Spend-Day Balance', '支出当日の残高変化', '소비 당일 잔액 변화'],
+  '新全程最低可花': ['新全程最低可花', 'New Min Spendable', '新しい最低余剰', '새 최저 가용현금'],
+  '当日最高安全额度': ['當日最高安全額度', 'Max Safe on Date', '当日の安全上限', '당일 최대 안전액'],
+  '填入': ['填入', 'Fill', '入力', '적용'],
+  '最早安全日期': ['最早安全日期', 'Earliest Safe Date', '最短の安全日', '최단 안전 날짜'],
+  '当日已安全': ['當日已安全', 'Safe Today', '当日で安全', '당일 안전'],
+  '周期内仍偏紧': ['週期內仍偏緊', 'Tight Across Horizon', '期間内は余裕不足', '기간 내 여유 부족'],
+  '无需延期消费': ['無需延期消費', 'No need to delay', '延期不要', '지연 불필요'],
+  '点击一键切至该日验证': ['點擊一鍵切至該日驗證', 'Click to test on this date', 'クリックしてこの日で再検証', '클릭해 해당 날짜로 확인'],
+  '可尝试刷卡/分期或下调金额': ['可嘗試刷卡/分期或下調金額', 'Compare card/installment or lower amount', 'カード・分割・金額調整を比較可能', '카드·할부 또는 금액 조정을 비교해 보세요'],
+  '风险落点与叠加账单': ['風險落點與疊加帳單', 'Risk Window & Colliding Bills', 'リスク時点と重複する支出', '리스크 시점 및 겹치는 지출'],
+  '支付方式横向对比（点击切换）': ['支付方式橫向對比（點擊切換）', 'Compare Payment Methods (Click to Switch)', '支払方法の比較（クリックで切替）', '결제 방식 비교 (클릭하여 전환)'],
+  '触备用金': ['觸備用金', 'Dips Reserve', '予備費割れ', '비상금 미달'],
+  '穿底风险': ['穿底風險', 'Deficit Risk', 'ショート警告', '고갈 위험'],
+  '余额轨迹对比（原轨迹 vs 本笔支出后）': ['餘額軌跡對比（原軌跡 vs 本筆支出後）', 'Balance Curve (Baseline vs After Spend)', '残高推移比較（元推移 vs 支出後）', '잔액 추이 비교 (기존 vs 지출 후)'],
+  '支出后': ['支出後', 'After Spend', '支出後', '지출 후'],
+  '原余额': ['原餘額', 'Baseline', '元の残高', '기존 잔액'],
+  '逐期恒等式校验通过': ['逐期恆等式校驗通過', 'All Period Identities Verified', '全期間の収支整合チェック通過', '전 기간 항등식 검증 통과'],
+  '恒等式校验异常': ['恆等式校驗異常', 'Identity Check Mismatch', '整合チェック異常', '항등식 검증 오류'],
+  '无痕关闭': ['無痕關閉', 'Close Without Saving', '保存せず閉じる', '저장 없이 닫기'],
+  '加入「做/不做」抉择': ['加入「做/不做」抉擇', 'Add as Do / Skip Choice', '「する/しない」選択に追加', '실행/보류 선택에 추가'],
+  '直接记入账本': ['直接記入帳本', 'Save to Ledger', '帳簿に記録', '원장에 바로 기록'],
+  '意外支出冗余': ['意外支出冗餘', 'Unexpected Buffer', '突発支出バッファ', '예상 외 지출 버퍼'],
+  '意外冗余': ['意外冗餘', 'Unexpected Buffer', '突発バッファ', '돌발 버퍼'],
+  '意外': ['意外', 'Buffer', '突発', '돌발'],
+  '意外冗余后': ['意外冗餘後', 'With Buffer', 'バッファ込', '버퍼 반영'],
+  '含意外冗余余额': ['含意外冗餘餘額', 'With Unexpected Buffer', '突発バッファ込残高', '돌발 버퍼 반영 잔액'],
+  '给理想生活费叠加每月意外支出冗余，实时对比现实轨迹': [
+    '給理想生活費疊加每月意外支出冗餘，即時對比現實軌跡',
+    'Overlay a monthly unexpected-expense buffer to compare ideal vs realistic cashflow.',
+    '理想の生活費に毎月の突発支出バッファを重ね、現実的な推移と比較します。',
+    '이상적인 생활비에 월간 돌발 지출 버퍼를 더해 현실적인 현금흐름을 비교합니다.',
+  ],
+  '按生活费 %': ['按生活費 %', '% of Living', '生活費の %', '생활비 %'],
+  '每月固定额': ['每月固定額', 'Fixed / Mo', '毎月定額', '매월 고정'],
+  '当前无生活费条目，请切固定额': ['目前無生活費項目，請切固定額', 'No living item yet — use Fixed', '生活費項目なし・定額へ切替', '생활비 항목 없음 · 고정액 선택'],
+  '自定义': ['自訂', 'Custom', '自由入力', '직접입력'],
+  '含冗余最低可花': ['含冗餘最低可花', 'Min Spendable w/ Buffer', 'バッファ込最低余剰', '버퍼 반영 최저 가용'],
+  '固化为账本条目': ['固化為帳本項目', 'Save as Ledger Entry', '帳簿項目として確定', '원장 항목으로 고정'],
+  '每月固定意外冗余': ['每月固定意外冗餘', 'Fixed Monthly Buffer', '毎月定額の突発予備', '매월 고정 돌발 버퍼'],
+  '计划支出': ['計畫支出', 'Planned Spend', '予定支出', '계획 지출'],
+  '快捷安全判断': ['快捷安全判斷', 'Quick Spend Check', '安全クイック診断', '빠른 안전 진단'],
+
+  // Kill-Line Defense, Liquidity Buffer Pool, Ideal Solver & Real Financing Rescue
+  '斩杀线防御与流动性缓冲': ['斬殺線防禦與流動性緩衝', 'Kill-Line Defense & Liquidity Buffers', '資金ショート防衛 & 流動性バッファ', '킬라인 방어 및 유동성 버퍼'],
+  '自动核算斩杀线与月刚性底线，联立公积金、自有缓冲与融资反推/真实授信精算': [
+    '自動核算斬殺線與月剛性底線，聯立公積金、自有緩衝與融資反推/真實授信精算',
+    'Auto-computes your personal kill-line & rigid monthly floor, combining housing fund, own buffers, ideal loan bounds & real credit offers.',
+    '個人の資金ショート線と毎月の固定支出ラインを自動算出し、積立金・自己バッファ・理想融資逆算・実融資試算を統合分析します。',
+    '개인 킬라인과 월 고정 지출선을 자동 산출하고 주택기금·자체 버퍼·이상적 대출 역산·실제 승인 조건 정밀 분석을 통합 제공합니다.',
+  ],
+  '斩杀线与缓冲': ['斬殺線與緩衝', 'Kill-Line & Buffers', '防衛・流動性', '킬라인 · 버퍼'],
+  '公积金 · 融资反推精算': ['公積金 · 融資反推精算', 'Housing Fund & Loan Solver', '積立金・融資逆算', '주택기금 · 대출 역산'],
+  '公积金 · 融资反推': ['公積金 · 融資反推', 'Fund & Loan Solver', '積立金・融資逆算', '기금 · 대출 역산'],
+  '已触及 · 查看解危': ['已觸及 · 查看解危', 'Breached · Open Rescue', '危険・対策を見る', '도달 · 대응 보기'],
+  '3秒查风险与上限': ['3秒查風險與上限', '3s risk & max limit', '3秒リスク＆上限診断', '3초 리스크·한도 확인'],
+  '触及斩杀线 · 查看公积金与融资缓冲方案': [
+    '觸及斬殺線 · 查看公積金與融資緩衝方案',
+    'Kill-Line Breached · View Liquidity & Financing Rescue',
+    '資金ショート到達・積立金と融資バッファ案を見る',
+    '킬라인 도달 · 주택기금 및 대출 버퍼 방안 보기',
+  ],
+  '触及备用金 · 查看流动性缓冲方案': [
+    '觸及備用金 · 查看流動性緩衝方案',
+    'Reserve Dipped · View Liquidity Buffer Options',
+    '予備費割れ・流動性バッファ案を見る',
+    '비상금 미달 · 유동성 버퍼 방안 보기',
+  ],
+  '斩杀线判定': ['斬殺線判定', 'Kill-Line Status', 'ショート判定', '킬라인 판정'],
+  '触及斩杀线': ['觸及斬殺線', 'Breached', 'ショート', '킬라인 도달'],
+  '触及警戒线': ['觸及警戒線', 'Caution', '警戒線割れ', '경계선 도달'],
+  '安全通过': ['安全通過', 'Healthy', '安全', '안전 통과'],
+  '自动月刚性必付线': ['自動月剛性必付線', 'Auto Monthly Rigid Floor', '月次固定支出ライン', '월 필수 고정지출선'],
+  '含自有缓冲综合余量': ['含自有緩衝綜合餘量', 'Total Cushion w/ Own Pool', '自己バッファ込余力', '자체 버퍼 포함 여력'],
+  '自有缓冲池已可兜底，无需恐慌': [
+    '自有緩衝池已可兜底，無需恐慌',
+    'Own buffer pool covers the gap — not truly insolvent',
+    '自己バッファで吸収可能・資金ショート回避可',
+    '자체 버퍼로 충분히 방어 가능 · 과도한 불안 불필요',
+  ],
+  '尚未登记公积金或自有缓冲': ['尚未登記公積金或自有緩衝', 'No housing fund or own assets added yet', '積立金や自己資産は未登録', '주택기금 또는 자체 자산 미등록'],
+  '自然回血拐点': ['自然回血拐點', 'Natural Relief Turning Point', '自然回復の転換点', '자연 회복 전환점'],
+  '自有缓冲池（公积金/变现）': ['自有緩衝池（公積金/變現）', 'Own Buffers (Fund / Assets)', '自己バッファ（積立・資産）', '자체 버퍼 (기금/자산)'],
+  '理想融资反推（可行矩阵）': ['理想融資反推（可行矩陣）', 'Ideal Loan Solver (Matrix)', '理想融資逆算（可行一覧）', '이상적 대출 역산 (매트릭스)'],
+  '真实授信二次精算': ['真實授信二次精算', 'Real Credit Offer Analysis', '実融資条件の精密試算', '실제 승인 조건 정밀 분석'],
+  '现金硬斩杀线阈值（默认 ¥0 归零断流）': [
+    '現金硬斬殺線閾值（預設 ¥0 歸零斷流）',
+    'Hard Cash Kill-Line Floor (Default ¥0)',
+    'ハード資金ショート線（既定 ¥0）',
+    '하드 현금 킬라인 기준 (기본 ¥0)',
+  ],
+  '无需懂金融：系统默认以余额归零作为硬断流斩杀线；也可自定义更高的硬底线': [
+    '無需懂金融：系統預設以餘額歸零作為硬斷流斬殺線；也可自訂更高的硬底線',
+    'Auto-calculated from zero cash by default — optionally raise this floor if you always want a minimum cash balance.',
+    '専門知識不要：既定は残高ゼロを資金ショート線と自動判定。任意の最低残高に引き上げも可能です。',
+    '금융 지식 불필요: 기본으로 잔액 0원을 킬라인으로 자동 계산하며, 원하면 더 높은 하한선도 지정할 수 있습니다.',
+  ],
+  '公积金可提缓冲（优先 · 零利息）': ['公積金可提緩衝（優先 · 零利息）', 'Housing Fund Pool (Priority · 0% Cost)', '住宅積立金バッファ（優先・無利息）', '주택기금 인출 버퍼 (우선 · 무이자)'],
+  '仅用于应急解危测算，未写入前不影响账本余额': [
+    '僅用於應急解危測算，未寫入前不影響帳本餘額',
+    'Simulation only — never alters ledger balances until you explicitly save.',
+    '試算専用：帳簿へ書き込むまで残高には反映されません。',
+    '시뮬레이션 전용: 원장에 직접 기록하기 전까지 잔액에 영향을 주지 않습니다.',
+  ],
+  '纳入测算': ['納入測算', 'Include', '試算に含める', '분석 포함'],
+  '账本中已有公积金入账条目，请只填写尚未入账的剩余可提额度，避免重复计算': [
+    '帳本中已有公積金入帳項目，請只填寫尚未入帳的剩餘可提額度，避免重複計算',
+    'Your ledger already includes a housing fund entry — enter only unscheduled remaining balance to avoid double-counting.',
+    '帳簿に既に積立金収入が登録されています。二重計上を防ぐため未反映の残額のみ入力してください。',
+    '원장에 이미 주택기금 수입이 등록되어 있습니다. 중복 계산을 피하려면 미반영 잔액만 입력하세요.',
+  ],
+  '当前可提余额': ['目前可提餘額', 'Withdrawable Balance', '現在引出可能額', '현재 인출 가능액'],
+  '每月新增缴存（选填）': ['每月新增繳存（選填）', 'Monthly Accrual (Opt.)', '毎月積立額（任意）', '월 신규 적립 (선택)'],
+  '提取频次': ['提取頻次', 'Cadence', '引出頻度', '인출 주기'],
+  '按季': ['按季', 'Quarterly', '四半期', '분기별'],
+  '最早到账日': ['最早到帳日', 'Earliest Arrival Date', '最短入金日', '최단 입금일'],
+  '其他自有可变现缓冲': ['其他自有可變現緩衝', 'Other Liquid Own Assets', 'その他の換金可能資産', '기타 현금화 가능 자산'],
+  '定期存款、押金可退、应急储蓄或闲置变现': [
+    '定期存款、押金可退、應急儲蓄或閒置變現',
+    'Time deposits, refundable deposits, cash savings or sellable items',
+    '定期預金・敷金返還・予備貯蓄・売却可能資産など',
+    '정기예금, 환급 가능 보증금, 비상 저축 또는 처분 가능 자산',
+  ],
+  '添加一项': ['新增一項', 'Add Item', '項目を追加', '항목 추가'],
+  '暂未登记其他可变现缓冲资产，点击右上角按需添加': [
+    '暫未登記其他可變現緩衝資產，點擊右上角按需新增',
+    'No other liquid assets added yet — click Add Item above if needed.',
+    'その他の流動資産は未登録です。必要に応じて右上から追加してください。',
+    '등록된 기타 유동 자산이 없습니다. 필요 시 위 버튼으로 추가하세요.',
+  ],
+  '如：定期/押金': ['如：定期/押金', 'e.g. Deposit / CD', '例：定期・敷金', '예: 예금/보증금'],
+  '可变现比例 %': ['可變現比例 %', 'Realizable %', '換金率 %', '현금화 비율 %'],
+  '缺口期自动暂停定投扣款': ['缺口期自動暫停定投扣款', 'Auto-Pause DCA During Tight Months', '資金逼迫時に積立を自動一時停止', '자금 부족 시 적립 자동 일시중지'],
+  '余额紧张时优先保现金，不强行定投': [
+    '餘額緊張時優先保現金，不強行定投',
+    'Prioritizes liquid cash when balance dips below reserve',
+    '残高逼迫時は積立を一時停止して現金を優先防衛',
+    '잔액이 부족할 때 현금 방어를 우선하여 적립 일시중지',
+  ],
+  '自有缓冲已足够守住备用金底线，无需额外有息融资': [
+    '自有緩衝已足夠守住備用金底線，無需額外有息融資',
+    'Your own liquidity pool already protects your reserve floor — no interest-bearing loan needed.',
+    '自己バッファだけで予備費ラインを防衛できます。有償の借入は不要です。',
+    '자체 버퍼만으로 비상금 기준을 지킬 수 있어 추가 유이자 대출이 필요 없습니다.',
+  ],
+  '查看理想融资反推': ['查看理想融資反推', 'Open Ideal Loan Solver', '理想融資逆算へ', '이상적 대출 역산 보기'],
+  '解危目标水位': ['解危目標水位', 'Rescue Target Floor', '防衛ターゲット', '방어 목표 수위'],
+  '守住备用金': ['守住備用金', 'Keep Reserve Intact', '予備費を維持', '비상금 유지'],
+  '仅保不断流': ['僅保不斷流', 'Stay Above Kill-Line', 'ショート回避のみ', '적자 방지 (킬라인)'],
+  '放款日期（自动卡在缺口前）': ['放款日期（自動卡在缺口前）', 'Drawdown Date (Auto Pre-Gap)', '借入実行日（不足直前）', '대출 실행일 (부족 직전 자동)'],
+  '参考年化利率 %': ['參考年化利率 %', 'Reference APR %', '参照年率 %', '기준 연이율 %'],
+  '调整缓冲池': ['調整緩衝池', 'Edit Pool', 'バッファ調整', '버퍼 조정'],
+  '当前轨迹已满足目标防线，无需新增有息融资': [
+    '目前軌跡已滿足目標防線，無需新增有息融資',
+    'Your cashflow already meets the target floor — no new loan required.',
+    '現在の推移は目標防衛ラインを満たしており、新規借入は不要です。',
+    '현재 현금흐름이 이미 목표 방어선을 충족하여 신규 대출이 필요 없습니다.',
+  ],
+  '若想测试某笔真实授信或提前演练极端缺口，仍可直接切至「真实授信二次精算」': [
+    '若想測試某筆真實授信或提前演練極端缺口，仍可直接切至「真實授信二次精算」',
+    'You can still switch to Real Credit Offer Analysis to stress-test a real offer.',
+    '実融資条件のテストや事前シミュレーションは「実融資条件の精密試算」から行えます。',
+    '실제 대출 조건 테스트가 필요하면 "실제 승인 조건 정밀 분석" 탭에서 바로 시뮬레이션할 수 있습니다.',
+  ],
+  '进入真实授信演练': ['進入真實授信演練', 'Test Real Credit Offer', '実融資テストへ', '실제 승인 조건 테스트'],
+  '可行解': ['可行解', 'Feasible', '実行可能', '실행 가능'],
+  '无可行解 · 月供反噬': ['無可行解 · 月供反噬', 'Infeasible · Payment Backlash', '不可・返済負担で再ショート', '불가 · 월 상환 역풍'],
+  '最低必要借款本金（已计入月供反噬）': [
+    '最低必要借款本金（已計入月供反噬）',
+    'Min Principal Needed (Incl. Repayment Feedback)',
+    '必要最小借入元本（返済負担込）',
+    '최소 필요 원금 (월 상환 부담 반영)',
+  ],
+  '对应月供': ['對應月供', 'Monthly Pmt', '月次返済', '월 상환액'],
+  '满期总息': ['滿期總息', 'Total Interest', '総利息', '총 이자'],
+  '利率上限': ['利率上限', 'Max APR', '上限年率', '최대 연이율'],
+  '以此带入真实授信精算': ['以此帶入真實授信精算', 'Load into Real Offer Analysis', 'この条件で実融資試算へ', '이 조건으로 실제 분석 불러오기'],
+  '请拉长分期期数，或先在「自有缓冲池」叠加公积金降低借款本金': [
+    '請拉長分期期數，或先在「自有緩衝池」疊加公積金降低借款本金',
+    'Try a longer term, or add Housing Fund / own assets in Own Buffers to cut needed principal.',
+    '返済期間を延ばすか、自己バッファで積立金を重ねて必要元本を下げてください。',
+    '상환 기간을 늘리거나 자체 버퍼에서 주택기금을 더해 필요 원금을 낮춰보세요.',
+  ],
+  '仅做纯数学日级现金流可行域反推，不推荐任何金融机构或借贷产品。真实获批额度/利率受限时，请切至「真实授信二次精算」。': [
+    '僅做純數學日級現金流可行域反推，不推薦任何金融機構或借貸產品。真實獲批額度/利率受限時，請切至「真實授信二次精算」。',
+    'Pure mathematical feasibility bounds — zero lender recommendations. If your real approved limit or rate differs, switch to Real Credit Offer Analysis.',
+    '純粋な日次キャッシュフローの数理逆算であり金融商品推奨は行いません。実際の条件が異なる場合は「実融資条件の精密試算」へ切り替えてください。',
+    '순수 일별 현금흐름 수학 역산이며 금융 상품 추천은 하지 않습니다. 실제 승인 조건이 다르면 "실제 승인 조건 정밀 분석" 탭에서 확인하세요.',
+  ],
+  '填入真实能拿到的授信条件（1–2 笔）': ['填入真實能拿到的授信條件（1–2 筆）', 'Enter Your Real Credit Offers (1–2 Channels)', '実際に借りられる融資条件を入力（1〜2口）', '실제 승인 가능한 대출 조건 입력 (1~2건)'],
+  '新增组合通道': ['新增組合通道', 'Add 2nd Offer', '2口目を追加', '2번째 조건 추가'],
+  '真实融资通道 A': ['真實融資通道 A', 'Real Offer A', '実融資口 A', '실제 대출 A'],
+  '真实融资通道 B': ['真實融資通道 B', 'Real Offer B', '実融資口 B', '실제 대출 B'],
+  '实际可借本金 *': ['實際可借本金 *', 'Approved Principal *', '借入可能元本 *', '실제 대출 원금 *'],
+  '实际期数（月）': ['實際期數（月）', 'Periods (Mo)', '返済回数（月）', '상환 기간 (개월)'],
+  '实际利率/费率口径': ['實際利率/費率口徑', 'Rate / Fee Quote Type', '金利・手数料の表記', '금리/수수료 기준'],
+  '年化 APR %': ['年化 APR %', 'APR %', '年率 APR %', '연이율 APR %'],
+  '每万元月供': ['每萬元月供', 'Pmt / 10K', '1万毎の月返済', '만 단위 월납입'],
+  '月费率 %': ['月費率 %', 'Mo. Fee %', '月手数料 %', '월 수수료 %'],
+  '如 491.67（每借1万每月还）': ['如 491.67（每借1萬每月還）', 'e.g. 491.67 (monthly per 10,000)', '例：491.67（1万借入の月返済）', '예: 491.67 (1만당 월 상환액)'],
+  '如 0.45（每月费率 %）': ['如 0.45（每月費率 %）', 'e.g. 0.45 (flat monthly fee %)', '例：0.45（月手数料率 %）', '예: 0.45 (월 고정 수수료율 %)'],
+  '实际放款日': ['實際放款日', 'Drawdown Date', '実行日', '실행일'],
+  '支持提前结清': ['支援提前結清', 'Allow Early Payoff', '繰上完済可', '중도상환 가능'],
+  '违约金 %': ['違約金 %', 'Penalty %', '違約金 %', '수수료 %'],
+  '叠加自有缓冲：': ['疊加自有緩衝：', 'Combine Own Pool:', '自己バッファ併用：', '자체 버퍼 결합:'],
+  '可变现资产': ['可變現資產', 'Liquid Assets', '換金資産', '유동 자산'],
+  '缺口停定投': ['缺口停定投', 'Pause DCA', '積立一時停止', '적립 중지'],
+  '配置缓冲池': ['配置緩衝池', 'Configure Pool', 'バッファ設定', '버퍼 설정'],
+  '在左侧填入真实获批金额与报价，即可执行二次深度精算': [
+    '在左側填入真實獲批金額與報價，即可執行二次深度精算',
+    'Enter your real approved principal & quote on the left for deep day-level evaluation',
+    '左側に実際の借入可能額と金利条件を入力すると精密診断を実行します',
+    '왼쪽에 실제 승인 금액과 조건을 입력하면 정밀 2차 분석을 실행합니다',
+  ],
+  '支持年化 APR / 每万元月供 / 月费率自动换算真实年化，自动检测月供二次反噬、定位残余缺口与拐点提前结清省息路线': [
+    '支援年化 APR / 每萬元月供 / 月費率自動換算真實年化，自動檢測月供二次反噬、定位殘餘缺口與拐點提前結清省息路線',
+    'Auto-converts APR, payment-per-10K & flat monthly fee into true IRR, detects secondary repayment backlash, locates residual gaps & calculates turning-point early payoff savings.',
+    '年率・1万毎返済・月手数料から実質年率を自動換算し、返済による二次ショート・残余不足・転換点での繰上完済節約額を自動算出します。',
+    '연이율·만당 월납입·월 수수료를 실질 연이율로 자동 환산하고 월 상환 역풍, 잔여 부족분 및 전환점 중도상환 이자 절감 경로를 자동 분석합니다.',
+  ],
+  '完全解危 · 全程守住备用金与斩杀线': ['完全解危 · 全程守住備用金與斬殺線', 'Fully Resolved · Reserve & Kill-Line Both Safe', '完全解消・予備費とショート線を全期間防衛', '완전 해소 · 비상금과 킬라인 모두 방어'],
+  '当前真实融资条件（含已勾选自有缓冲）已彻底消除现金缺口且不反噬后续月份': [
+    '目前真實融資條件（含已勾選自有緩衝）已徹底消除現金缺口且不反噬後續月份',
+    'Your real financing terms (plus selected own buffers) eliminate the cash deficit without triggering later repayment backlash.',
+    '入力された実融資条件（選択済バッファ含む）で資金不足が解消し、後月の再ショートも発生しません。',
+    '입력한 실제 대출 조건(선택 버퍼 포함)으로 현금 부족이 해소되며 이후 월 상환 역풍도 발생하지 않습니다.',
+  ],
+  '保住不断流 · 但仍触及备用金底线': ['保住不斷流 · 但仍觸及備用金底線', 'Solvent · Dips Into Emergency Reserve', '黒字維持・一部で予備費を使用', '적자 방지 · 비상금 기준 일부 미달'],
+  '二次月供反噬预警 · 眼前渡过但后续穿底': ['二次月供反噬預警 · 眼前渡過但後續穿底', 'Secondary Backlash · Survives Now, Breaches Later', '二次ショート警告・当座は凌ぐが返済で後月破綻', '2차 상환 역풍 경고 · 당장은 넘기나 추후 적자'],
+  '真实额度仍有残余缺口 · 需补充缓冲或组合通道': ['真實額度仍有殘餘缺口 · 需補充緩衝或組合通道', 'Residual Gap Remains · Add Own Buffers or 2nd Offer', '残余不足あり・自己バッファ併用または2口目を検討', '잔여 부족 존재 · 자체 버퍼 결합 또는 2차 조건 필요'],
+  '真实融资总本金': ['真實融資總本金', 'Total Real Principal', '実融資元本合計', '실제 대출 총원금'],
+  '峰值新增月供': ['峰值新增月供', 'Peak Added Payment', '最大追加月返済', '최대 추가 월상환'],
+  '解危后全程最低余额': ['解危後全程最低餘額', 'Min Cash After Rescue', '対策後の最低残高', '조치 후 최저 현금'],
+  '解危后最低可花缓冲': ['解危後最低可花緩衝', 'Min Spendable After Rescue', '対策後の最低余剰', '조치 후 최저 가용'],
+  '残余缺口定位与叠加账单': ['殘餘缺口定位與疊加帳單', 'Residual Gap & Colliding Bills', '残余不足と重複する支出', '잔여 부족 시점 및 겹치는 지출'],
+  '拐点提前结清省息路线': ['拐點提前結清省息路線', 'Turning-Point Early Payoff Route', '転換点での繰上完済ルート', '전환점 중도상환 이자 절감 경로'],
+  '结清需付': ['結清需付', 'Payoff Needed', '完済必要額', '완납 필요액'],
+  '三轨余额对比（原轨迹 vs 自有缓冲 vs 真实融资方案）': [
+    '三軌餘額對比（原軌跡 vs 自有緩衝 vs 真實融資方案）',
+    '3-Curve Comparison (Baseline vs Own Pool vs Real Rescue)',
+    '3経路比較（元推移 vs 自己バッファ vs 実融資対策）',
+    '3경로 비교 (기존 vs 자체 버퍼 vs 실제 해소안)',
+  ],
+  '自有缓冲': ['自有緩衝', 'Own Pool', '自己バッファ', '자체 버퍼'],
+  '自有缓冲后': ['自有緩衝後', 'w/ Own Pool', '自己バッファ後', '자체 버퍼 후'],
+  '解危方案': ['解危方案', 'Rescue Plan', '対策案', '해소 방안'],
+  '公积金应急提取': ['公積金應急提取', 'Emergency Housing Fund Withdrawal', '積立金緊急引出', '주택기금 비상 인출'],
+  '自有流动性缓冲池': ['自有流動性緩衝池', 'Own Liquidity Pool', '自己流動性バッファ', '자체 유동성 버퍼'],
+  '真实融资缓冲': ['真實融資緩衝', 'Real Financing Buffer', '実融資バッファ', '실제 대출 버퍼'],
+  '斩杀线解危反推': ['斬殺線解危反推', 'Kill-Line Solver', '防衛逆算', '킬라인 역산'],
+  '最低余额': ['最低餘額', 'Min Cash', '最低残高', '최저 잔액'],
+  '斩杀线': ['斬殺線', 'Kill-Line', 'ショート線', '킬라인'],
+  '距斩杀线': ['距斬殺線', 'vs Kill-Line', 'ショート余裕', '킬라인 대비'],
+  '含自有缓冲': ['含自有緩衝', 'w/ Own Pool', '自己バッファ込', '자체 버퍼 포함'],
+  '含自有缓冲余额': ['含自有緩衝餘額', 'Balance w/ Own Pool', '自己バッファ込残高', '자체 버퍼 반영 잔액'],
+  '自有缓冲池': ['自有緩衝池', 'Own Pool', '自己バッファ', '자체 버퍼'],
+  '理想融资反推': ['理想融資反推', 'Ideal Solver', '理想融資逆算', '이상 역산'],
+  '真实授信精算': ['真實授信精算', 'Real Offers', '実融資試算', '실제 정산'],
+  '自动计算个人斩杀线': ['自動計算個人斬殺線', 'Auto Personal Kill-Line', '自動算出ショート線', '자동 산출 킬라인'],
+  '个人斩杀线计算口径（根据账本实时自动算出）': [
+    '個人斬殺線計算口徑（根據帳本即時自動算出）',
+    'Kill-Line Calculation Formula (Auto-Computed From Ledger)',
+    '資金ショート線の算出方式（帳簿からリアルタイム自動計算）',
+    '개인 킬라인 산출 기준 (원장 기반 실시간 자동 계산)',
+  ],
+  '1个月基本生存开支（房租+生活费）': [
+    '1個月基本生存開支（房租+生活費）',
+    '1-Mo Basic Survival (Rent + Living)',
+    '1ヶ月基本生活費（家賃＋生活費）',
+    '1개월 기본 생존비 (월세+생활비)',
+  ],
+  '半个月刚性必付开支': ['半個月剛性必付開支', '0.5-Mo Rigid Outflow', '半月分の固定支出', '반개월 고정 지출'],
+  '1个月全刚性开支（生存+全部月供）': [
+    '1個月全剛性開支（生存+全部月供）',
+    '1-Mo Full Rigid (Survival + All Debt)',
+    '1ヶ月全固定支出（生活＋全返済）',
+    '1개월 전체 고정지출 (생존+전액 상환)',
+  ],
+  '现金归零硬断流线': ['現金歸零硬斷流線', 'Zero Cash Hard Floor', '残高ゼロのハード下限', '현금 0원 하드 하한선'],
+  '自定义斩杀线阈值': ['自訂斬殺線閾值', 'Custom Kill-Line Floor', 'カスタム下限ライン', '사용자 지정 킬라인'],
+  '基本生存线（推荐）': ['基本生存線（推薦）', 'Basic Survival (Rec.)', '基本生活線（推奨）', '기본 생존선 (추천)'],
+  '全刚性防断供': ['全剛性防斷供', 'Full Rigid + Debt', '全固定・返済防衛', '전체 고정·상환선'],
+  '极限归零线': ['極限歸零線', 'Zero Cash Floor', '残高ゼロ線', '현금 0원선'],
+  '自定义斩杀线': ['自訂斬殺線', 'Custom Floor', 'カスタム下限', '직접 지정'],
+  '自定义底线金额': ['自訂底線金額', 'Custom Floor Amount', 'カスタム金額', '직접 지정 금액'],
+  '守住斩杀线': ['守住斬殺線', 'Above Kill-Line', 'ショート線防衛', '킬라인 방어'],
+  '仅保不归零': ['僅保不歸零', 'Above ¥0', '残高ゼロ回避', '0원 이상 유지'],
+};
+
+// Compact Simplified -> Traditional character pair table
+const S2T_PAIRS =
+  '预預账帳总總览覽历曆细細测測记記笔筆余餘额額备備线線势勢阶階涨漲动動产產净淨资資项項确確变變调調实實时時响響滚滾还還贷貸财財单單计計划劃转轉险險压壓体體检檢胜勝断斷发發机機脱脫报報简簡语語货貨幣幣设設数數据據导導仅僅创創载載范範场場职職儿兒长長储儲户戶现現标標达達档檔节節点點销銷删刪复複制製启啟滤濾关關键鍵个個为為从從来來会會对對与與无無间間后後将將经經过過进進开開门門问問题題说說話話请請让讓给給统統续續级級组組结結构構规規則則选選擇擇录錄万萬亿億号號满滿买買卖賣车車钱錢银銀债債费費税稅损損风風评評鉴鑑验驗证證护護卫衛稳穩乐樂观觀权權离離辞辭换換扫掃仪儀盘盤样樣图圖叠疊减減杂雜极極轻輕松鬆优優显顯隐隱码碼链鏈传傳输輸缩縮云雲页頁栏欄钮鈕击擊画畫随隨应應該該条條类類种種别別属屬状狀態態误誤错錯败敗毕畢终終暂暫继繼迟遲领領准準际際拟擬区區围圍临臨补補释釋归歸积積质質价價宽寬广廣浅淺远遠里裡边邊头頭顶頂层層骤驟筛篩寻尋阅閱讀讀写寫编編輯輯签簽注註详詳况況绍紹帮幫见見馈饋议議于於们們这這谁誰么麼几幾没沒须須却卻虽雖尽儘论論凭憑汇匯购購奖獎红紅礼禮医醫療療养養学學游遊饮飲装裝仓倉赎贖亏虧荡盪冲衝弹彈轨軌迹跡带帶环環饼餅轴軸视視屉屜悬懸触觸势勢丝絲畅暢洁潔专專業業识識纳納较較负負军軍异異浏瀏缓緩丢丟维維独獨立立师師团團隊隊协協员員订訂閱閱宝寶网網絡絡务務诊診处處绝絕纯純锚錨灯燈蝴蝴应應鹅鵝紧緊绷繃跃躍迁遷垫墊气氣虑慮担擔';
+
+const S2T_MAP: Record<string, string> = {};
+for (let i = 0; i + 1 < S2T_PAIRS.length; i += 2) {
+  S2T_MAP[S2T_PAIRS[i]] = S2T_PAIRS[i + 1];
+}
+
+export function toTraditionalChinese(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    out += S2T_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
+const LANG_INDEX: Record<Exclude<LangMode, 'zh-CN'>, 0 | 1 | 2 | 3> = {
+  'zh-TW': 0,
+  'en-US': 1,
+  'ja-JP': 2,
+  'ko-KR': 3,
+};
+
+function formatCompactWan(prefix: string, numStr: string, lang: Exclude<LangMode, 'zh-CN'>): string {
+  if (lang === 'zh-TW') return `${prefix}${numStr}萬`;
+  if (lang === 'ja-JP') return `${prefix}${numStr}万`;
+  if (lang === 'ko-KR') return `${prefix}${numStr}만`;
+  // en-US: convert 10,000 unit (万) cleanly into K / M!
+  const n = Number(numStr.replace(/,/g, ''));
+  if (!Number.isFinite(n)) return `${prefix}${numStr}×10k`;
+  const val = n * 10000;
+  if (Math.abs(val) >= 1_000_000) {
+    return `${prefix}${(val / 1_000_000).toFixed(2)}M`;
+  }
+  return `${prefix}${(val / 1_000).toFixed(1)}K`;
+}
+
+// Ordered longest-first fallback glossary for arbitrary dynamic/compound phrases (Layer 3)
+const LEXICON: Array<[string, Quad]> = [
+  ['办公设备免息分期', ['辦公設備免息分期', 'Tech Gear 0% Plan', 'PC機材無利息分割', '장비 무이자 할부']],
+  ['新能源车免息分期', ['新能源車免息分期', 'EV Car 0% Plan', 'EV車無利息分割', '전기차 무이자 할부']],
+  ['季度专业顾问/副业回款', ['季度專業顧問/副業回款', 'Quarterly Consulting', '四半期副業収入', '분기 자문수입']],
+  ['年度绩效奖金', ['年度績效獎金', 'Annual Bonus', '年間業績賞与', '연간 성과급']],
+  ['税后月薪', ['稅後月薪', 'Net Salary', '手取り月給', '세후 월급']],
+  ['品质公寓房租', ['品質公寓房租', 'Apartment Rent', 'マンション家賃', '아파트 월세']],
+  ['餐饮、社交与通勤', ['餐飲、社交與通勤', 'Dining & Commute', '食費・交通費', '식비·교통비']],
+  ['年度体检与保险', ['年度體檢與保險', 'Health & Insurance', '健診・保険料', '검진·보험료']],
+  ['欧洲深度自由行计划', ['歐洲深度自由行計畫', 'Europe Trip', '欧州旅行計画', '유럽 여행']],
+  ['核心宽基 + 纳指阶梯定投', ['核心寬基 + 納指階梯定投', 'Core + Nasdaq DCA', '全世界＋ナス積立', '지수+나스닥 적립']],
+  ['按年化', ['按年化', 'At annual', '年率', '연율']],
+  ['自动暂停', ['自動暫停', 'auto-pause', '自動一時停止', '자동 일시중지']],
+  ['提前还本', ['提前還本', 'prepayment', '繰上返済', '중도상환']],
+  ['提前结清', ['提前結清', 'early payoff', '繰上完済', '중도완납']],
+  ['累计每月少还', ['累計每月少還', 'Total monthly relief', '累計月間軽減', '누적 월 경감액']],
+  ['每月释放', ['每月釋放', 'monthly relief', '毎月解放', '매월 여력']],
+  ['还款结束', ['還款結束', 'Paid off', '返済完了', '상환 완료']],
+  ['概率分支', ['機率分支', 'prob. branch', '確率分岐', '확률 분기']],
+  ['概率因子', ['機率因子', 'prob. factors', '確率要因', '확률 요인']],
+  ['概率情景', ['機率情境', 'Prob. Scenarios', '確率シナリオ', '확률 시나리오']],
+  ['概率项', ['機率項', 'Probabilistic', '確率項目', '확률 항목']],
+  ['达标概率', ['達標機率', 'Safe Odds', '安全確率', '안전 확률']],
+  ['不断流概率', ['不斷流機率', 'Solvent Odds', '黒字確率', '흑자 확률']],
+  ['起算现金', ['起算現金', 'Start Cash', '開始残高', '시작 현금']],
+  ['过渡期花费', ['過渡期花費', 'Pre-Period Spend', '移行期支出', '전환기 지출']],
+  ['过渡期末', ['過渡期末', 'Pre-Period End', '移行期末', '전환기 말']],
+  ['应急备用金', ['應急備用金', 'Reserve', '緊急予備費', '비상금']],
+  ['期末进度', ['期末進度', 'End Progress', '期末進捗', '기말 진행률']],
+  ['底线保护暂停', ['底線保護暫停', 'Guard paused', '保護停止', '보호 중지']],
+  ['累计提取回流', ['累計提取回流', 'Withdrawn', '累計取崩', '누적 인출']],
+  ['缺口保护', ['缺口保護', 'Reserve Guard', '予備費保護', '비상금 보호']],
+  ['现金支出', ['現金支出', 'Cash', '現金払', '현금 지출']],
+  ['账目异常', ['帳目異常', 'Mismatch', '整合エラー', '잔액 불일치']],
+  ['单次入账', ['單次入帳', 'One-time', '単発入金', '단건 입금']],
+  ['节点付款', ['節點付款', 'milestones', '分割払', '분할 결제']],
+  ['刷卡占用', ['刷卡占用', 'Card used', 'カード利用', '카드 사용']],
+  ['通胀联动', ['通膨聯動', 'Inflation-linked', 'インフレ連動', '물가 연동']],
+  ['等额本息', ['等額本息', 'Equal Pmt', '元利均等', '원리금균등']],
+  ['等额本金', ['等額本金', 'Equal Prin.', '元金均等', '원금균등']],
+  ['先息后本', ['先息後本', 'Int-Only', '利息先払', '만기일시']],
+  ['起提取', ['起提取', 'drawdown', '取崩開始', '인출 시작']],
+  ['还完', ['還完', 'paid off', '完済', '완납']],
+  ['刷卡', ['刷卡', 'Card', 'クレカ', '카드']],
+  ['结清', ['結清', 'payoff', '完済', '완납']],
+  ['调供', ['調供', 'Pmt tiers', '返済変更', '상환 변경']],
+  ['调价', ['調價', 'Price adj.', '価格変動', '가격 변동']],
+  ['阶段', ['階段', 'stages', '段階', '단계']],
+  ['覆写', ['覆寫', 'overrides', '上書き', '덮어쓰기']],
+  ['事件', ['事件', 'events', 'イベント', '이벤트']],
+  ['过渡期', ['過渡期', 'Pre-period', '移行期', '전환기']],
+  ['起算', ['起算', 'Start', '開始', '시작']],
+  ['备用金', ['備用金', 'Reserve', '予備費', '비상금']],
+  ['备用线', ['備用線', 'Reserve', '予備費', '비상금']],
+  ['最低日', ['最低日', 'Min Date', '最低日', '최저일']],
+  ['最低', ['最低', 'Min', '最低', '최저']],
+  ['首期', ['首期', 'Start', '初回', '초기']],
+  ['峰值', ['峰值', 'Peak', '最大', '최고']],
+  ['末期', ['末期', 'End', '最終', '말기']],
+  ['期末', ['期末', 'End', '期末', '기말']],
+  ['含投资', ['含投資', 'Inv.', '投資込', '투자 포함']],
+  ['年化', ['年化', 'Annual', '年率', '연율']],
+  ['月化', ['月化', 'Monthly', '月率', '월율']],
+  ['月供', ['月供', 'Monthly', '月返済', '월 상환']],
+  ['月均', ['月均', 'Avg/mo', '月平均', '월평균']],
+  ['月余', ['月餘', 'Net/mo', '月収支', '월 수지']],
+  ['日均', ['日均', 'Daily', '日平均', '일평균']],
+  ['本金', ['本金', 'Principal', '元本', '원금']],
+  ['收益', ['收益', 'Gain', '収益', '수익']],
+  ['目标', ['目標', 'Goal', '目標', '목표']],
+  ['进度', ['進度', 'Progress', '進捗', '진행률']],
+  ['达成', ['達成', 'reached', '達成', '달성']],
+  ['可花', ['可花', 'Spendable', '余剰', '가용']],
+  ['账面', ['帳面', 'Cash', '現金', '현금']],
+  ['入账', ['入帳', 'inflow', '入金', '입금']],
+  ['扣款', ['扣款', 'debit', '引落', '출금']],
+  ['定投', ['定投', 'DCA', '積立', '적립']],
+  ['投入', ['投入', 'Contrib.', '積立', '적립']],
+  ['通胀', ['通膨', 'Inflation', 'インフレ', '물가']],
+  ['分支', ['分支', 'branches', '分岐', '분기']],
+  ['突发', ['突發', 'Shock', '突発', '돌발']],
+  ['每月', ['每月', 'Monthly', '毎月', '매월']],
+  ['每季', ['每季', 'Quarterly', '四半期', '매분기']],
+  ['每年', ['每年', 'Yearly', '毎年', '매년']],
+  ['/年', ['/年', '/yr', '/年', '/년']],
+  ['/月', ['/月', '/mo', '/月', '/월']],
+  ['/天', ['/天', '/day', '/日', '/일']],
+];
+
+function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): string | null {
+  const idx = LANG_INDEX[lang];
+  let m: RegExpMatchArray | null;
+
+  // 1. Compact money with 万 (e.g. "¥2.20万", "+¥120.00万", "¥160.10万")
+  if ((m = trimmed.match(/^([+-]?(?:NT\$|HK\$|[¥$€₩])?)([\d,.]+)万$/))) {
+    return formatCompactWan(m[1], m[2], lang);
+  }
+
+  // 2. Period / Month labels (specific compound forms FIRST — never greedy!)
+  // "第 48 月 (2030-12)"
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月\s*\(([^)]+)\)$/))) {
+    const [, n, ym] = m;
+    const out: Quad = [`第 ${n} 月 (${ym})`, `M${n} (${ym})`, `${n}ヶ月目 (${ym})`, `${n}개월 (${ym})`];
+    return out[idx];
+  }
+  // "第 0 月（最低）" / "第 3 月（最低）"
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月[（(]最低[）)]$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `第 ${n} 月（最低）`,
+      n === '0' ? 'Pre-Period (Min)' : `Month ${n} (Min)`,
+      n === '0' ? '移行期（最低）' : `${n}ヶ月目（最低）`,
+      n === '0' ? '전환기 (최저)' : `${n}개월 (최저)`,
+    ];
+    return out[idx];
+  }
+  // "第 60 月期末"
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月期末$/))) {
+    const [, n] = m;
+    const out: Quad = [`第 ${n} 月期末`, `End of M${n}`, `${n}ヶ月末`, `${n}개월 기말`];
+    return out[idx];
+  }
+  // "第 1 月末" / "第 12 月末"
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月末$/))) {
+    const [, n] = m;
+    const out: Quad = [`第 ${n} 月末`, `End of M${n}`, `${n}ヶ月末`, `${n}개월 말`];
+    return out[idx];
+  }
+  // "第 11 月" / "第 13 月"
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月$/))) {
+    const [, n] = m;
+    const out: Quad = [`第 ${n} 月`, `Month ${n}`, `${n}ヶ月目`, `${n}개월`];
+    return out[idx];
+  }
+  // "第11月释放" / "11月释放"
+  if ((m = trimmed.match(/^第?\s*(\d+)\s*月释放$/))) {
+    const [, n] = m;
+    const out: Quad = [`第${n}月釋放`, `M${n} Relief`, `${n}ヶ月目解放`, `${n}월 여력`];
+    return out[idx];
+  }
+  // "第 13 月收支解剖"
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月收支解剖$/))) {
+    const [, n] = m;
+    const out: Quad = [`第 ${n} 月收支解剖`, `Month ${n} Breakdown`, `${n}ヶ月目の収支詳細`, `${n}개월 수지 상세`];
+    return out[idx];
+  }
+  // "60 月期末净资产" / "26 月期末 (现值)"
+  if ((m = trimmed.match(/^(\d+)\s*月期末(净资产)?(\s*\(现值\))?$/))) {
+    const [, n, isNw, isReal] = m;
+    const out: Quad = [
+      `${n} 月期末${isNw ? '淨資產' : ''}${isReal ? ' (現值)' : ''}`,
+      `M${n} ${isNw ? 'Net Worth' : 'Ending'}${isReal ? ' (Real)' : ''}`,
+      `${n}ヶ月末${isNw ? '純資産' : '残高'}${isReal ? ' (実質)' : ''}`,
+      `${n}개월 기말${isNw ? ' 순자산' : ''}${isReal ? ' (실질)' : ''}`,
+    ];
+    return out[idx];
+  }
+  // "60 月累计去向"
+  if ((m = trimmed.match(/^(\d+)\s*月累计去向$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 月累計去向`, `${n}-Mo Total Split`, `${n}ヶ月累計内訳`, `${n}개월 누적 구성`];
+    return out[idx];
+  }
+  // "60 月 (5年)" / "60 个月 (5年)" / "26 个月" / "24 月"
+  if ((m = trimmed.match(/^(\d+)\s*个?月(?:\s*\((\d+(?:\.\d+)?)年\))?$/))) {
+    const [, mo, yr] = m;
+    if (lang === 'zh-TW') return `${mo} 個月${yr ? ` (${yr}年)` : ''}`;
+    if (lang === 'en-US') return `${mo} mo${yr ? ` (${yr}y)` : ''}`;
+    if (lang === 'ja-JP') return `${mo}ヶ月${yr ? ` (${yr}年)` : ''}`;
+    return `${mo}개월${yr ? ` (${yr}년)` : ''}`;
+  }
+  // "(60个月)"
+  if ((m = trimmed.match(/^\((\d+)\s*个?月\)$/))) {
+    const [, mo] = m;
+    const out: Quad = [`(${mo}個月)`, `(${mo} mo)`, `(${mo}ヶ月)`, `(${mo}개월)`];
+    return out[idx];
+  }
+  // "12月" / "5月" (calendar month pill or chart x-tick)
+  if ((m = trimmed.match(/^(\d+)月$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n}月`, `M${n}`, `${n}月`, `${n}월`];
+    return out[idx];
+  }
+  // "前1年" / "前 3 年"
+  if ((m = trimmed.match(/^前\s*(\d+)\s*年$/))) {
+    const [, yr] = m;
+    const out: Quad = [`前${yr}年`, `${yr}Y`, `${yr}年`, `${yr}년`];
+    return out[idx];
+  }
+  // "前6月"
+  if ((m = trimmed.match(/^前\s*(\d+)\s*月$/))) {
+    const [, mo] = m;
+    const out: Quad = [`前${mo}月`, `${mo}M`, `${mo}ヶ月`, `${mo}개월`];
+    return out[idx];
+  }
+  // "2 年 · 24 个月"
+  if ((m = trimmed.match(/^(\d+)\s*年\s*·\s*(\d+)\s*个月$/))) {
+    const [, y, mo] = m;
+    const out: Quad = [`${y} 年 · ${mo} 個月`, `${y}y · ${mo} mo`, `${y}年・${mo}ヶ月`, `${y}년 · ${mo}개월`];
+    return out[idx];
+  }
+  // "1 年" / "20 年" / "5年"
+  if ((m = trimmed.match(/^(\d+)\s*年$/))) {
+    const [, y] = m;
+    const out: Quad = [`${y} 年`, `${y}Y`, `${y}年`, `${y}년`];
+    return out[idx];
+  }
+  // "每月 5 号"
+  if ((m = trimmed.match(/^每月\s*(\d+)\s*号$/))) {
+    const [, d] = m;
+    const out: Quad = [`每月 ${d} 號`, `Day ${d}`, `毎月${d}日`, `매월 ${d}일`];
+    return out[idx];
+  }
+  // "2026-12-25 起算 · 每月 5 号发薪"
+  if ((m = trimmed.match(/^(\d{4}-\d{2}-\d{2})\s*起算\s*·\s*每月\s*(\d+)\s*号发薪$/))) {
+    const [, dt, d] = m;
+    const out: Quad = [
+      `${dt} 起算 · 每月 ${d} 號發薪`,
+      `From ${dt} · Payday Day ${d}`,
+      `${dt} 開始・毎月${d}日給料`,
+      `${dt} 시작 · 매월 ${d}일 월급`,
+    ];
+    return out[idx];
+  }
+  // "起算现金 (12-25)"
+  if ((m = trimmed.match(/^起算现金\s*\(([^)]+)\)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`起算現金 (${dt})`, `Start Cash (${dt})`, `開始残高 (${dt})`, `시작 현금 (${dt})`];
+    return out[idx];
+  }
+  // "过渡期（起算至首薪日，共 16 天）"
+  if ((m = trimmed.match(/^过渡期[（(]起算至首薪日，共\s*(\d+)\s*天[）)]$/))) {
+    const [, d] = m;
+    const out: Quad = [
+      `過渡期（起算至首薪日，共 ${d} 天）`,
+      `Pre-Period (Start to 1st Payday, ${d} days)`,
+      `移行期（開始日〜初回給料日、${d}日間）`,
+      `전환기 (시작일~첫 급여일, ${d}일)`,
+    ];
+    return out[idx];
+  }
+  // "距发薪(16天)"
+  if ((m = trimmed.match(/^距发薪\s*[（(](\d+)天[）)]$/))) {
+    const [, d] = m;
+    const out: Quad = [`距發薪(${d}天)`, `Payday (${d}d)`, `給料日まで(${d}日)`, `급여까지(${d}일)`];
+    return out[idx];
+  }
+  // "16 天" / "169 天"
+  if ((m = trimmed.match(/^(\d+)\s*天$/))) {
+    const [, d] = m;
+    const out: Quad = [`${d} 天`, `${d}d`, `${d}日`, `${d}일`];
+    return out[idx];
+  }
+  // "最低日 01-09" / "最低日 2027-01-09"
+  if ((m = trimmed.match(/^最低日\s+([\d-]+)$/))) {
+    const [, d] = m;
+    const out: Quad = [`最低日 ${d}`, `Min ${d}`, `最低日 ${d}`, `최저일 ${d}`];
+    return out[idx];
+  }
+  // "下个释放点 · 11月"
+  if ((m = trimmed.match(/^下个释放点\s*·\s*(\d+)月$/))) {
+    const [, n] = m;
+    const out: Quad = [`下個釋放點 · ${n}月`, `Next Relief · M${n}`, `次の解放 · ${n}ヶ月目`, `다음 여력 · ${n}개월`];
+    return out[idx];
+  }
+  // "定投目标与复利预期（60 个月）"
+  if ((m = trimmed.match(/^定投目标与复利预期[（(](\d+)\s*个月[）)]$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `定投目標與複利預期（${n} 個月）`,
+      `DCA Goals & Compounding (${n} mo)`,
+      `積立目標と複利予測（${n}ヶ月）`,
+      `적립 목표 및 복리 예측 (${n}개월)`,
+    ];
+    return out[idx];
+  }
+  // "期末进度 99.7%" / "进度 99.7%"
+  if ((m = trimmed.match(/^(?:期末)?进度\s*([\d.]+)%$/))) {
+    const [, p] = m;
+    const out: Quad = [`期末進度 ${p}%`, `${p}% of Goal`, `進捗 ${p}%`, `진행률 ${p}%`];
+    return out[idx];
+  }
+  // "2031-05 (第53月) 达成" / "2031-05 达成"
+  if ((m = trimmed.match(/^([\d-]+)(?:\s*\(第(\d+)月\))?\s*达成$/))) {
+    const [, ym, p] = m;
+    const out: Quad = [
+      `${ym}${p ? ` (第${p}月)` : ''} 達成`,
+      `Goal by ${ym}${p ? ` (M${p})` : ''}`,
+      `${ym}${p ? ` (${p}ヶ月目)` : ''} 達成`,
+      `${ym}${p ? ` (${p}개월)` : ''} 달성`,
+    ];
+    return out[idx];
+  }
+  // "底线保护暂停 3 期"
+  if ((m = trimmed.match(/^底线保护暂停\s*(\d+)\s*期$/))) {
+    const [, n] = m;
+    const out: Quad = [`底線保護暫停 ${n} 期`, `Guard paused ${n} mo`, `保護一時停止 ${n}回`, `보호 일시중지 ${n}회`];
+    return out[idx];
+  }
+  // "余额分支 (4)" / "概率情景（4 分支）" / "4 分支"
+  if ((m = trimmed.match(/^余额分支\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`餘額分支 (${n})`, `Branches (${n})`, `分岐推移 (${n})`, `분기 추이 (${n})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^概率情景[（(](\d+)\s*分支[）)]$/))) {
+    const [, n] = m;
+    const out: Quad = [`機率情境（${n} 分支）`, `Probabilities (${n})`, `確率分岐（${n}分岐）`, `확률 시나리오 (${n}분기)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*分支$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 分支`, `${n} branches`, `${n} 分岐`, `${n} 분기`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^选中分支\s*\(([\d.]+)%\)$/))) {
+    const [, p] = m;
+    const out: Quad = [`選中分支 (${p}%)`, `Selected (${p}%)`, `選択分岐 (${p}%)`, `선택 분기 (${p}%)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^概率项\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`機率項 (${n})`, `Probabilistic (${n})`, `確率項目 (${n})`, `확률 항목 (${n})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^概率与待确认\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`機率與待確認 (${n})`, `Assumptions (${n})`, `確率・仮定 (${n})`, `확률·가정 (${n})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^历史版本\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`歷史版本 (${n})`, `History (${n})`, `履歴 (${n})`, `변경 이력 (${n})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已停用\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`已停用 (${n})`, `Disabled (${n})`, `無効 (${n})`, `비활성 (${n})`];
+    return out[idx];
+  }
+  // "达标概率 100%" / "达标 100%" / "不断流概率 100.0%"
+  if ((m = trimmed.match(/^达标(?:概率)?\s*([\d.]+)%$/))) {
+    const [, p] = m;
+    const out: Quad = [`達標機率 ${p}%`, `Safe ${p}%`, `安全確率 ${p}%`, `안전 확률 ${p}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^不断流概率\s*([\d.]+)%$/))) {
+    const [, p] = m;
+    const out: Quad = [`不斷流機率 ${p}%`, `Solvent ${p}%`, `黒字確率 ${p}%`, `흑자 확률 ${p}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*项概率因子$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 項機率因子`, `${n} prob. factors`, `${n}件の確率要因`, `확률 요인 ${n}개`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)%\s*概率分支$/))) {
+    const [, p] = m;
+    const out: Quad = [`${p}% 機率分支`, `${p}% Branch`, `${p}% 確率分岐`, `${p}% 확률 분기`];
+    return out[idx];
+  }
+  // "今日购买力 (-2.5%/年)"
+  if ((m = trimmed.match(/^今日购买力\s*\(-?([\d.]+)%\/年\)$/))) {
+    const [, r] = m;
+    const out: Quad = [`今日購買力 (-${r}%/年)`, `Real (-${r}%/yr)`, `実質 (-${r}%/年)`, `실질 (-${r}%/년)`];
+    return out[idx];
+  }
+  // "2 阶段" / "阶段 1" / "3 覆写" / "2 次还本" / "2 笔节点" / "3 项" / "2 笔" / "2 个" / "2 事件"
+  if ((m = trimmed.match(/^阶段\s*(\d+)$/))) {
+    const [, n] = m;
+    const out: Quad = [`階段 ${n}`, `Stage ${n}`, `ステージ ${n}`, `단계 ${n}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*阶段$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 階段`, `${n} stages`, `${n}段階`, `${n}단계`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*覆写$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 覆寫`, `${n} overrides`, `${n}件上書`, `${n}개 덮어쓰기`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*次还本$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 次還本`, `${n} prepays`, `${n}回繰上`, `${n}회 중도상환`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^第\s*(\d+)\s*笔$/))) {
+    const [, n] = m;
+    const out: Quad = [`第${n}筆`, `Split #${n}`, `第${n}回`, `${n}회차`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*笔(?:节点)?$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 筆`, `${n} splits`, `${n}回分割`, `${n}회 분할`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*项$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 項`, `${n} rules`, `${n}項目`, `${n}개`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*事件$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 事件`, `${n} events`, `${n}イベント`, `${n}건`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*个$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 個`, `${n}`, `${n}件`, `${n}개`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^等\s*(\d+)\s*笔$/))) {
+    const [, n] = m;
+    const out: Quad = [`等 ${n} 筆`, `(${n} items)`, `ほか${n}件`, `외 ${n}건`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^查看全部\s*(\d+)\s*条记录$/))) {
+    const [, n] = m;
+    const out: Quad = [`查看全部 ${n} 條記錄`, `View all ${n} entries`, `全 ${n} 件を表示`, `전체 ${n}개 항목 보기`];
+    return out[idx];
+  }
+  // "过渡" / "过渡期"
+  if (trimmed === '过渡' || trimmed === '过渡期') {
+    const out: Quad = [trimmed === '过渡' ? '過渡' : '過渡期', 'Pre', '移行期', '전환기'];
+    return out[idx];
+  }
+  // "已保存 2 个账本 · 占用 14.2 KB"
+  if ((m = trimmed.match(/^已保存\s*(\d+)\s*个账本\s*·\s*占用\s*([\d.]+)\s*KB$/))) {
+    const [, n, kb] = m;
+    const out: Quad = [
+      `已儲存 ${n} 個帳本 · 佔用 ${kb} KB`,
+      `${n} ledger(s) · ${kb} KB stored locally`,
+      `${n}件の帳簿・${kb} KB ローカル保存`,
+      `원장 ${n}개 · ${kb} KB 로컬 저장`,
+    ];
+    return out[idx];
+  }
+  // "全部 60 期收支已核平" / "1 期存在差额"
+  if ((m = trimmed.match(/^全部\s*(\d+)\s*期收支已核平$/))) {
+    const [, n] = m;
+    const out: Quad = [`全部 ${n} 期收支已核平`, `All ${n} periods balanced`, `全${n}期間 収支整合済`, `전체 ${n}기간 검증 완료`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*期存在差额$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 期存在差額`, `${n} period(s) mismatched`, `${n}期間に差額あり`, `${n}기간 차액 발생`];
+    return out[idx];
+  }
+  // "分期全清 19月" / "全程最低点 过渡期" / "全程最低点 3月"
+  if ((m = trimmed.match(/^分期全清\s*(\d+)月$/))) {
+    const [, n] = m;
+    const out: Quad = [`分期全清 ${n}月`, `Debt-Free M${n}`, `完済 ${n}ヶ月目`, `완납 ${n}월`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^全程最低点\s+(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`全程最低點 ${inner}`, `Lowest ${inner}`, `最低点 ${inner}`, `최저점 ${inner}`];
+    return out[idx];
+  }
+  // "突发 ¥1 万" / "突发 ¥10 万"
+  if ((m = trimmed.match(/^突发\s*¥?(\d+)\s*万$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `突發 ¥${n} 萬`,
+      `Shock ¥${Number(n) * 10}K`,
+      `突発 ¥${n}万`,
+      `돌발 ¥${n}만`,
+    ];
+    return out[idx];
+  }
+  // "提前 3 个月达成" / "推迟 2 个月达成" / "提前 3 个月" / "推迟 2 个月"
+  if ((m = trimmed.match(/^(提前|推迟)\s*(\d+)\s*个月(达成)?$/))) {
+    const [, dir, n, done] = m;
+    const earlier = dir === '提前';
+    const out: Quad = [
+      `${earlier ? '提前' : '推遲'} ${n} 個月${done ? '達成' : ''}`,
+      `${n} mo ${earlier ? 'earlier' : 'later'}`,
+      `${n}ヶ月${earlier ? '短縮' : '遅延'}`,
+      `${n}개월 ${earlier ? '단축' : '지연'}`,
+    ];
+    return out[idx];
+  }
+  // "裸辞休息 6 个月" / "降薪至 70%（6 个月）"
+  if ((m = trimmed.match(/^裸辞休息\s*(\d+)\s*个月$/))) {
+    const [, n] = m;
+    const out: Quad = [`裸辭休息 ${n} 個月`, `Sabbatical (${n} mo)`, `休職 ${n}ヶ月`, `휴직 ${n}개월`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^降薪至\s*(\d+)%[（(](\d+)\s*个月[）)]$/))) {
+    const [, r, n] = m;
+    const out: Quad = [`降薪至 ${r}%（${n} 個月）`, `Pay cut to ${r}% (${n} mo)`, `減収 ${r}%（${n}ヶ月）`, `감봉 ${r}% (${n}개월)`];
+    return out[idx];
+  }
+  // "约 5.6 个月安全垫" / "约 169 天"
+  if ((m = trimmed.match(/^约\s*([\d.]+)\s*个月(?:安全垫)?$/))) {
+    const [, n] = m;
+    const out: Quad = [`約 ${n} 個月安全墊`, `~${n} mo cushion`, `約 ${n}ヶ月分`, `약 ${n}개월 여력`];
+    return out[idx];
+  }
+  // "500 次模拟达 ¥55.00万"
+  if ((m = trimmed.match(/^500\s*次模拟达\s*(.+)$/))) {
+    const val = translateText(m[1], lang);
+    const out: Quad = [`500 次模擬達 ${val}`, `500-sim odds for ${val}`, `500回試算で ${val} 到達`, `500회 시뮬레이션 ${val} 달성`];
+    return out[idx];
+  }
+  // "会穿底 (-¥1.20万)"
+  if ((m = trimmed.match(/^会穿底\s*\(([^)]+)\)$/))) {
+    const val = translateText(m[1], lang);
+    const out: Quad = [`會穿底 (${val})`, `Deficit (${val})`, `資金不足 (${val})`, `적자 (${val})`];
+    return out[idx];
+  }
+  // "已撤销：..." / "已重做：..." / "撤销「...」(Ctrl+Z)" / "重做「...」(Ctrl+Shift+Z)"
+  if ((m = trimmed.match(/^已撤销：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`已復原：${inner}`, `Undone: ${inner}`, `元に戻しました: ${inner}`, `실행 취소됨: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已重做：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`已重做：${inner}`, `Redone: ${inner}`, `やり直しました: ${inner}`, `다시 실행됨: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^撤销：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`復原：${inner}`, `Undo: ${inner}`, `元に戻す：${inner}`, `실행 취소: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^重做：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`重做：${inner}`, `Redo: ${inner}`, `やり直し：${inner}`, `다시 실행: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^撤销「(.+)」\(Ctrl\+Z\)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`復原「${inner}」(Ctrl+Z)`, `Undo "${inner}" (Ctrl+Z)`, `「${inner}」を戻す (Ctrl+Z)`, `"${inner}" 취소 (Ctrl+Z)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^重做「(.+)」\(Ctrl\+Shift\+Z\)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`重做「${inner}」(Ctrl+Shift+Z)`, `Redo "${inner}" (Ctrl+Shift+Z)`, `「${inner}」をやり直す (Ctrl+Shift+Z)`, `"${inner}" 다시 실행 (Ctrl+Shift+Z)`];
+    return out[idx];
+  }
+  // Edit History & Change Diff dynamic patterns
+  if ((m = trimmed.match(/^保留最近\s*(\d+)\s*次$/))) {
+    const [, n] = m;
+    const out: Quad = [`保留最近 ${n} 次`, `Last ${n} edits`, `直近 ${n} 件を保持`, `최근 ${n}건 보관`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*个账本$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 個帳本`, `${n} ledger(s)`, `${n}件の帳簿`, `원장 ${n}개`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^共影响\s*(\d+)\s*项指标$/))) {
+    const [, n] = m;
+    const out: Quad = [`共影響 ${n} 項指標`, `${n} metric(s) affected`, `${n}件の指標に影響`, `지표 ${n}개 영향`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^共\s*(\d+)\s*期余额保持不变$/))) {
+    const [, n] = m;
+    const out: Quad = [`共 ${n} 期餘額保持不變`, `${n} period(s) unchanged`, `${n}期間は残高変化なし`, `${n}개 기간 잔액 변동 없음`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^过渡期及第\s*1[–-](\d+)\s*期余额保持不变$/))) {
+    const [, n] = m;
+    const out: Quad = [`過渡期及第 1–${n} 期餘額保持不變`, `Pre-period & M1–M${n} unchanged`, `移行期〜${n}ヶ月目は変化なし`, `전환기 및 1~${n}개월 변동 없음`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月月末余额$/))) {
+    const [, n] = m;
+    const out: Quad = [`第 ${n} 月月末餘額`, `M${n} Ending Cash`, `${n}ヶ月末残高`, `${n}개월 말 잔액`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(最低账面余额|全程最低余额)[（(]([^）)]+)[）)]$/))) {
+    const [, , dt] = m;
+    const out: Quad = [`最低帳面餘額（${dt}）`, `Lowest Cash (${dt})`, `最低現金残高 (${dt})`, `최저 현금잔액 (${dt})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^期末余额[（(]([^）)]+)[）)]$/))) {
+    const [, ym] = m;
+    const out: Quad = [`期末餘額（${ym}）`, `Ending Cash (${ym})`, `期末残高 (${ym})`, `기말 잔액 (${ym})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^期末投资市值[（(]([^）)]+)[）)]$/))) {
+    const [, ym] = m;
+    const out: Quad = [`期末投資市值（${ym}）`, `Ending Portfolio (${ym})`, `期末投資評価額 (${ym})`, `기말 투자 평가액 (${ym})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^期末净资产[（(]([^）)]+)[）)]$/))) {
+    const [, ym] = m;
+    const out: Quad = [`期末淨資產（${ym}）`, `Ending Net Worth (${ym})`, `期末純資産 (${ym})`, `기말 순자산 (${ym})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^创建模板账本：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`建立範本帳本：${inner}`, `Created from template: ${inner}`, `テンプレート作成：${inner}`, `템플릿 원장 생성: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^载入模板：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`載入範本：${inner}`, `Loaded template: ${inner}`, `テンプレート読込：${inner}`, `템플릿 불러오기: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^新增「(.+)」$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`新增「${inner}」`, `Added "${inner}"`, `「${inner}」を追加`, `"${inner}" 추가`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^在情景新增「(.+)」$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`在情境新增「${inner}」`, `Added "${inner}" to scenario`, `シナリオに「${inner}」を追加`, `시나리오에 "${inner}" 추가`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^新建情景「(.+)」$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`新建情境「${inner}」`, `Created scenario "${inner}"`, `シナリオ「${inner}」を作成`, `시나리오 "${inner}" 생성`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^调整情景「(.+)」起算参数$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`調整情境「${inner}」起算參數`, `Updated "${inner}" baseline`, `「${inner}」の初期設定を変更`, `"${inner}" 기준 설정 수정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^调整情景「(.+)」过渡期$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`調整情境「${inner}」過渡期`, `Updated "${inner}" pre-period`, `「${inner}」の移行期を変更`, `"${inner}" 전환기 수정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^调整情景「(.+)」$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`調整情境「${inner}」`, `Updated scenario "${inner}"`, `シナリオ「${inner}」を変更`, `시나리오 "${inner}" 수정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(?:决策写入|已写入决策)：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`決策寫入：${inner}`, `Applied decision: ${inner}`, `決断を反映：${inner}`, `결정 반영: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(?:极速建模写入|已写入)\s*(\d+)\s*项(?:建模指令)?$/))) {
+    const [, n] = m;
+    const out: Quad = [`極速建模寫入 ${n} 項`, `Quick-added ${n} item(s)`, `クイック入力で ${n} 件追加`, `빠른 입력으로 ${n}건 추가`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^现实余额校准\s*\(([^)]+)\)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`現實餘額校準 (${dt})`, `Reality Check-In (${dt})`, `残高キャリブレーション (${dt})`, `현실 잔액 보정 (${dt})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已完成\s*([\d-]+)\s*现实校准$/))) {
+    const [, dt] = m;
+    const out: Quad = [`已完成 ${dt} 現實校準`, `Synced reality balance (${dt})`, `${dt} の残高を同期しました`, `${dt} 현실 잔액 보정 완료`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最低可花\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, v] = m;
+    const out: Quad = [`最低可花 ${v}`, `Min Spendable ${v}`, `最低余剰 ${v}`, `최저 가용 ${v}`];
+    return out[idx];
+  }
+  // "上次备份：..."
+  if ((m = trimmed.match(/^上次备份：(.+)$/))) {
+    const out: Quad = [`上次備份：${m[1]}`, `Last backup: ${m[1]}`, `前回バックアップ：${m[1]}`, `최근 백업: ${m[1]}`];
+    return out[idx];
+  }
+  // "方案 B：投入复利 (7%)"
+  if ((m = trimmed.match(/^方案\s*B：投入复利\s*\(([\d.]+)%\)$/))) {
+    const [, r] = m;
+    const out: Quad = [`方案 B：投入複利 (${r}%)`, `Option B: Invest (${r}%)`, `案B：複利投資 (${r}%)`, `안 B: 복리 투자 (${r}%)`];
+    return out[idx];
+  }
+  // "还款结束，每月释放 +¥1,200.00"
+  if ((m = trimmed.match(/^还款结束，每月释放\s*(.+)$/))) {
+    const out: Quad = [`還款結束，每月釋放 ${m[1]}`, `Paid off: ${m[1]}/mo freed`, `完済により毎月 ${m[1]} 解放`, `상환 완료, 월 ${m[1]} 여력`];
+    return out[idx];
+  }
+  // "按年化 2.5% 通胀将未来金额折算为今日购买力（可在「我的」修改通胀率）"
+  if ((m = trimmed.match(/^按年化\s*([\d.]+)%\s*通胀将未来金额折算为今日购买力/))) {
+    const [, r] = m;
+    const out: Quad = [
+      `按年化 ${r}% 通膨將未來金額折算為今日購買力`,
+      `Discount future values to today's purchasing power at ${r}%/yr inflation`,
+      `年率 ${r}% のインフレ率で将来金額を現在価値に換算`,
+      `연 ${r}% 물가상승률로 미래 금액을 오늘 구매력으로 환산`,
+    ];
+    return out[idx];
+  }
+  // "累计每月少还 ¥4,400.00"
+  if ((m = trimmed.match(/^累计每月少还\s+([^\u4e00-\u9fff]+)$/))) {
+    const out: Quad = [`累計每月少還 ${m[1]}`, `Total relief ${m[1]}/mo`, `累計軽減 ${m[1]}/月`, `누적 경감 ${m[1]}/월`];
+    return out[idx];
+  }
+
+  // "2028-07 起所有分期月供归零"
+  if ((m = trimmed.match(/^([\d-]+)\s*起所有分期月供归零$/))) {
+    const [, ym] = m;
+    const out: Quad = [
+      `${ym} 起所有分期月供歸零`,
+      `All installment payments drop to 0 from ${ym}`,
+      `${ym} より全分割返済が完了`,
+      `${ym}부터 모든 할부 상환 종료`,
+    ];
+    return out[idx];
+  }
+  // "2027-01 起"
+  if ((m = trimmed.match(/^([\d-]+)\s*起$/))) {
+    const [, ym] = m;
+    const out: Quad = [`${ym} 起`, `From ${ym}`, `${ym}〜`, `${ym}부터`];
+    return out[idx];
+  }
+  // "压缩后 2.5 KB" / "已压缩 2.5 KB"
+  if ((m = trimmed.match(/^(?:压缩后|已压缩)\s*([\d.]+)\s*KB$/))) {
+    const [, kb] = m;
+    const out: Quad = [`壓縮後 ${kb} KB`, `${kb} KB compressed`, `圧縮後 ${kb} KB`, `압축 후 ${kb} KB`];
+    return out[idx];
+  }
+  // "10 条记录" / "2 个情景"
+  if ((m = trimmed.match(/^(\d+)\s*条记录$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 條記錄`, `${n} entries`, `${n}件の項目`, `항목 ${n}개`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*个情景$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 個情境`, `${n} scenarios`, `${n}シナリオ`, `시나리오 ${n}개`];
+    return out[idx];
+  }
+  // "临界 90000.00 元" / "临界 1302.38"
+  if ((m = trimmed.match(/^临界\s*([\d.,-]+)\s*元?$/))) {
+    const [, v] = m;
+    const out: Quad = [`臨界 ${v}`, `Critical ${v}`, `臨界値 ${v}`, `임계값 ${v}`];
+    return out[idx];
+  }
+  // "起算 2026-12-25" / "现金 ¥68,000.00" / "推演 60 月"
+  if ((m = trimmed.match(/^起算\s+([^\u4e00-\u9fff]+)$/))) {
+    const out: Quad = [`起算 ${m[1]}`, `Start ${m[1]}`, `開始 ${m[1]}`, `시작 ${m[1]}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^现金\s+([^\u4e00-\u9fff]+)$/))) {
+    const out: Quad = [`現金 ${m[1]}`, `Cash ${m[1]}`, `現金 ${m[1]}`, `현금 ${m[1]}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^推演\s*(\d+)\s*个?月$/))) {
+    const [, n] = m;
+    const out: Quad = [`推演 ${n} 個月`, `${n}-mo horizon`, `予測 ${n}ヶ月`, `예측 ${n}개월`];
+    return out[idx];
+  }
+  // Event titles with parenthetical suffixes (Calendar list, Day detail, Drilldown):
+  // "过渡期 (12-25–01-09)"
+  if ((m = trimmed.match(/^过渡期\s*[（(]([^）)]+)[）)]$/))) {
+    const [, range] = m;
+    const out: Quad = [`過渡期 (${range})`, `Pre-Period (${range})`, `移行期 (${range})`, `전환기 (${range})`];
+    return out[idx];
+  }
+  // "过渡期花费（16天，12-25–01-09）"
+  if ((m = trimmed.match(/^(.+?)[（(](\d+)天[，,]\s*([^）)]+)[）)]$/))) {
+    const [, base, days, range] = m;
+    const b = translateText(base, lang);
+    const out: Quad = [`${b}（${days}天，${range}）`, `${b} (${days}d, ${range})`, `${b}（${days}日間・${range}）`, `${b} (${days}일, ${range})`];
+    return out[idx];
+  }
+  // "新能源车免息分期月供（第 1/18 期）" / "新能源车免息分期（第 1/18 期）"
+  if ((m = trimmed.match(/^(.+?)(?:月供)?[（(]第\s*(\d+)\/(\d+)\s*期[）)]$/))) {
+    const [, base, cur, total] = m;
+    const b = translateText(base, lang);
+    const out: Quad = [`${b}（第 ${cur}/${total} 期）`, `${b} (${cur}/${total})`, `${b}（${cur}/${total}回目）`, `${b} (${cur}/${total}회차)`];
+    return out[idx];
+  }
+  // "${name}（月度定投）" / "（年度定投）" / "（投资提取回流）" / "（计划提取）" / "（提前结清）" / "（刷卡支出）" / "（部分赎回）" / "（单次加仓）" / "（机酒预订）" / "（行程尾款）" / "（低口径）" / "（高口径）" / "（初期支出）" / "（月度新增开支）" / "（突发支出）"
+  if ((m = trimmed.match(/^(.+?)[（(](月度定投|年度定投|投资提取回流|计划提取|提前结清|刷卡支出|部分赎回|单次加仓|机酒预订|行程尾款|低口径|高口径|初期支出|月度新增开支|突发支出|购车定金|提车尾款|模拟熊市回撤 -20%)[）)]$/))) {
+    const [, base, tag] = m;
+    const tagMap: Record<string, Quad> = {
+      '月度定投': ['月度定投', 'Monthly DCA', '毎月積立', '월 적립'],
+      '年度定投': ['年度定投', 'Yearly DCA', '年間積立', '연 적립'],
+      '投资提取回流': ['投資提取回流', 'Drawdown', '投資取崩', '투자 인출'],
+      '计划提取': ['計畫提取', 'Withdrawal', '計画引出', '계획 인출'],
+      '提前结清': ['提前結清', 'Early Payoff', '繰上完済', '중도완납'],
+      '刷卡支出': ['刷卡支出', 'Card Charge', 'カード利用', '카드 결제'],
+      '部分赎回': ['部分贖回', 'Redeem', '一部取崩', '일부 환매'],
+      '单次加仓': ['單次加倉', 'Top-Up', 'スポット買付', '추가 매수'],
+      '机酒预订': ['機酒預訂', 'Flights & Hotels', '航空券・ホテル', '항공·숙소'],
+      '行程尾款': ['行程尾款', 'Trip Balance', '旅行残金', '여행 잔금'],
+      '低口径': ['低口徑', 'Lean', '節約基準', '절약 기준'],
+      '高口径': ['高口徑', 'Full', '標準基準', '표준 기준'],
+      '初期支出': ['初期支出', 'Upfront', '初期費用', '초기 지출'],
+      '月度新增开支': ['月度新增開支', 'Monthly Added', '月額追加', '월간 추가'],
+      '突发支出': ['突發支出', 'Shock', '突発支出', '돌발 지출'],
+      '购车定金': ['購車訂金', 'Deposit', '手付金', '계약금'],
+      '提车尾款': ['提車尾款', 'Balance', '残金', '잔금'],
+      '模拟熊市回撤 -20%': ['模擬熊市回撤 -20%', 'Bear Crash -20%', '下落 -20%', '하락 -20%'],
+    };
+    const b = translateText(base, lang);
+    const tLabel = tagMap[tag]?.[idx] ?? translateText(tag, lang);
+    const out: Quad = [`${b}（${tLabel}）`, `${b} (${tLabel})`, `${b}（${tLabel}）`, `${b} (${tLabel})`];
+    return out[idx];
+  }
+  // "${name}（提前还本...）" / "${name}（第N笔）"
+  if ((m = trimmed.match(/^(.+?)[（(]提前还本(?:·(.+))?[）)]$/))) {
+    const [, base, sub] = m;
+    const b = translateText(base, lang);
+    const s = sub ? ` · ${translateText(sub, lang)}` : '';
+    const out: Quad = [`${b}（提前還本${s}）`, `${b} (Prepay${s})`, `${b}（繰上返済${s}）`, `${b} (중도상환${s})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)[（(]第(\d+)笔[）)]$/))) {
+    const [, base, n] = m;
+    const b = translateText(base, lang);
+    const out: Quad = [`${b}（第${n}筆）`, `${b} (#${n})`, `${b}（第${n}回）`, `${b} (${n}회차)`];
+    return out[idx];
+  }
+  // "信用卡刷卡（...）" / "还信用卡（...）"
+  if ((m = trimmed.match(/^(信用卡刷卡|还信用卡)[（(](.+)[）)]$/))) {
+    const [, act, inner] = m;
+    const tInner = translateText(inner, lang);
+    if (act === '信用卡刷卡') {
+      const out: Quad = [`信用卡刷卡（${tInner}）`, `Card Charge (${tInner})`, `カード決済（${tInner}）`, `카드 결제 (${tInner})`];
+      return out[idx];
+    }
+    const out: Quad = [`還信用卡（${tInner}）`, `Card Repay (${tInner})`, `カード引落（${tInner}）`, `카드 상환 (${tInner})`];
+    return out[idx];
+  }
+  // "${name}（补足 YYYY-MM 现金缺口）" / "YYYY-MM 取现本金" / "信用卡取现利息（...）"
+  if ((m = trimmed.match(/^(.+?)[（(]补足\s*([\d-]+)\s*现金缺口[）)]$/))) {
+    const [, base, ym] = m;
+    const b = translateText(base, lang);
+    const out: Quad = [`${b}（補足 ${ym} 現金缺口）`, `${b} (Cover ${ym} shortfall)`, `${b}（${ym} 不足分補填）`, `${b} (${ym} 부족분 보전)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([\d-]+)\s*取现本金$/))) {
+    const [, ym] = m;
+    const out: Quad = [`${ym} 取現本金`, `${ym} cash advance principal`, `${ym} キャッシング元本`, `${ym} 현금서비스 원금`];
+    return out[idx];
+  }
+  if (trimmed.startsWith('信用卡取现利息')) {
+    const out: Quad = [toTraditionalChinese(trimmed), 'Credit Card Cash-Advance Interest', 'キャッシング利息', '카드 현금서비스 이자'];
+    return out[idx];
+  }
+  // Decision Sandbox verdicts & notes
+  if ((m = trimmed.match(/^(投资方案胜出|提前还贷胜出)：期末净资产多出\s*(.+)$/))) {
+    const [, winner, amt] = m;
+    const invWins = winner === '投资方案胜出';
+    const out: Quad = [
+      `${invWins ? '投資方案勝出' : '提前還貸勝出'}：期末淨資產多出 ${amt}`,
+      `${invWins ? 'Investing wins' : 'Prepaying wins'}: +${amt} higher ending net worth`,
+      `${invWins ? '投資案が優位' : '繰上返済が優位'}：期末純資産 +${amt}`,
+      `${invWins ? '투자안 우세' : '중도상환 우세'}: 기말 순자산 +${amt}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^资金链预警：将在\s*([\d-]+)\s*首次穿底为负$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `資金鏈預警：將在 ${dt} 首次穿底為負`,
+      `Cash Deficit Alert: first drops below zero on ${dt}`,
+      `資金ショート警告：${dt} に初めてマイナス転落`,
+      `자금 고갈 경고: ${dt}에 처음 마이너스 진입`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^底线承压：最低将跌破应急备用金\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `底線承壓：最低將跌破應急備用金 ${amt}`,
+      `Reserve Alert: dips ${amt} below emergency floor`,
+      `予備費割れ警告：最低で予備費を ${amt} 下回る`,
+      `비상금 압박: 최저 비상금 대비 ${amt} 미달`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^持续\s*(\d+)\s*个月$/))) {
+    const [, n] = m;
+    const out: Quad = [`持續 ${n} 個月`, `For ${n} mo`, `${n}ヶ月継続`, `${n}개월 지속`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^≈\s*(年化|月化)\s*([\d.-]+)%$/))) {
+    const [, unit, r] = m;
+    const ann = unit === '年化';
+    const out: Quad = [`≈ ${unit} ${r}%`, `≈ ${ann ? 'Annual' : 'Monthly'} ${r}%`, `≈ ${ann ? '年率' : '月率'} ${r}%`, `≈ ${ann ? '연율' : '월율'} ${r}%`];
+    return out[idx];
+  }
+  // "${name}（...） 等 N 笔" (Calendar Event Days right-hand list!)
+  if ((m = trimmed.match(/^(.+?)\s+等\s*(\d+)\s*笔$/))) {
+    const [, firstEv, n] = m;
+    const f = translateText(firstEv, lang);
+    const out: Quad = [`${f} 等 ${n} 筆`, `${f} (+${Number(n) - 1} more)`, `${f} ほか${Number(n) - 1}件`, `${f} 외 ${Number(n) - 1}건`];
+    return out[idx];
+  }
+  // "${name}达标" / "${name}结清" / "${name}提款" / "${name} 开始回流现金" / "结清支出 ..." / "市值突破目标 ..."
+  if ((m = trimmed.match(/^(.+?)\s*开始回流现金$/))) {
+    const b = translateText(m[1], lang);
+    const out: Quad = [`${b} 開始回流現金`, `${b} drawdown starts`, `${b} 取崩し開始`, `${b} 인출 시작`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^结清支出\s+(.+)$/))) {
+    const out: Quad = [`結清支出 ${m[1]}`, `Payoff ${m[1]}`, `完済支出 ${m[1]}`, `완납 지출 ${m[1]}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^市值突破目标\s+(.+)$/))) {
+    const out: Quad = [`市值突破目標 ${m[1]}`, `Value passes goal ${m[1]}`, `評価額が目標 ${m[1]} を突破`, `평가액 목표 ${m[1]} 돌파`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)达标$/))) {
+    const b = translateText(m[1], lang);
+    const out: Quad = [`${b}達標`, `${b} Goal Hit`, `${b}目標達成`, `${b} 목표 달성`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)结清$/))) {
+    const b = translateText(m[1], lang);
+    const out: Quad = [`${b}結清`, `${b} Paid Off`, `${b}完済`, `${b} 완납`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)提款$/))) {
+    const b = translateText(m[1], lang);
+    const out: Quad = [`${b}提款`, `${b} Drawdown`, `${b}借入`, `${b} 대출 실행`];
+    return out[idx];
+  }
+
+  // Quick Command, Assumptions, Stress Checkup, Drilldown, Decision Sandbox dynamic patterns
+  if ((m = trimmed.match(/^当前假设年化波动率\s*([\d.]+)%$/))) {
+    const [, v] = m;
+    const out: Quad = [
+      `目前假設年化波動率 ${v}%`,
+      `Assumed Annual Volatility ${v}%`,
+      `前提年率ボラティリティ ${v}%`,
+      `가정 연 변동성 ${v}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^账单识别月均收入\s*([^（(]+)[（(]出现\s*(\d+)\s*个月[）)]$/))) {
+    const [, amt, mo] = m;
+    const out: Quad = [
+      `帳單識別月均收入 ${amt}（出現 ${mo} 個月）`,
+      `Detected avg income ${amt} (seen in ${mo} mo)`,
+      `明細検出の月平均収入 ${amt}（${mo}ヶ月）`,
+      `거래내역 월평균 수입 ${amt} (${mo}개월)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^账单识别固定支出\s*([^（(]+?)(?:\/月)?[（(]出现\s*(\d+)\s*个月[）)]$/))) {
+    const [, amt, mo] = m;
+    const out: Quad = [
+      `帳單識別固定支出 ${amt}/月（出現 ${mo} 個月）`,
+      `Detected recurring expense ${amt}/mo (seen in ${mo} mo)`,
+      `明細検出の固定支出 ${amt}/月（${mo}ヶ月）`,
+      `거래내역 고정 지출 ${amt}/월 (${mo}개월)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^其余零散消费月均\s*([^\u4e00-\u9fff]+)\/月$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `其餘零散消費月均 ${amt}/月`,
+      `Other variable spend avg ${amt}/mo`,
+      `その他変動支出の月平均 ${amt}/月`,
+      `기타 변동 소비 월평균 ${amt}/월`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^每期\s*([^\u4e00-\u9fff]+)\s*×\s*剩\s*(\d+)\s*期$/))) {
+    const [, amt, n] = m;
+    const out: Quad = [`每期 ${amt} × 剩 ${n} 期`, `${amt}/mo × ${n} mo left`, `毎月 ${amt} × 残 ${n} 回`, `월 ${amt} × 잔여 ${n}회`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^起算现金调整为\s+(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `起算現金調整為 ${amt}`,
+      `Set starting cash to ${amt}`,
+      `開始残高を ${amt} に設定`,
+      `시작 현금을 ${amt}(으)로 설정`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^应急备用金底线设为\s+(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `應急備用金底線設為 ${amt}`,
+      `Set emergency reserve floor to ${amt}`,
+      `緊急予備費ラインを ${amt} に設定`,
+      `비상금 기준선을 ${amt}(으)로 설정`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(每月|每年)定投\s+([^·]+?)\s*·\s*(年化|月化)\s*([+-]?[\d.]+)%(?:\s*·\s*目标\s+(.+))?$/))) {
+    const [, freq, amt, rateUnit, rate, goal] = m;
+    const isYr = freq === '每年';
+    const isMoRate = rateUnit === '月化';
+    const out: Quad = [
+      `${freq}定投 ${amt} · ${rateUnit} ${rate}%${goal ? ` · 目標 ${goal}` : ''}`,
+      `${isYr ? 'Yearly' : 'Monthly'} DCA ${amt} · ${rate}%/${isMoRate ? 'mo' : 'yr'}${goal ? ` · Goal ${goal}` : ''}`,
+      `${isYr ? '毎年' : '毎月'}積立 ${amt}・${isMoRate ? '月率' : '年率'} ${rate}%${goal ? `・目標 ${goal}` : ''}`,
+      `${isYr ? '매년' : '매월'} 적립 ${amt} · ${isMoRate ? '월' : '연'} ${rate}%${goal ? ` · 목표 ${goal}` : ''}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^借入\s+([^·]+?)\s*·\s*(\d+)期\s*·\s*年化\s*([\d.]+)%$/))) {
+    const [, amt, p, apr] = m;
+    const out: Quad = [
+      `借入 ${amt} · ${p}期 · 年化 ${apr}%`,
+      `Loan ${amt} · ${p} mo · ${apr}% APR`,
+      `借入 ${amt}・${p}回・年率 ${apr}%`,
+      `대출 ${amt} · ${p}개월 · 연 ${apr}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2}-\d{2})\s+单笔支出\s+([^\s(·]+)(?:\s*\(刷卡\))?(?:\s*·\s*(\d+)%概率)?$/))) {
+    const [, dt, amt, prob] = m;
+    const hasCard = trimmed.includes('(刷卡)');
+    const out: Quad = [
+      `${dt} 單筆支出 ${amt}${hasCard ? ' (刷卡)' : ''}${prob ? ` · ${prob}%機率` : ''}`,
+      `${dt} · One-off ${amt}${hasCard ? ' (Card)' : ''}${prob ? ` · ${prob}% odds` : ''}`,
+      `${dt}・スポット支出 ${amt}${hasCard ? ' (カード)' : ''}${prob ? `・確率 ${prob}%` : ''}`,
+      `${dt} · 일회성 지출 ${amt}${hasCard ? ' (카드)' : ''}${prob ? ` · 확률 ${prob}%` : ''}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^每月\s*(\d+)\s*号(固定支出|入账)\s+([^\s·]+)(?:\s*·\s*(\d+)%概率)?$/))) {
+    const [, d, kind, amt, prob] = m;
+    const isInc = kind === '入账';
+    const out: Quad = [
+      `每月 ${d} 號${isInc ? '入帳' : '固定支出'} ${amt}${prob ? ` · ${prob}%機率` : ''}`,
+      `Day ${d} · ${isInc ? 'Inflow' : 'Fixed'} ${amt}${prob ? ` · ${prob}% odds` : ''}`,
+      `毎月${d}日・${isInc ? '入金' : '固定支出'} ${amt}${prob ? `・確率 ${prob}%` : ''}`,
+      `매월 ${d}일 · ${isInc ? '유입' : '고정 지출'} ${amt}${prob ? ` · 확률 ${prob}%` : ''}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^每年\s*(\d+)\s*月(固定支出|入账)\s+([^\s·]+)(?:\s*·\s*(\d+)%概率)?$/))) {
+    const [, mo, kind, amt, prob] = m;
+    const isInc = kind === '入账';
+    const out: Quad = [
+      `每年 ${mo} 月${isInc ? '入帳' : '固定支出'} ${amt}${prob ? ` · ${prob}%機率` : ''}`,
+      `Yearly M${mo} · ${isInc ? 'Inflow' : 'Fixed'} ${amt}${prob ? ` · ${prob}% odds` : ''}`,
+      `毎年${mo}月・${isInc ? '入金' : '固定支出'} ${amt}${prob ? `・確率 ${prob}%` : ''}`,
+      `매년 ${mo}월 · ${isInc ? '유입' : '고정 지출'} ${amt}${prob ? ` · 확률 ${prob}%` : ''}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(每季|单次)(固定支出|入账)\s+([^\s·]+)(?:\s*·\s*(\d+)%概率)?$/))) {
+    const [, freq, kind, amt, prob] = m;
+    const isQ = freq === '每季';
+    const isInc = kind === '入账';
+    const out: Quad = [
+      `${isQ ? '每季' : '單次'}${isInc ? '入帳' : '固定支出'} ${amt}${prob ? ` · ${prob}%機率` : ''}`,
+      `${isQ ? 'Quarterly' : 'One-time'} · ${isInc ? 'Inflow' : 'Fixed'} ${amt}${prob ? ` · ${prob}% odds` : ''}`,
+      `${isQ ? '四半期' : '単発'}・${isInc ? '入金' : '固定支出'} ${amt}${prob ? `・確率 ${prob}%` : ''}`,
+      `${isQ ? '분기' : '단발'} · ${isInc ? '유입' : '고정 지출'} ${amt}${prob ? ` · 확률 ${prob}%` : ''}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^示例\s*(\d+)：(.+)$/))) {
+    const [, n, sample] = m;
+    const sampleShort: Record<string, Quad> = {
+      '1': ['範例 1：發薪+房租+分期+定投…', 'Example 1: Salary + Rent + DCA…', '例文 1：給与・家賃・分割・積立…', '예시 1: 급여+월세+할부+적립…'],
+      '2': ['範例 2：年終獎+購車+車險…', 'Example 2: Bonus + Car + Ins…', '例文 2：賞与・車購入・保険…', '예시 2: 상여+차량구매+보험…'],
+      '3': ['範例 3：現金+備用金+指數定投…', 'Example 3: Cash + Reserve + ETF…', '例文 3：現金・予備費・積立…', '예시 3: 현금+비상금+지수적립…'],
+    };
+    return sampleShort[n]?.[idx] ?? `Example ${n}: ${translateText(sample, lang)}`;
+  }
+  if ((m = trimmed.match(/^(\d+)\s*笔\s*\/\s*(\d+)\s*月$/))) {
+    const [, rows, mo] = m;
+    const out: Quad = [`${rows} 筆 / ${mo} 月`, `${rows} txns / ${mo} mo`, `${rows}件 / ${mo}ヶ月`, `${rows}건 / ${mo}개월`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已智能识别\s*(\d+)\s*项[（(]勾选后一键写入账本[）)]$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `已智慧識別 ${n} 項（勾選後一鍵寫入帳本）`,
+      `Detected ${n} item(s) — check to apply to ledger`,
+      `${n} 件を自動検出（選択して一括反映）`,
+      `${n}개 항목 인식됨 (선택 후 원장에 적용)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已选\s*(\d+)\s*项$/))) {
+    const [, n] = m;
+    const out: Quad = [`已選 ${n} 項`, `${n} selected`, `${n} 件選択中`, `${n}개 선택됨`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^一键写入已选\s*(\d+)\s*项并重算$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `一鍵寫入已選 ${n} 項並重算`,
+      `Apply ${n} Selected Item(s) & Recalculate`,
+      `選択した ${n} 件を反映して再計算`,
+      `선택한 ${n}개 적용 및 재계산`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已选：(.+)[（(]点击重新选择[）)]$/))) {
+    const fn = translateText(m[1], lang);
+    const out: Quad = [`已選：${fn}（點擊重新選擇）`, `Selected: ${fn} (click to change)`, `選択済：${fn}（クリックで変更）`, `선택됨: ${fn} (클릭해 변경)`];
+    return out[idx];
+  }
+  // Assumptions modal & engine.ts assumption descriptions
+  if ((m = trimmed.match(/^(\d+)\s*项已确定$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 項已確定`, `${n} confirmed`, `${n}件 確定`, `${n}개 확정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*项待确认$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 項待確認`, `${n} assumed`, `${n}件 未確定`, `${n}개 미확정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^潜在影响\s+(.+)$/))) {
+    const out: Quad = [`潛在影響 ${m[1]}`, `Impact range ${m[1]}`, `影響範囲 ${m[1]}`, `예상 영향 ${m[1]}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^过渡期花费[（(](\d+)天[）)]$/))) {
+    const [, d] = m;
+    const out: Quad = [`過渡期花費（${d}天）`, `Pre-Period Spend (${d}d)`, `移行期支出（${d}日間）`, `전환기 지출 (${d}일)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^\u4e00-\u9fff]+)[（(]日均\s*([^\u4e00-\u9fff]+)[）)]$/))) {
+    const [, amt, daily] = m;
+    const out: Quad = [`${amt}（日均 ${daily}）`, `${amt} (${daily}/day)`, `${amt}（日平均 ${daily}）`, `${amt} (일평균 ${daily})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^\u4e00-\u9fff]+)[（(]一次性[）)]$/))) {
+    const [, amt] = m;
+    const out: Quad = [`${amt}（一次性）`, `${amt} (One-off)`, `${amt}（単発）`, `${amt} (1회성)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^\u4e00-\u9fff]+)\s*×\s*(\d+)\s*期$/))) {
+    const [, amt, n] = m;
+    const out: Quad = [`${amt} × ${n} 期`, `${amt} × ${n} mo`, `${amt} × ${n}回`, `${amt} × ${n}회`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^\u4e00-\u9fff]+)\/月[（(](低口径|高口径)[）)]$/))) {
+    const [, amt, tier] = m;
+    const tl = translateText(tier, lang);
+    const out: Quad = [`${amt}/月（${tl}）`, `${amt}/mo (${tl})`, `${amt}/月（${tl}）`, `${amt}/월 (${tl})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^\u4e00-\u9fff]+)[（(]([\d-]+)\s*起考核[）)]$/))) {
+    const [, amt, dt] = m;
+    const out: Quad = [`${amt}（${dt} 起考核）`, `${amt} (from ${dt})`, `${amt}（${dt} より監視）`, `${amt} (${dt}부터 적용)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^影响\s+([^\u4e00-\u9fff]+)$/))) {
+    const out: Quad = [`影響 ${m[1]}`, `Impact ${m[1]}`, `影響 ${m[1]}`, `영향 ${m[1]}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^变动\s*1\s*期影响\s+([^\u4e00-\u9fff]+)$/))) {
+    const out: Quad = [`變動 1 期影響 ${m[1]}`, `±1 period impact: ${m[1]}`, `1回変動の影響 ${m[1]}`, `1회 변동 영향 ${m[1]}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^切至(高|低)口径(多|少)支出\s+([^\u4e00-\u9fff]+)\/月$/))) {
+    const [, tier, dir, amt] = m;
+    const high = tier === '高';
+    const out: Quad = [
+      `切至${tier}口徑${dir}支出 ${amt}/月`,
+      `Switch to ${high ? 'Full' : 'Lean'}: ${high ? '+' : '-'}${amt}/mo`,
+      `${high ? '標準' : '節約'}基準へ切替: ${high ? '+' : '-'}${amt}/月`,
+      `${high ? '표준' : '절약'} 기준 전환 시 ${high ? '+' : '-'}${amt}/월`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^提款\s*([^\u4e00-\u9fff]+)\s*\/\s*(\d+)\s*期[（(]月供\s*([^\u4e00-\u9fff]+)[）)]$/))) {
+    const [, prin, n, mp] = m;
+    const out: Quad = [`提款 ${prin} / ${n} 期（月供 ${mp}）`, `Loan ${prin} / ${n} mo (${mp}/mo)`, `借入 ${prin} / ${n}回（月 ${mp}）`, `대출 ${prin} / ${n}회 (월 ${mp})`];
+    return out[idx];
+  }
+  // Stress checkup, Decision Sandbox, Check-In, Drilldown, Early Settlement patterns
+  if ((m = trimmed.match(/^(\d+)\s*分$/))) {
+    const out: Quad = [`${m[1]} 分`, `${m[1]} pts`, `${m[1]} 点`, `${m[1]}점`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+\+?)\s*天$/))) {
+    const out: Quad = [`${m[1]} 天`, `${m[1]} d`, `${m[1]} 日`, `${m[1]}일`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^不停定投可撑\s*(\d+)\s*天\s*·\s*停定投保现金可撑\s*(\d+)\s*天$/))) {
+    const [, d1, d2] = m;
+    const out: Quad = [
+      `不停定投可撐 ${d1} 天 · 停定投保現金可撐 ${d2} 天`,
+      `With DCA: ${d1}d · Pause DCA: ${d2}d`,
+      `積立継続 ${d1}日 · 積立停止 ${d2}日`,
+      `적립 유지 ${d1}일 · 적립 중지 ${d2}일`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^历史现实足迹\s*\((\d+)\s*次校准\)$/))) {
+    const out: Quad = [`歷史現實足跡 (${m[1]} 次校準)`, `Check-In History (${m[1]} syncs)`, `残高キャリブレーション履歴 (${m[1]}回)`, `현실 보정 기록 (${m[1]}회)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^领先\s+([^\u4e00-\u9fff]+)$/))) {
+    const out: Quad = [`領先 ${m[1]}`, `Leads by ${m[1]}`, `${m[1]} 優位`, `${m[1]} 우세`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^⚠️\s*([\d-]+)\s*穿底$/))) {
+    const out: Quad = [`⚠️ ${m[1]} 穿底`, `⚠️ Deficit on ${m[1]}`, `⚠️ ${m[1]} 資金不足`, `⚠️ ${m[1]} 적자`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^推演周期\s*(\d+)\s*个月$/))) {
+    const out: Quad = [`推演週期 ${m[1]} 個月`, `Horizon: ${m[1]} mo`, `予測期間 ${m[1]}ヶ月`, `예측 기간 ${m[1]}개월`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^共\s*(\d+)\s*笔流水$/))) {
+    const out: Quad = [`共 ${m[1]} 筆流水`, `${m[1]} events`, `計 ${m[1]} 件`, `총 ${m[1]}건`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当月日内最低\s+([^\u4e00-\u9fff]+)$/))) {
+    const out: Quad = [`當月日內最低 ${m[1]}`, `Intraday Low ${m[1]}`, `当月最低 ${m[1]}`, `당월 일중 최저 ${m[1]}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^剩余本金\s*·\s*剩\s*(\d+)\s*期$/))) {
+    const out: Quad = [`剩餘本金 · 剩 ${m[1]} 期`, `Remaining Principal · ${m[1]} mo left`, `残元本・残 ${m[1]} 回`, `잔여 원금 · ${m[1]}회 남음`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已还\s*(\d+)\s*期$/))) {
+    const out: Quad = [`已還 ${m[1]} 期`, `${m[1]} paid`, `${m[1]} 回済`, `${m[1]}회 상환`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^第\s*(\d+)[–-](\d+|末)\s*月$/))) {
+    const [, a, b] = m;
+    const endTw = b === '末' ? '末' : b;
+    const endEn = b === '末' ? 'End' : `M${b}`;
+    const endJa = b === '末' ? '末' : `${b}ヶ月目`;
+    const endKo = b === '末' ? '말' : `${b}개월`;
+    const out: Quad = [`第 ${a}–${endTw} 月`, `M${a}–${endEn}`, `${a}〜${endJa}`, `${a}~${endKo}`];
+    return out[idx];
+  }
+
+  // STRICT non-greedy numeric-value prefix matchers (ONLY match when value has NO Chinese characters!)
+  const prefixRules: Array<[RegExp, Quad]> = [
+    [/^例如\s+([^\u4e00-\u9fff]+)$/, ['例如 $1', 'e.g. $1', '例 $1', '예: $1']],
+    [/^如\s+([^\u4e00-\u9fff]+)$/, ['如 $1', 'e.g. $1', '例 $1', '예: $1']],
+    [/^预期\s+([^\u4e00-\u9fff]+)$/, ['預期 $1', 'Plan $1', '予定 $1', '예상 $1']],
+    [/^实测\s+([^\u4e00-\u9fff]+)$/, ['實測 $1', 'Actual $1', '実績 $1', '실제 $1']],
+    [/^原轨迹\s+([^\u4e00-\u9fff]+)$/, ['原軌跡 $1', 'Baseline $1', '元の推移 $1', '기존 $1']],
+    [/^期末净资产\s+([^\u4e00-\u9fff]+)$/, ['期末淨資產 $1', 'Net Worth $1', '期末純資産 $1', '기말 순자산 $1']],
+    [/^全程最低可花\s+([^\u4e00-\u9fff]+)$/, ['全程最低可花 $1', 'Min Spendable $1', '最低余剰 $1', '최저 가용 $1']],
+    [/^可花余额\s+([^\u4e00-\u9fff]+)$/, ['可花餘額 $1', 'Spendable $1', '余剰 $1', '가용 $1']],
+    [/^月末投资市值\s+([^\u4e00-\u9fff]+)$/, ['月末投資市值 $1', 'Portfolio $1', '投資評価額 $1', '투자 평가액 $1']],
+    [/^需支付\s+([^\u4e00-\u9fff]+)$/, ['需支付 $1', 'Payoff $1', '支払総額 $1', '상환 총액 $1']],
+    [/^备用线\s+([^\u4e00-\u9fff]+)$/, ['備用線 $1', 'Reserve $1', '予備費 $1', '비상금 $1']],
+    [/^投资目标\s+(.+)$/, ['投資目標 $1', 'Goal $1', '投資目標 $1', '투자목표 $1']],
+    [/^含投资\s+([^\u4e00-\u9fff]+)$/, ['含投資 $1', 'Inv. $1', '投資込 $1', '투자 포함 $1']],
+    [/^过渡期\s+([^\u4e00-\u9fff]+)$/, ['過渡期 $1', 'Pre $1', '移行期 $1', '전환기 $1']],
+    [/^月(?:结)?余\s+([^\u4e00-\u9fff]+)$/, ['月結餘 $1', 'Monthly $1', '月収支 $1', '월 수지 $1']],
+    [/^月均\s+([^\u4e00-\u9fff]+)$/, ['月均 $1', 'Avg $1/mo', '月平均 $1', '월평균 $1']],
+    [/^悲观\s+([^\u4e00-\u9fff]+)$/, ['悲觀 $1', 'Bear $1', '悲観 $1', '비관 $1']],
+    [/^乐观\s+([^\u4e00-\u9fff]+)$/, ['樂觀 $1', 'Bull $1', '楽観 $1', '낙관 $1']],
+    [/^目标\s+([^\u4e00-\u9fff]+)$/, ['目標 $1', 'Goal $1', '目標 $1', '목표 $1']],
+    [/^收益\s+([^\u4e00-\u9fff]+)$/, ['收益 $1', 'Gain $1', '収益 $1', '수익 $1']],
+    [/^本金\s+([^\u4e00-\u9fff]+)$/, ['本金 $1', 'Principal $1', '元本 $1', '원금 $1']],
+    [/^可花\s+([^\u4e00-\u9fff]+)$/, ['可動用 $1', 'Spendable $1', '余剰 $1', '가용 $1']],
+    [/^期末\s+([^\u4e00-\u9fff]+)$/, ['期末 $1', 'Ending $1', '期末 $1', '기말 $1']],
+    [/^账面\s+([^\u4e00-\u9fff]+)$/, ['帳面 $1', 'Cash $1', '現金 $1', '현금 $1']],
+    [/^备用金\s+([^\u4e00-\u9fff]+)$/, ['備用金 $1', 'Reserve $1', '予備費 $1', '비상금 $1']],
+    [/^刷卡占用\s+([^\u4e00-\u9fff]+)$/, ['刷卡佔用 $1', 'Card $1', 'カード $1', '카드 $1']],
+    [/^首期\s+([^\u4e00-\u9fff]+)$/, ['首期 $1', 'Start $1', '初回 $1', '초기 $1']],
+    [/^峰值\s+([^\u4e00-\u9fff]+)$/, ['峰值 $1', 'Peak $1', '最大 $1', '최고 $1']],
+    [/^末期\s+([^\u4e00-\u9fff]+)$/, ['末期 $1', 'End $1', '最終 $1', '말기 $1']],
+    [/^最低\s+([^\u4e00-\u9fff]+)$/, ['最低 $1', 'Min $1', '最低 $1', '최저 $1']],
+    [/^余\s+([^\u4e00-\u9fff]+)$/, ['餘 $1', 'Bal $1', '残 $1', '잔액 $1']],
+    [/^欠\s+([^\u4e00-\u9fff]+)$/, ['欠 $1', 'Debt $1', '残債 $1', '잔채 $1']],
+    [/^年化\s*([\d.-]+)%$/, ['年化 $1%', 'APR $1%', '年率 $1%', '연율 $1%']],
+    [/^月化\s*([\d.-]+)%$/, ['月化 $1%', 'Mo. $1%', '月率 $1%', '월율 $1%']],
+    [/^通胀\s*\+?([\d.-]+)%\/年$/, ['通膨 +$1%/年', 'Inflation +$1%/yr', 'インフレ +$1%/年', '물가 +$1%/년']],
+    [/^调价\s*([+-]?[\d.]+)%\/年$/, ['調價 $1%/年', 'Price $1%/yr', '価格 $1%/年', '가격 $1%/년']],
+  ];
+
+  for (const [re, q] of prefixRules) {
+    if (re.test(trimmed)) {
+      const res = trimmed.replace(re, q[idx]);
+      // Also convert any embedded 万 inside numeric value (e.g. "投资目标 ¥55.00万")
+      return res.replace(/([+-]?(?:NT\$|HK\$|[¥$€₩])?)([\d,.]+)万/g, (_, p, n) =>
+        formatCompactWan(p, n, lang),
+      );
+    }
+  }
+
+  // Sensitivity critical thresholds & unit suffixes (元 / 元/月 / 元/年)
+  if ((m = trimmed.match(/^临界\s*([\d.,]+)\s*(元\/月|元\/年|元)(?:\s*·\s*日均\s*(.+))?$/))) {
+    const [, val, unit, daily] = m;
+    const uQuad: Record<string, Quad> = {
+      '元': ['元', '', '円', '원'],
+      '元/月': ['元/月', '/mo', '円/月', '/월'],
+      '元/年': ['元/年', '/yr', '円/年', '/년'],
+    };
+    const u = uQuad[unit]?.[idx] ?? '';
+    const dOut: Quad = daily
+      ? [` · 日均 ${daily}`, ` · Avg ${daily}/day`, `・日平均 ${daily}`, ` · 일평균 ${daily}`]
+      : ['', '', '', ''];
+    const out: Quad = [
+      `臨界 ${val}${u ? ` ${u}` : ''}${dOut[0]}`,
+      `Critical ${val}${u}${dOut[1]}`,
+      `臨界 ${val}${u}${dOut[2]}`,
+      `임계 ${val}${u}${dOut[3]}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([\d.,]+)\s*(元\/月|元\/年|元)$/))) {
+    const [, val, unit] = m;
+    const uQuad: Record<string, Quad> = {
+      '元': ['元', '', '円', '원'],
+      '元/月': ['元/月', '/mo', '円/月', '/월'],
+      '元/年': ['元/年', '/yr', '円/年', '/년'],
+    };
+    const u = uQuad[unit]?.[idx] ?? '';
+    return `${val}${u}`;
+  }
+
+  // Choice & Branch dynamic patterns
+  if ((m = trimmed.match(/^(\d+)\s*抉择方案$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 個抉擇方案`, `${n} Choice Paths`, `${n}件の選択肢`, `${n}개 선택안`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*项分支因子$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 項分支因子`, `${n} branch factor(s)`, `${n}件の分岐要因`, `${n}개 분기 요인`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^分支项\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`分支項 (${n})`, `Branches (${n})`, `分岐項目 (${n})`, `분기 항목 (${n})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^抉择分支（(\d+)\s*方案）$/))) {
+    const [, n] = m;
+    const out: Quad = [`抉擇分支（${n} 方案）`, `Choice Branches (${n} options)`, `選択分岐（${n}案）`, `선택 분기 (${n}안)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^分支推演（(\d+)\s*分支）$/))) {
+    const [, n] = m;
+    const out: Quad = [`分支推演（${n} 分支）`, `Branch Forecast (${n} paths)`, `分岐予測（${n}経路）`, `분기 예측 (${n}개 경로)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已选：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`已選：${inner}`, `Selected: ${inner}`, `選択中：${inner}`, `선택됨: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^维持全程不跌破备用金线，(.+?)\s*至少需要达到\s*(.+?)。$/))) {
+    const [, item, val] = m;
+    const trItem = translateText(item, lang);
+    const out: Quad = [
+      `維持全程不跌破備用金線，${trItem} 至少需要達到 ${val}。`,
+      `To stay above reserve floor across the horizon, ${trItem} must be at least ${val}.`,
+      `全期間で予備費を下回らないためには、${trItem} は最低 ${val} 必要です。`,
+      `전 기간 비상금 방어를 위해 ${trItem}은(는) 최소 ${val} 이상이어야 합니다.`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^维持全程不跌破备用金线，(.+?)\s*最高可承受\s*(.+?)。$/))) {
+    const [, item, val] = m;
+    const trItem = translateText(item, lang);
+    const out: Quad = [
+      `維持全程不跌破備用金線，${trItem} 最高可承受 ${val}。`,
+      `To stay above reserve floor across the horizon, ${trItem} can be at most ${val}.`,
+      `全期間で予備費を下回らないためには、${trItem} の上限は ${val} です。`,
+      `전 기간 비상금 방어를 위해 ${trItem}의 최대 한도는 ${val}입니다.`,
+    ];
+    return out[idx];
+  }
+
+  // Kill-Line Defense & Financing Rescue dynamic patterns
+  if ((m = trimmed.match(/^当前口径：(.+?)\s*=\s*([^\u4e00-\u9fff]+)\s*·\s*无收入可撑约\s*(\d+)\s*天$/))) {
+    const [, formula, amt, days] = m;
+    const f = translateText(formula, lang);
+    const out: Quad = [
+      `目前口徑：${f} = ${amt} · 無收入可撐約 ${days} 天`,
+      `Active: ${f} = ${amt} · ~${days}d zero-income runway`,
+      `適用中：${f} = ${amt}・無収入耐性 約${days}日`,
+      `적용 기준: ${f} = ${amt} · 무소득 버팀 약 ${days}일`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已新增「(.+)」$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`已新增「${inner}」`, `Added "${inner}"`, `「${inner}」を追加しました`, `"${inner}" 추가됨`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^斩杀线\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`斬殺線 ${amt}`, `Kill-Line ${amt}`, `ショート線 ${amt}`, `킬라인 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^首破\s*([\d-]+)\s*·\s*缺口\s*(\d+)\s*天$/))) {
+    const [, dt, days] = m;
+    const out: Quad = [`首破 ${dt} · 缺口 ${days} 天`, `1st breach ${dt} · ${days}d`, `初回 ${dt}・不足 ${days}日`, `최초 ${dt} · 부족 ${days}일`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^无收入可撑约\s*(\d+)\s*天\s*·\s*警戒线\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, days, ref] = m;
+    const out: Quad = [
+      `無收入可撐約 ${days} 天 · 警戒線 ${ref}`,
+      `~${days}d runway · Caution ${ref}`,
+      `無収入耐性 約${days}日・警戒 ${ref}`,
+      `무소득 버팀 약 ${days}일 · 경계 ${ref}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已登记自有缓冲\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`已登記自有緩衝 ${amt}`, `Registered own pool ${amt}`, `登録済自己バッファ ${amt}`, `등록 자체 버퍼 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月释放$/))) {
+    const [, n] = m;
+    const out: Quad = [`第 ${n} 月釋放`, `Month ${n} Relief`, `${n}ヶ月目解放`, `${n}개월 여력`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^每月少还\s*\+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`每月少還 +${amt}`, `+${amt}/mo freed`, `毎月 +${amt} 軽減`, `월 +${amt} 경감`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前硬斩杀线\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`目前硬斬殺線 ${amt}`, `Hard kill-line ${amt}`, `ハード下限 ${amt}`, `하드 킬라인 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可暂停\s*(\d+)\s*期，释放现金\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, n, amt] = m;
+    const out: Quad = [`可暫停 ${n} 期，釋放現金 ${amt}`, `Pauses ${n} mo, frees ${amt}`, `${n}回一時停止で ${amt} 確保`, `${n}회 일시중지로 ${amt} 확보`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^自有缓冲已避免穿底，仅触及备用金（差额\s+([^\u4e00-\u9fff]+)）$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `自有緩衝已避免穿底，僅觸及備用金（差額 ${amt}）`,
+      `Own pool avoids deficit; only dips reserve by ${amt}`,
+      `自己バッファでショート回避（予備費差額 ${amt}）`,
+      `자체 버퍼로 적자 회피 (비상금 차액 ${amt})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^盘活自有缓冲后仍有现金缺口\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `盤活自有緩衝後仍有現金缺口 ${amt}`,
+      `Cash gap of ${amt} remains after own pool`,
+      `自己バッファ活用後も ${amt} の不足が残存`,
+      `자체 버퍼 활용 후에도 현금 부족 ${amt} 잔존`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^释放现金\s*\+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`釋放現金 +${amt}`, `Cash freed +${amt}`, `確保額 +${amt}`, `확보 현금 +${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已先扣除自有缓冲释放\s*\+([^\u4e00-\u9fff]+)，以下为剩余净缺口的最小融资解$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `已先扣除自有緩衝釋放 +${amt}，以下為剩餘淨缺口的最小融資解`,
+      `After +${amt} from your own buffers, below are minimum loan bounds for the remaining net gap`,
+      `自己バッファ +${amt} を差し引いた残余不足に対する最小融資解です`,
+      `자체 버퍼 +${amt} 차감 후 남은 순부족분의 최소 대출 해법입니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^分\s*(\d+)\s*期方案$/))) {
+    const [, n] = m;
+    const out: Quad = [`分 ${n} 期方案`, `${n}-Month Plan`, `${n}回分割プラン`, `${n}개월 플랜`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^该期数月供过重，继续加借仍会在\s*([\d-]+)\s*压穿防线$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `該期數月供過重，繼續加借仍會在 ${dt} 壓穿防線`,
+      `Monthly payments are too heavy — borrowing more still breaches on ${dt}`,
+      `月次返済が重すぎ、増額しても ${dt} に再び下回ります`,
+      `월 상환 부담이 커서 증액해도 ${dt}에 다시 방어선을 이탈합니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^真实融资通道\s*(\d+)$/))) {
+    const [, n] = m;
+    const out: Quad = [`真實融資通道 ${n}`, `Real Offer ${n}`, `実融資口 ${n}`, `실제 대출 ${n}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^折算真实年化\s*([\d.]+)%$/))) {
+    const [, r] = m;
+    const out: Quad = [`折算真實年化 ${r}%`, `True APR ${r}%`, `実質年率 ${r}%`, `실질 연이율 ${r}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^加权真实年化\s*([\d.]+)%$/))) {
+    const [, r] = m;
+    const out: Quad = [`加權真實年化 ${r}%`, `Weighted APR ${r}%`, `加重実質年率 ${r}%`, `가중 실질 연이율 ${r}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^满期总利息\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`滿期總利息 ${amt}`, `Full-term interest ${amt}`, `満期総利息 ${amt}`, `만기 총이자 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^备用金线\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`備用金線 ${amt}`, `Reserve line ${amt}`, `予備費ライン ${amt}`, `비상금 선 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^全程余额不穿底，但仍有\s*(\d+)\s*天动用备用金（备用差额\s+([^\u4e00-\u9fff]+)）$/))) {
+    const [, d, amt] = m;
+    const out: Quad = [
+      `全程餘額不穿底，但仍有 ${d} 天動用備用金（備用差額 ${amt}）`,
+      `Cash stays positive, dipping into reserve for ${d}d (shortfall ${amt})`,
+      `残高はプラス維持、予備費を ${d}日間使用（差額 ${amt}）`,
+      `잔액 흑자 유지, 비상금 ${d}일 사용 (부족분 ${amt})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^原有缺口日已缓解，但新增月供将在\s*([\d-]+)\s*把现金再次压穿斩杀线$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `原有缺口日已緩解，但新增月供將在 ${dt} 把現金再次壓穿斬殺線`,
+      `Initial gap heals, but added monthly payments breach the kill-line again on ${dt}`,
+      `当初の不足は解消されますが、追加返済により ${dt} に再ショートします`,
+      `초기 부족은 해소되나 추가 월 상환으로 ${dt}에 다시 킬라인을 이탈합니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^距硬斩杀线仍差\s+([^\u4e00-\u9fff]+)，可叠加公积金\/自有缓冲或新增第\s*2\s*笔通道$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `距硬斬殺線仍差 ${amt}，可疊加公積金/自有緩衝或新增第 2 筆通道`,
+      `Still ${amt} short of kill-line — combine Housing Fund / own assets or add a 2nd offer`,
+      `ショート線まであと ${amt} 不足。積立金等の併用または2口目追加を検討してください`,
+      `킬라인까지 ${amt} 부족 · 주택기금/자체 버퍼 결합 또는 2번째 조건 추가를 검토하세요`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^还差\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`還差 ${amt}`, `${amt} short`, `不足 ${amt}`, `${amt} 부족`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^预计省息\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`預計省息 ${amt}`, `Saves ${amt} interest`, `利息節約 ${amt}`, `이자 절감 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月\s*\(([\d-]+)\)\s*现金充裕后可提前结清，结清后全程仍守住备用金$/))) {
+    const [, n, ym] = m;
+    const out: Quad = [
+      `第 ${n} 月 (${ym}) 現金充裕後可提前結清，結清後全程仍守住備用金`,
+      `Settle early in Month ${n} (${ym}) once cashflow recovers — reserve stays intact afterwards`,
+      `${n}ヶ月目 (${ym}) に繰上完済すると、その後も全期間で予備費を維持できます`,
+      `${n}개월 (${ym}) 현금 회복 시 중도상환하면 이후에도 비상금 기준을 유지합니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^写入账本\s*\((\d+)\s*项\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`寫入帳本 (${n} 項)`, `Save to Ledger (${n})`, `帳簿に記録 (${n}件)`, `원장에 기록 (${n}건)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已加入「做\/不做」抉择\s*\((\d+)\s*项\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`已加入「做/不做」抉擇 (${n} 項)`, `Added ${n} Do/Skip choice(s)`, `選択分岐に ${n}件追加`, `실행/보류 선택에 ${n}건 추가`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已写入解危方案\s*\((\d+)\s*项\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`已寫入解危方案 (${n} 項)`, `Saved ${n} rescue item(s) to ledger`, `対策案 ${n}件を帳簿に反映`, `해소 방안 ${n}건을 원장에 기록함`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^\u4e00-\u9fff]+)\/月$/))) {
+    const [, amt] = m;
+    const out: Quad = [`${amt}/月`, `${amt}/mo`, `${amt}/月`, `${amt}/월`];
+    return out[idx];
+  }
+
+  // Quick Spend Safety Check & Unexpected Friction Buffer dynamic patterns
+  if ((m = trimmed.match(/^已计入每月\s*-([^\u4e00-\u9fff]+?)\s*现实浮动$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `已計入每月 -${amt} 現實浮動`,
+      `Includes -${amt}/mo unexpected buffer`,
+      `毎月 -${amt} の突発バッファを反映済`,
+      `매월 -${amt} 돌발 버퍼 반영됨`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^意外冗余\s*-([^\u4e00-\u9fff]+)\/月$/))) {
+    const [, amt] = m;
+    const out: Quad = [`意外冗餘 -${amt}/月`, `Buffer -${amt}/mo`, `突発 -${amt}/月`, `돌발 -${amt}/월`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^生活费\s*\+(\d+(?:\.\d+)?)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`生活費 +${pct}%`, `Living +${pct}%`, `生活費 +${pct}%`, `생활비 +${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^按生活费\s*\+(\d+(?:\.\d+)?)%\s*浮动$/))) {
+    const [, pct] = m;
+    const out: Quad = [`按生活費 +${pct}% 浮動`, `+${pct}% of living spend`, `生活費の +${pct}% 予備`, `생활비 +${pct}% 변동`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^不断流上限\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`不斷流上限 ${amt}`, `Solvent limit ${amt}`, `黒字上限 ${amt}`, `흑자 한도 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前全程最低可花\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`目前全程最低可花 ${amt}`, `Current min spendable ${amt}`, `現在の最低余剰 ${amt}`, `현재 최저 가용 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^延至\s*([\d-]+)\s*还卡$/))) {
+    const [, ym] = m;
+    const out: Quad = [`延至 ${ym} 還卡`, `Repays on ${ym}`, `${ym} 引落予定`, `${ym} 결제 예정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^分\s*(\d+)\s*期按月扣款$/))) {
+    const [, n] = m;
+    const out: Quad = [`分 ${n} 期按月扣款`, `Split into ${n} monthly payments`, `${n}回分割で毎月引落`, `${n}개월 분할 매월 출금`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^消费日\s*([\d-]+)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`消費日 ${dt}`, `Spend date ${dt}`, `支出日 ${dt}`, `소비일 ${dt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^首次穿底\s*([\d-]+)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`首次穿底 ${dt}`, `First deficit ${dt}`, `初回マイナス ${dt}`, `최초 적자 ${dt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^低于备用线\s*(\d+)\s*天$/))) {
+    const [, d] = m;
+    const out: Quad = [`低於備用線 ${d} 天`, `${d}d below reserve`, `予備費割れ ${d}日間`, `비상금 미달 ${d}일`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^恢复日\s*([\d-]+)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`恢復日 ${dt}`, `Recovers ${dt}`, `回復日 ${dt}`, `회복일 ${dt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^触发取现\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`觸發取現 ${amt}`, `Cash advance ${amt}`, `キャッシング ${amt}`, `현금서비스 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最低点\s*([\d-]+)\s*前后\s*(\d+)\s*天内叠加扣款$/))) {
+    const [, dt, days] = m;
+    const out: Quad = [
+      `最低點 ${dt} 前後 ${days} 天內疊加扣款`,
+      `Colliding outflows within ±${days}d of ${dt}`,
+      `最低日 ${dt} 前後${days}日間の重複支出`,
+      `최저일 ${dt} 전후 ${days}일 내 겹치는 출금`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最低点位于\s*([\d-]+)，前后\s*(\d+)\s*天无其它大额叠加扣款$/))) {
+    const [, dt, days] = m;
+    const out: Quad = [
+      `最低點位於 ${dt}，前後 ${days} 天無其它大額疊加扣款`,
+      `Lowest point on ${dt} — no other outflows within ±${days} days`,
+      `最低日は ${dt}（前後${days}日間に他の大口支出なし）`,
+      `최저일은 ${dt}이며 전후 ${days}일 내 다른 대형 출금 없음`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^分\s*(\d+)\s*期$/))) {
+    const [, n] = m;
+    const out: Quad = [`分 ${n} 期`, `${n}-Mo Split`, `${n}回分割`, `${n}개월 할부`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*期$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n}期`, `${n} mo`, `${n}回`, `${n}개월`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([\d-]+)\s*扣款$/))) {
+    const [, dt] = m;
+    const out: Quad = [`${dt} 扣款`, `Debits ${dt}`, `${dt} 引落`, `${dt} 출금`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([\d-]+)\s*还卡$/))) {
+    const [, ym] = m;
+    const out: Quad = [`${ym} 還卡`, `Repays ${ym}`, `${ym} 引落`, `${ym} 결제`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^约\s*([^\u4e00-\u9fff]+)\/月$/))) {
+    const [, amt] = m;
+    const out: Quad = [`約 ${amt}/月`, `~${amt}/mo`, `約 ${amt}/月`, `약 ${amt}/월`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^分\s*(\d+)\s*期（免息）$/))) {
+    const [, n] = m;
+    const out: Quad = [`分 ${n} 期（免息）`, `${n}-mo split (0% APR)`, `${n}回分割（無利息）`, `${n}개월 무이자 할부`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^分\s*(\d+)\s*期（年化\s*([\d.]+)%）$/))) {
+    const [, n, apr] = m;
+    const out: Quad = [`分 ${n} 期（年化 ${apr}%）`, `${n}-mo split (${apr}% APR)`, `${n}回分割（年率 ${apr}%）`, `${n}개월 할부 (연 ${apr}%)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^刷卡消费，([\d-]+)\s*还卡$/))) {
+    const [, ym] = m;
+    const out: Quad = [`刷卡消費，${ym} 還卡`, `Credit card, repays ${ym}`, `カード払・${ym}引落`, `카드 결제, ${ym} 상환`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已加入「做\/不做」抉择：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`已加入「做/不做」抉擇：${inner}`, `Added Do/Skip choice: ${inner}`, `選択分岐に追加：${inner}`, `실행/보류 선택에 추가: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已记入账本：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`已記入帳本：${inner}`, `Saved to ledger: ${inner}`, `帳簿に記録しました：${inner}`, `원장에 기록됨: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已固化为账本条目：(.+)$/))) {
+    const inner = translateText(m[1], lang);
+    const out: Quad = [`已固化為帳本項目：${inner}`, `Solidified into ledger: ${inner}`, `帳簿項目として確定：${inner}`, `원장 항목으로 고정됨: ${inner}`];
+    return out[idx];
+  }
+
+  // Branch factor labels: "做购车计划" / "不做购车计划" / "含年度绩效奖金" / "无年度绩效奖金"
+  if ((m = trimmed.match(/^(不做|做|含|无)([^\s].+)$/))) {
+    const [, flag, rest] = m;
+    const inner = translateText(rest, lang);
+    if (flag === '做') {
+      const out: Quad = [`做${inner}`, `Do ${inner}`, `${inner}する`, `${inner} 실행`];
+      return out[idx];
+    }
+    if (flag === '不做') {
+      const out: Quad = [`不做${inner}`, `Skip ${inner}`, `${inner}しない`, `${inner} 보류`];
+      return out[idx];
+    }
+    if (flag === '含') {
+      const out: Quad = [`含${inner}`, `With ${inner}`, `${inner}あり`, `${inner} 포함`];
+      return out[idx];
+    }
+    const out: Quad = [`無${inner}`, `No ${inner}`, `${inner}なし`, `${inner} 미포함`];
+    return out[idx];
+  }
+
+  return null;
+}
+
+function translateComposite(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): string {
+  const idx = LANG_INDEX[lang];
+
+  // If composed via standard separators (" · ", " → ", "｜"), translate each segment cleanly!
+  if (trimmed.includes(' · ')) {
+    return trimmed
+      .split(' · ')
+      .map((part) => translateText(part, lang))
+      .join(' · ');
+  }
+  if (trimmed.includes(' → ')) {
+    return trimmed
+      .split(' → ')
+      .map((part) => translateText(part, lang))
+      .join(' → ');
+  }
+  if (trimmed.includes('：') && !EXACT_PHRASES[trimmed]) {
+    const colonPos = trimmed.indexOf('：');
+    const left = trimmed.slice(0, colonPos);
+    const right = trimmed.slice(colonPos + 1);
+    const sep = lang === 'en-US' || lang === 'ko-KR' ? ': ' : '：';
+    return `${translateText(left, lang)}${sep}${translateText(right, lang)}`;
+  }
+
+  let out = trimmed;
+
+  // Convert compact 万 numbers first
+  out = out.replace(/([+-]?(?:NT\$|HK\$|[¥$€₩])?)([\d,.]+)万/g, (_, p, n) =>
+    formatCompactWan(p, n, lang),
+  );
+
+  // Convert "每月 D 日" / "每年 M 月 D 日" / "每年 M 月" / "每季 D 日"
+  out = out.replace(/每年\s*(\d+)\s*月\s*(\d+)\s*日/g, (_, mo, d) => {
+    const q: Quad = [`每年 ${mo} 月 ${d} 日`, `Yearly ${mo}/${d}`, `毎年${mo}月${d}日`, `매년 ${mo}월 ${d}일`];
+    return q[idx];
+  });
+  out = out.replace(/每年\s*(\d+)\s*月/g, (_, mo) => {
+    const q: Quad = [`每年 ${mo} 月`, `Yearly M${mo}`, `毎年${mo}月`, `매년 ${mo}월`];
+    return q[idx];
+  });
+  out = out.replace(/每月\s*(\d+)\s*[日号]/g, (_, d) => {
+    const q: Quad = [`每月 ${d} 日`, `Day ${d}`, `毎月${d}日`, `매월 ${d}일`];
+    return q[idx];
+  });
+  out = out.replace(/每季\s*(\d+)\s*日/g, (_, d) => {
+    const q: Quad = [`每季 ${d} 日`, `Quarterly Day ${d}`, `四半期${d}日`, `매분기 ${d}일`];
+    return q[idx];
+  });
+  out = out.replace(/第\s*(\d+)\s*月/g, (_, n) => {
+    const q: Quad = [`第 ${n} 月`, `M${n}`, `${n}ヶ月目`, `${n}개월`];
+    return q[idx];
+  });
+  out = out.replace(/剩\s*(\d+)\s*期/g, (_, n) => {
+    const q: Quad = [`剩 ${n} 期`, `${n} mo left`, `残${n}回`, `잔여 ${n}회`];
+    return q[idx];
+  });
+  out = out.replace(/分\s*(\d+)\s*笔(?:节点)?付款/g, (_, n) => {
+    const q: Quad = [`分 ${n} 筆付款`, `${n} split payments`, `${n}回分割払`, `${n}회 분할 결제`];
+    return q[idx];
+  });
+  out = out.replace(/(\d+)\s*阶段/g, (_, n) => {
+    const q: Quad = [`${n} 階段`, `${n} stages`, `${n}段階`, `${n}단계`];
+    return q[idx];
+  });
+  out = out.replace(/(\d+)\s*个月/g, (_, n) => {
+    const q: Quad = [`${n} 個月`, `${n} mo`, `${n}ヶ月`, `${n}개월`];
+    return q[idx];
+  });
+
+  // Apply longest-match financial lexicon replacement
+  if (/[\u4e00-\u9fff]/.test(out)) {
+    for (const [zh, quad] of LEXICON) {
+      if (out.includes(zh)) {
+        const rep = quad[idx];
+        out = out.split(zh).join(lang === 'en-US' ? ` ${rep} ` : rep);
+      }
+    }
+    if (lang === 'en-US') {
+      out = out
+        .replace(/\s{2,}/g, ' ')
+        .replace(/\s+([,.)%:：/])/g, '$1')
+        .replace(/([(（])\s+/g, '$1')
+        .replace(/\s*\/\s*(yr|mo|day)\b/g, '/$1')
+        .trim();
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Translates any UI text, placeholder, title, or dynamic engine label from zh-CN
+ * into zh-TW / en-US / ja-JP / ko-KR with zero greedy partial-match glitches.
+ */
+export function translateText(raw: string, lang: LangMode): string {
+  if (lang === 'zh-CN' || !raw) return raw;
+  const trimmed = raw.trim();
+  if (!trimmed) return raw;
+  // Fast exit if text has zero CJK characters
+  if (!/[\u4e00-\u9fff]/.test(trimmed)) return raw;
+
+  const lead = raw.slice(0, raw.indexOf(trimmed));
+  const trail = raw.slice(raw.indexOf(trimmed) + trimmed.length);
+  const idx = LANG_INDEX[lang];
+
+  // Layer 1: Exact curated phrase lookup
+  const exact = EXACT_PHRASES[trimmed];
+  if (exact) return `${lead}${exact[idx]}${trail}`;
+
+  // Layer 2: Structured non-greedy pattern matcher
+  const pat = translatePattern(trimmed, lang);
+  if (pat !== null) return `${lead}${pat}${trail}`;
+
+  // Traditional Chinese automatic character conversion for any remaining string
+  if (lang === 'zh-TW') {
+    return `${lead}${toTraditionalChinese(trimmed)}${trail}`;
+  }
+
+  // Layer 3: Composable segment & longest-match lexicon fallback
+  const comp = translateComposite(trimmed, lang);
+  return `${lead}${comp}${trail}`;
+}

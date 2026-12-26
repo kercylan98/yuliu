@@ -1,0 +1,809 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Baby,
+  Briefcase,
+  Car,
+  CheckCircle2,
+  Scale,
+  ShieldAlert,
+  Sparkles,
+  X,
+  Zap,
+} from 'lucide-react';
+import {
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  D,
+  addMonths,
+  evaluateDecisionSandbox,
+  toChartNumber,
+  type DecisionVerdict,
+  type Entry,
+  type Ledger,
+  type LifeDecisionSpec,
+  type PrePeriod,
+} from '@yuliu/shared';
+import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
+import { usePreferences } from '../../lib/preferences.js';
+import { MonthPicker } from '../common/DatePicker.js';
+
+interface DecisionSandboxModalProps {
+  ledger: Ledger;
+  prePeriod: PrePeriod;
+  entries: Entry[];
+  onApplyDecision: (verdict: DecisionVerdict) => void;
+  onClose: () => void;
+}
+
+type DecisionPresetKind = LifeDecisionSpec['kind'];
+
+const DECISION_TABS: Array<{
+  kind: DecisionPresetKind;
+  label: string;
+  short: string;
+  icon: typeof Car;
+}> = [
+  { kind: 'big_purchase', label: '买车 / 买房', short: '大额购置', icon: Car },
+  { kind: 'career_break', label: '裸辞 / 降薪', short: '职业变动', icon: Briefcase },
+  { kind: 'lump_sum_pk', label: '还贷 vs 投资', short: '闲钱 PK', icon: Scale },
+  { kind: 'family_event', label: '结婚 / 育儿', short: '家庭大事', icon: Baby },
+  { kind: 'black_swan_shock', label: '突发危机', short: '黑天鹅', icon: Zap },
+];
+
+export function DecisionSandboxModal({
+  ledger,
+  prePeriod,
+  entries,
+  onApplyDecision,
+  onClose,
+}: DecisionSandboxModalProps) {
+  const { resolvedTheme, tr } = usePreferences();
+  const isDark = resolvedTheme === 'dark';
+  const firstMonth = prePeriod.endDate.slice(0, 7);
+  const defaultActionMonth = addMonths(firstMonth, 3);
+
+  const [kind, setKind] = useState<DecisionPresetKind>('big_purchase');
+  const [chartMetric, setChartMetric] = useState<'networth' | 'cash'>('cash');
+
+  // Shared flexible inputs per decision preset (localized on open via active language!)
+  const [bpTitle, setBpTitle] = useState(() => tr('购买新能源车'));
+  const [bpMonth, setBpMonth] = useState(defaultActionMonth);
+  const [bpPrice, setBpPrice] = useState('200000');
+  const [bpDown, setBpDown] = useState('60000');
+  const [bpPeriods, setBpPeriods] = useState('36');
+  const [bpApr, setBpApr] = useState('3.5');
+
+  const [cbMonth, setCbMonth] = useState(defaultActionMonth);
+  const [cbMonths, setCbMonths] = useState('6');
+  const [cbRatio, setCbRatio] = useState('0');
+  const [cbCutLiving, setCbCutLiving] = useState('20');
+
+  const [pkMonth, setPkMonth] = useState(defaultActionMonth);
+  const [pkCash, setPkCash] = useState('100000');
+  const [pkInvRate, setPkInvRate] = useState('7.5');
+  const [pkDebtRate, setPkDebtRate] = useState('3.6');
+
+  const [famTitle, setFamTitle] = useState(() => tr('迎接新生命'));
+  const [famMonth, setFamMonth] = useState(addMonths(firstMonth, 6));
+  const [famInit, setFamInit] = useState('30000');
+  const [famMonthly, setFamMonthly] = useState('3500');
+  const [famDuration, setFamDuration] = useState('36');
+
+  const [shkMonth, setShkMonth] = useState(addMonths(firstMonth, 2));
+  const [shkExpense, setShkExpense] = useState('50000');
+  const [shkDrop, setShkDrop] = useState('-25');
+
+  const spec: LifeDecisionSpec = useMemo(() => {
+    if (kind === 'big_purchase') {
+      return {
+        kind: 'big_purchase',
+        title: bpTitle.trim() || '大额购置',
+        purchaseMonth: bpMonth,
+        totalPrice: bpPrice || '0',
+        downPayment: bpDown || '0',
+        loanPeriods: Math.max(0, Number(bpPeriods) || 0),
+        annualRatePct: bpApr || '0',
+      };
+    }
+    if (kind === 'career_break') {
+      const r = Math.max(0, Math.min(100, Number(cbRatio) || 0));
+      return {
+        kind: 'career_break',
+        title: r === 0 ? `裸辞休息 ${cbMonths} 个月` : `降薪至 ${r}%（${cbMonths} 个月）`,
+        startMonth: cbMonth,
+        durationMonths: Math.max(1, Number(cbMonths) || 1),
+        incomeRatioPct: r,
+        cutLivingPct: Math.max(0, Math.min(90, Number(cbCutLiving) || 0)),
+      };
+    }
+    if (kind === 'lump_sum_pk') {
+      return {
+        kind: 'lump_sum_pk',
+        title: '闲钱提前还贷 vs 复利投资',
+        actionMonth: pkMonth,
+        spareCash: pkCash || '0',
+        investReturnPct: pkInvRate || '7',
+        debtRatePct: pkDebtRate || '3.5',
+      };
+    }
+    if (kind === 'family_event') {
+      return {
+        kind: 'family_event',
+        title: famTitle.trim() || '家庭大事',
+        startMonth: famMonth,
+        initialCost: famInit || '0',
+        monthlyAddedCost: famMonthly || '0',
+        durationMonths: Math.max(1, Number(famDuration) || 12),
+      };
+    }
+    return {
+      kind: 'black_swan_shock',
+      title: '突发医疗/资产冲击',
+      shockMonth: shkMonth,
+      shockExpense: shkExpense || '0',
+      marketDropPct: shkDrop || '0',
+    };
+  }, [
+    kind,
+    bpTitle,
+    bpMonth,
+    bpPrice,
+    bpDown,
+    bpPeriods,
+    bpApr,
+    cbMonth,
+    cbMonths,
+    cbRatio,
+    cbCutLiving,
+    pkMonth,
+    pkCash,
+    pkInvRate,
+    pkDebtRate,
+    famTitle,
+    famMonth,
+    famInit,
+    famMonthly,
+    famDuration,
+    shkMonth,
+    shkExpense,
+    shkDrop,
+  ]);
+
+  const verdict = useMemo(
+    () => evaluateDecisionSandbox(ledger, prePeriod, entries, spec),
+    [ledger, prePeriod, entries, spec],
+  );
+
+  const chartData = useMemo(
+    () =>
+      verdict.overlaySeries.map((pt) => ({
+        shortLabel: pt.periodIndex === 0 ? '过渡' : `${pt.periodIndex}月`,
+        label: pt.label,
+        base: toChartNumber(chartMetric === 'cash' ? pt.baseCash : pt.baseNetWorth),
+        decision: toChartNumber(chartMetric === 'cash' ? pt.decisionCash : pt.decisionNetWorth),
+        alt: pt.altNetWorth ? toChartNumber(pt.altNetWorth) : undefined,
+      })),
+    [verdict.overlaySeries, chartMetric],
+  );
+
+  const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';
+  const axisColor = isDark ? '#71717A' : '#A1A1AA';
+
+  const toneStyles =
+    verdict.verdictTone === 'safe'
+      ? {
+          wrap: 'border-teal-200/80 bg-teal-50/70 text-teal-900 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200',
+          icon: CheckCircle2,
+          lineColor: isDark ? '#2DD4BF' : '#0F766E',
+        }
+      : verdict.verdictTone === 'caution'
+        ? {
+            wrap: 'border-amber-200/80 bg-amber-50/70 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
+            icon: AlertTriangle,
+            lineColor: isDark ? '#FBBF24' : '#D97706',
+          }
+        : {
+            wrap: 'border-rose-200/80 bg-rose-50/80 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200',
+            icon: ShieldAlert,
+            lineColor: isDark ? '#FB7185' : '#DC2626',
+          };
+  const ToneIcon = toneStyles.icon;
+
+  return (
+    <div
+      onClick={onClose}
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[920px] sm:rounded-2xl"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                人生重大决策沙盘 · 平行宇宙对比
+              </h3>
+              <p className="text-[11px] text-zinc-400">
+                在不动真实账本的前提下，1 秒测清任何重大决策对未来现金流与净资产的真实影响
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* 5 Preset Tabs */}
+        <div className="flex gap-1.5 overflow-x-auto border-b border-zinc-100 bg-zinc-50/70 px-5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/50">
+          {DECISION_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = kind === tab.kind;
+            return (
+              <button
+                key={tab.kind}
+                type="button"
+                onClick={() => {
+                  setKind(tab.kind);
+                  if (tab.kind === 'lump_sum_pk') setChartMetric('networth');
+                }}
+                className={`btn-press inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? 'bg-zinc-900 text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'bg-white text-zinc-600 ring-1 ring-zinc-200/80 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+          {/* Dynamic Inputs Panel */}
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+            {kind === 'big_purchase' && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+                <label className="col-span-2 block">
+                  <span className="text-[11px] text-zinc-500">购置项目</span>
+                  <input
+                    type="text"
+                    value={bpTitle}
+                    onChange={(e) => setBpTitle(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div className="block">
+                  <span className="text-[11px] text-zinc-500">购置月份</span>
+                  <MonthPicker
+                    size="sm"
+                    value={bpMonth}
+                    onChange={setBpMonth}
+                    className="mt-1 w-full"
+                  />
+                </div>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">总价 (¥)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={bpPrice}
+                    onChange={(e) => setBpPrice(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">首付 (¥ · 全款填总价)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={bpDown}
+                    onChange={(e) => setBpDown(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">贷(期)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={360}
+                      value={bpPeriods}
+                      onChange={(e) => setBpPeriods(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">利率%</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={bpApr}
+                      onChange={(e) => setBpApr(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {kind === 'career_break' && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="block">
+                  <span className="text-[11px] text-zinc-500">起始月份</span>
+                  <MonthPicker
+                    size="sm"
+                    value={cbMonth}
+                    onChange={setCbMonth}
+                    className="mt-1 w-full"
+                  />
+                </div>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">持续月数</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={cbMonths}
+                    onChange={(e) => setCbMonths(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">期间收入保留 % (0=裸辞)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={cbRatio}
+                    onChange={(e) => setCbRatio(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">非房租开支主动缩减 %</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={80}
+                    value={cbCutLiving}
+                    onChange={(e) => setCbCutLiving(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+            )}
+
+            {kind === 'lump_sum_pk' && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="block">
+                  <span className="text-[11px] text-zinc-500">操作月份</span>
+                  <MonthPicker
+                    size="sm"
+                    value={pkMonth}
+                    onChange={setPkMonth}
+                    className="mt-1 w-full"
+                  />
+                </div>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">可用闲钱金额 (¥)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={pkCash}
+                    onChange={(e) => setPkCash(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">方案 A：贷款利率 %</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={pkDebtRate}
+                    onChange={(e) => setPkDebtRate(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">方案 B：投资预期年化 %</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={pkInvRate}
+                    onChange={(e) => setPkInvRate(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+            )}
+
+            {kind === 'family_event' && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">事件名称</span>
+                  <input
+                    type="text"
+                    value={famTitle}
+                    onChange={(e) => setFamTitle(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div className="block">
+                  <span className="text-[11px] text-zinc-500">起始月份</span>
+                  <MonthPicker
+                    size="sm"
+                    value={famMonth}
+                    onChange={setFamMonth}
+                    className="mt-1 w-full"
+                  />
+                </div>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">初期一次性支出 (¥)</span>
+                  <input
+                    type="number"
+                    value={famInit}
+                    onChange={(e) => setFamInit(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">新增月度支出 (¥)</span>
+                  <input
+                    type="number"
+                    value={famMonthly}
+                    onChange={(e) => setFamMonthly(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">持续月数</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={240}
+                    value={famDuration}
+                    onChange={(e) => setFamDuration(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+            )}
+
+            {kind === 'black_swan_shock' && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="block">
+                  <span className="text-[11px] text-zinc-500">突发月份</span>
+                  <MonthPicker
+                    size="sm"
+                    value={shkMonth}
+                    onChange={setShkMonth}
+                    className="mt-1 w-full"
+                  />
+                </div>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">突发大额现金支出 (¥)</span>
+                  <input
+                    type="number"
+                    value={shkExpense}
+                    onChange={(e) => setShkExpense(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-zinc-500">同步投资市场暴跌 (%)</span>
+                  <input
+                    type="number"
+                    step="5"
+                    value={shkDrop}
+                    onChange={(e) => setShkDrop(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Cold, Factual Verdict Banner */}
+          <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 ${toneStyles.wrap}`}>
+            <div className="flex items-center gap-2 font-semibold">
+              <ToneIcon className="h-4 w-4 shrink-0" />
+              <span>{verdict.headline}</span>
+            </div>
+            {verdict.goalMonthsDelta !== null && verdict.goalMonthsDelta !== 0 && (
+              <span className="rounded-full bg-white/75 px-2.5 py-0.5 text-[11px] font-bold text-zinc-900 tabular-nums dark:bg-zinc-900/70 dark:text-zinc-100">
+                投资目标{verdict.goalMonthsDelta > 0 ? `推迟 ${verdict.goalMonthsDelta} 个月` : `提前 ${Math.abs(verdict.goalMonthsDelta)} 个月`}
+              </span>
+            )}
+          </div>
+
+          {/* PK Head-to-Head Card when in lump_sum_pk mode */}
+          {verdict.pkComparison && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div
+                className={`rounded-xl border p-3.5 tabular-nums ${
+                  verdict.pkComparison.winner === 'A'
+                    ? 'border-teal-300 bg-teal-50/50 dark:border-teal-500/40 dark:bg-teal-500/10'
+                    : 'border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900/60'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    {verdict.pkComparison.optionALabel}
+                  </span>
+                  {verdict.pkComparison.winner === 'A' && (
+                    <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {`领先 +${fmtCompactMoney(verdict.pkComparison.winnerAdvantage)}`}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 text-base font-bold text-zinc-900 dark:text-zinc-50">
+                  {`期末净资产 ${fmtMoney(verdict.pkComparison.optionAFinalNetWorth)}`}
+                </div>
+                <div className="mt-0.5 text-[11px] text-zinc-400">
+                  {`全程最低可花 ${fmtMoney(verdict.pkComparison.optionAMinAvail)}`}
+                </div>
+              </div>
+
+              <div
+                className={`rounded-xl border p-3.5 tabular-nums ${
+                  verdict.pkComparison.winner === 'B'
+                    ? 'border-violet-300 bg-violet-50/50 dark:border-violet-500/40 dark:bg-violet-500/10'
+                    : 'border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900/60'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    {verdict.pkComparison.optionBLabel}
+                  </span>
+                  {verdict.pkComparison.winner === 'B' && (
+                    <span className="rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {`领先 +${fmtCompactMoney(verdict.pkComparison.winnerAdvantage)}`}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 text-base font-bold text-zinc-900 dark:text-zinc-50">
+                  {`期末净资产 ${fmtMoney(verdict.pkComparison.optionBFinalNetWorth)}`}
+                </div>
+                <div className="mt-0.5 text-[11px] text-zinc-400">
+                  {`全程最低可花 ${fmtMoney(verdict.pkComparison.optionBMinAvail)}`}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 3-Metric Delta Strip */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 tabular-nums">
+            <div className="rounded-xl border border-zinc-200/80 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div className="text-[11px] text-zinc-400">最低可花余额（斩杀线）</div>
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  {fmtMoney(verdict.minAvailAfter)}
+                </span>
+                <span
+                  className={`text-[11px] font-semibold ${
+                    D(verdict.minAvailDelta).gte(0)
+                      ? 'text-teal-700 dark:text-teal-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {fmtDelta(verdict.minAvailDelta)}
+                </span>
+              </div>
+              <div className="mt-0.5 text-[10px] text-zinc-400">
+                {`原轨迹 ${fmtMoney(verdict.minAvailBefore)}`}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200/80 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div className="text-[11px] text-zinc-400">期末总净资产</div>
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  {fmtMoney(verdict.finalNetWorthAfter)}
+                </span>
+                <span
+                  className={`text-[11px] font-semibold ${
+                    D(verdict.finalNetWorthDelta).gte(0)
+                      ? 'text-teal-700 dark:text-teal-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {fmtDelta(verdict.finalNetWorthDelta)}
+                </span>
+              </div>
+              <div className="mt-0.5 text-[10px] text-zinc-400">
+                {`原轨迹 ${fmtMoney(verdict.finalNetWorthBefore)}`}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200/80 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div className="text-[11px] text-zinc-400">资金链穿底检测</div>
+              <div className="mt-1 text-sm font-bold">
+                {verdict.breachesZeroAfter ? (
+                  <span className="text-rose-600 dark:text-rose-400">
+                    {`⚠️ ${verdict.firstBreachDateAfter} 穿底`}
+                  </span>
+                ) : (
+                  <span className="text-teal-700 dark:text-teal-400">全程不穿底</span>
+                )}
+              </div>
+              <div className="mt-0.5 text-[10px] text-zinc-400">
+                {`推演周期 ${ledger.horizonMonths} 个月`}
+              </div>
+            </div>
+          </div>
+
+          {/* Parallel-Universe Overlay Chart */}
+          <div className="rounded-xl border border-zinc-200/80 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950/60">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3 text-[11px] text-zinc-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-[2px] w-3.5 border-t-2 border-dashed border-zinc-400" />
+                  原轨迹
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-200">
+                  <span
+                    className="h-[2.5px] w-3.5 rounded-full"
+                    style={{ backgroundColor: kind === 'lump_sum_pk' ? '#8b5cf6' : toneStyles.lineColor }}
+                  />
+                  {kind === 'lump_sum_pk' ? '方案 B（投资）' : '决策后轨迹'}
+                </span>
+                {kind === 'lump_sum_pk' && (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-400">
+                    <span className="h-[2px] w-3.5 rounded-full bg-teal-500" />
+                    方案 A（还贷）
+                  </span>
+                )}
+              </div>
+
+              <div className="flex rounded-lg bg-zinc-100 p-0.5 text-[11px] dark:bg-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setChartMetric('cash')}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${
+                    chartMetric === 'cash'
+                      ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-700 dark:text-zinc-100'
+                      : 'text-zinc-500'
+                  }`}
+                >
+                  现金余额
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMetric('networth')}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${
+                    chartMetric === 'networth'
+                      ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-700 dark:text-zinc-100'
+                      : 'text-zinc-500'
+                  }`}
+                >
+                  总净资产
+                </button>
+              </div>
+            </div>
+
+            <div className="h-[240px] w-full">
+              <ResponsiveContainer>
+                <ComposedChart data={chartData} margin={{ top: 10, right: 14, left: 0, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="2 4" stroke={gridStroke} vertical={false} />
+                  <XAxis
+                    dataKey="shortLabel"
+                    minTickGap={28}
+                    interval="preserveStartEnd"
+                    tick={{ fontSize: 10, fill: axisColor }}
+                    tickLine={false}
+                    axisLine={{ stroke: gridStroke }}
+                  />
+                  <YAxis
+                    tickFormatter={(v) => fmtCompactMoney(v)}
+                    tick={{ fontSize: 10, fill: axisColor }}
+                    tickLine={false}
+                    axisLine={false}
+                    width={62}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload || !payload.length) return null;
+                      const pt = payload[0].payload as (typeof chartData)[number];
+                      return (
+                        <div className="surface-elevated rounded-xl p-2.5 text-[11px] tabular-nums space-y-1">
+                          <div className="font-semibold text-zinc-900 dark:text-zinc-100">{pt.label}</div>
+                          <div className="flex justify-between gap-4 text-zinc-400">
+                            <span>原轨迹</span>
+                            <span>{fmtMoney(pt.base)}</span>
+                          </div>
+                          <div className="flex justify-between gap-4 font-bold text-zinc-900 dark:text-zinc-50">
+                            <span>{kind === 'lump_sum_pk' ? '方案 B (投资)' : '决策后'}</span>
+                            <span>{fmtMoney(pt.decision)}</span>
+                          </div>
+                          {pt.alt !== undefined && (
+                            <div className="flex justify-between gap-4 font-semibold text-teal-700 dark:text-teal-400">
+                              <span>方案 A (还贷)</span>
+                              <span>{fmtMoney(pt.alt)}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="base"
+                    stroke={isDark ? '#71717A' : '#A1A1AA'}
+                    strokeWidth={1.7}
+                    strokeDasharray="5 4"
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                  {kind === 'lump_sum_pk' && (
+                    <Line
+                      type="monotone"
+                      dataKey="alt"
+                      stroke={isDark ? '#2DD4BF' : '#0F766E'}
+                      strokeWidth={2}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  )}
+                  <Line
+                    type="monotone"
+                    dataKey="decision"
+                    stroke={kind === 'lump_sum_pk' ? '#8B5CF6' : toneStyles.lineColor}
+                    strokeWidth={2.4}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between gap-2 border-t border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+          <span className="hidden text-[11px] text-zinc-400 sm:inline">
+            写入后仍支持 Ctrl+Z 一键撤销
+          </span>
+          <div className="flex w-full justify-end gap-2 sm:w-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-press rounded-xl px-4 py-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              仅测算，不改动账本
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onApplyDecision(verdict);
+                onClose();
+              }}
+              className="btn-press rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+            >
+              正式写入我的账本
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

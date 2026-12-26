@@ -1,0 +1,1810 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  Dice5,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+  Flame,
+  GitBranch,
+  ImageDown,
+  LifeBuoy,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  TrendingUp,
+  Umbrella,
+  User,
+  Zap,
+} from 'lucide-react';
+import {
+  D,
+  analyzeKillLineAndRescue,
+  applyUnexpectedBufferToEntries,
+  calculateCashflow,
+  computeAutoKillLine,
+  computeFinancingMonthlyPayment,
+  computeInvestmentRates,
+  deflateByInflation,
+  diffDays,
+  formatAmountStagesSummary,
+  formatRateStagesSummary,
+  getDayView,
+  getEffectiveRecurringAmount,
+  resolveEntryBranchMode,
+  type Entry,
+  type EntryKind,
+  type FinancingPayload,
+  type FullRunResponse,
+  type IncomePayload,
+  type InvestmentPayload,
+  type Ledger,
+  type LifeTemplateMeta,
+  type LiabilityPayload,
+  type MonthlyView,
+  type OneoffPayload,
+  type PrePeriod,
+  type ProbabilityBranchReport,
+  type RecurringPayload,
+  type ReservePayload,
+  type RunRecord,
+  type UnexpectedBufferConfig,
+} from '@yuliu/shared';
+import type { ShareableLedgerBundle } from '../../lib/compress.js';
+import { ENTRY_KIND_META, FLOW_TYPE_META, fmtDelta, fmtMoney } from '../../lib/format.js';
+import type { StoredLedgerData } from '../../lib/localStore.js';
+import { usePreferences } from '../../lib/preferences.js';
+import { MiniSparkline } from '../charts/MiniSparkline.js';
+import {
+  ExpenseBreakdownChart,
+  MonthlyCashflowBarChart,
+  NetWorthWealthChart,
+} from '../charts/MultiDimCharts.js';
+import { ChangeDiffBanner, IdentityPill } from '../common/Badges.js';
+import { BrandMark } from '../common/BrandMark.js';
+import { Money } from '../common/Money.js';
+import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
+import { SegmentedTabs } from '../common/SegmentedTabs.js';
+import { Select } from '../common/Select.js';
+import { EntryEditor, PrePeriodEditor } from '../ledger/EntryEditorDrawer.js';
+import { MonthDrilldownModal } from '../modals/MonthDrilldownModal.js';
+import type { ModalTab } from '../views/AssumptionsAndRunsModal.js';
+import { PersonalView } from '../views/PersonalView.js';
+
+type MobileTab = 'overview' | 'ledger' | 'timeline' | 'profile';
+
+interface MobileAppProps {
+  ledgers: Ledger[];
+  allLedgerData?: StoredLedgerData[];
+  ledger: Ledger;
+  prePeriod: PrePeriod;
+  entries: Entry[];
+  runData: FullRunResponse;
+  runs: RunRecord[];
+  probabilityReport: ProbabilityBranchReport;
+  exportableBundle: ShareableLedgerBundle | null;
+  backupStatus?: { needsBackup: boolean; overdue: boolean; lastBackupAt: string | null };
+  onMarkBackedUp?: () => void;
+  onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
+  isPreviewMode?: boolean;
+  strictReadOnly?: boolean;
+  onSavePreview?: () => void;
+  onExitPreview?: () => void;
+  onExportExcel?: () => void;
+  onExportPdf?: () => void;
+  onExportReadOnlyHtml?: () => void;
+  lastCreated?: { entryId: string; kind: EntryKind; name: string; ts: number } | null;
+  showDiffBanner: boolean;
+  onDismissDiffBanner: () => void;
+  onSwitchLedger: (id: string) => void;
+  onCreateLedger: (input: {
+    name: string;
+    startDate: string;
+    startingCash: string;
+    paydayDay: number;
+    reserveAmount?: string;
+    horizonMonths?: number;
+  }) => void;
+  onRenameLedger: (id: string, name: string) => void;
+  onDeleteLedger: (id: string) => void;
+  onLoadDemo: () => void;
+  onLoadTemplate?: (templateId: LifeTemplateMeta['id']) => void;
+  onImportBundle: (bundle: ShareableLedgerBundle, mode: 'new' | 'replace') => void;
+  onUpdateLedger: (patch: Partial<Ledger>) => void;
+  onUpdatePrePeriod: (patch: Partial<PrePeriod>) => void;
+  onUpdateReserve: (amount: string, checkFrom?: string) => void;
+  onUpdateEntry: (
+    entryId: string,
+    patch: Partial<Omit<Entry, 'payload'>> & { payload?: Record<string, unknown> },
+    immediate?: boolean,
+  ) => void;
+  onCloneEntry: (entry: Entry) => void;
+  onDeleteEntry: (entry: Entry) => void;
+  onOpenNewEntry: (kind: EntryKind) => void;
+  onOpenQuickSpendCheck?: () => void;
+  onOpenKillLineRescue?: () => void;
+  onSolidifyUnexpectedBuffer?: (
+    entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
+  ) => void;
+  onOpenDecisionSandbox?: () => void;
+  onOpenStressCheckup?: () => void;
+  onOpenQuickCommand?: (tab?: 'nlp' | 'csv') => void;
+  onOpenCheckIn?: () => void;
+  onOpenPoster?: () => void;
+  onOpenModal: (tab: ModalTab) => void;
+  onRollbackRun: (runId: string) => void;
+  onClearAllData: () => void;
+}
+
+function getEntryAmountDisplay(entry: Entry): string {
+  if (entry.kind === 'income') {
+    const p = entry.payload as IncomePayload;
+    return fmtMoney(p.amount, true);
+  }
+  if (entry.kind === 'recurring') {
+    const p = entry.payload as RecurringPayload;
+    return `-${fmtMoney(getEffectiveRecurringAmount(p).toFixed(2))}`;
+  }
+  if (entry.kind === 'liability') {
+    const p = entry.payload as LiabilityPayload;
+    return `-${fmtMoney(p.monthly)}`;
+  }
+  if (entry.kind === 'oneoff') {
+    const p = entry.payload as OneoffPayload;
+    return `-${fmtMoney(p.amount)}`;
+  }
+  if (entry.kind === 'financing') {
+    const p = entry.payload as FinancingPayload;
+    return fmtMoney(p.principal, true);
+  }
+  if (entry.kind === 'investment') {
+    const p = entry.payload as InvestmentPayload;
+    return `${fmtMoney(p.amount)}/${p.frequency === 'yearly' ? '年' : '月'}`;
+  }
+  return fmtMoney((entry.payload as ReservePayload).amount);
+}
+
+function getEntrySubtitle(entry: Entry): string {
+  if (entry.kind === 'income') {
+    const p = entry.payload as IncomePayload;
+    const st = formatAmountStagesSummary(p.amountStages, p.growthStages);
+    if (p.frequency === 'once') return `${p.date ?? ''} 单次`;
+    const f = p.frequency === 'yearly' ? `每年${p.payMonth ?? 12}月` : p.frequency === 'quarterly' ? '每季' : '每月';
+    return `${f} ${p.dayOfMonth ?? 5} 日入账${st ? ` · ${st}` : ''}`;
+  }
+  if (entry.kind === 'recurring') {
+    const p = entry.payload as RecurringPayload;
+    const st = formatAmountStagesSummary(p.amountStages, p.growthStages);
+    const f = p.frequency === 'yearly' ? `每年${p.chargeMonth ?? 1}月` : p.frequency === 'quarterly' ? '每季' : '每月';
+    return `${f} ${p.dayOfMonth ?? 5} 日扣款${st ? ` · ${st}` : p.adjustWithInflation ? ' · 通胀联动' : ''}`;
+  }
+  if (entry.kind === 'liability') {
+    const p = entry.payload as LiabilityPayload;
+    const prep = p.prepayments?.length ? ` · ${p.prepayments.length}次提前还本` : '';
+    return `剩 ${p.remainingPeriods ?? 0} 期 · 每月 ${p.dayOfMonth ?? 5} 日${prep}`;
+  }
+  if (entry.kind === 'oneoff') {
+    const p = entry.payload as OneoffPayload;
+    const ms = p.milestones?.length ? `分 ${p.milestones.length} 笔付款` : p.date;
+    return `${ms}${p.useCreditCard ? ` · 刷卡 (${p.creditCardRepayMonth || '下月'} 还)` : ' · 现金'}`;
+  }
+  if (entry.kind === 'financing') {
+    const p = entry.payload as FinancingPayload;
+    return `月供 ${fmtMoney(computeFinancingMonthlyPayment(p).toFixed(2))} · ${p.periods ?? 0} 期${p.plannedSettlementMonth ? ` · ${p.plannedSettlementMonth}结清` : ''}`;
+  }
+  if (entry.kind === 'investment') {
+    const p = entry.payload as InvestmentPayload;
+    const st = formatRateStagesSummary(p.returnStages);
+    const cs = formatAmountStagesSummary(p.contributionStages);
+    const r = computeInvestmentRates(p.returnRate, p.returnRatePeriod ?? 'annual');
+    return `${cs ? `投入 ${cs} · ` : ''}${
+      st ? `收益 ${st}` : `年化 ${r.effectiveAnnualRatePct}%`
+    }${p.targetAmount ? ` · 目标 ${fmtMoney(p.targetAmount)}` : ''}`;
+  }
+  return '';
+}
+
+export function MobileApp({
+  ledgers,
+  allLedgerData,
+  ledger,
+  prePeriod,
+  entries,
+  runData,
+  runs,
+  probabilityReport,
+  exportableBundle,
+  backupStatus,
+  onMarkBackedUp,
+  onPreviewBundle,
+  isPreviewMode = false,
+  strictReadOnly = false,
+  onSavePreview,
+  onExitPreview,
+  onExportExcel,
+  onExportPdf,
+  onExportReadOnlyHtml,
+  lastCreated,
+  showDiffBanner,
+  onDismissDiffBanner,
+  onSwitchLedger,
+  onCreateLedger,
+  onRenameLedger,
+  onDeleteLedger,
+  onLoadDemo,
+  onLoadTemplate,
+  onImportBundle,
+  onUpdateLedger,
+  onUpdatePrePeriod,
+  onUpdateReserve,
+  onUpdateEntry,
+  onCloneEntry,
+  onDeleteEntry,
+  onOpenNewEntry,
+  onOpenQuickSpendCheck,
+  onOpenKillLineRescue,
+  onSolidifyUnexpectedBuffer,
+  onOpenDecisionSandbox,
+  onOpenStressCheckup,
+  onOpenQuickCommand,
+  onOpenCheckIn,
+  onOpenPoster,
+  onOpenModal,
+  onRollbackRun,
+  onClearAllData,
+}: MobileAppProps) {
+  const [tab, setTab] = useState<MobileTab>('overview');
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [editingPre, setEditingPre] = useState(false);
+  const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
+  const [ledgerFilter, setLedgerFilter] = useState<'all' | Exclude<EntryKind, 'reserve'>>('all');
+  const [selectedTimelineDate, setSelectedTimelineDate] = useState<string | null>(null);
+  const [drilldownPeriod, setDrilldownPeriod] = useState<number | null>(null);
+  const [mobileChartMode, setMobileChartMode] = useState<'balance' | 'networth' | 'cashflow' | 'breakdown'>('balance');
+  const [showMobileUnexpected, setShowMobileUnexpected] = useState(false);
+  const [readOnlyUnexpected, setReadOnlyUnexpected] = useState<UnexpectedBufferConfig>({
+    enabled: false,
+    mode: 'pct_living',
+    fixedAmount: '500',
+    pctOfLiving: '15',
+    dayOfMonth: 28,
+  });
+  const { prefs, updatePrefs } = usePreferences();
+  const infOn = prefs.inflationEnabled;
+  const infRate = prefs.inflationRatePct || '2.5';
+
+  // When a new entry is saved on Mobile, immediately ensure it is visible (never hidden by a stale filter!)
+  useEffect(() => {
+    if (!lastCreated) return;
+    if (ledgerFilter !== 'all' && ledgerFilter !== lastCreated.kind) {
+      setLedgerFilter('all');
+    }
+  }, [lastCreated]);
+
+  const { run, monthlyViews, events, columns } = runData;
+  const { summary } = run;
+  const invSummary = summary.investmentSummary;
+  const hasInvestments = Boolean(invSummary?.hasInvestments);
+  const nextTp = summary.turningPoints[0] ?? null;
+
+  const mobileChartViews = useMemo<MonthlyView[]>(() => {
+    if (!infOn) return monthlyViews;
+    return monthlyViews.map((mv) => {
+      const m = mv.periodIndex;
+      const d = (v: string | undefined) => deflateByInflation(v ?? '0', m, infRate);
+      return {
+        ...mv,
+        ownInflowTotal: d(mv.ownInflowTotal),
+        financingInflowTotal: d(mv.financingInflowTotal),
+        totalInflow: d(mv.totalInflow),
+        totalOutflow: d(mv.totalOutflow),
+        ownNetCashflow: d(mv.ownNetCashflow),
+        closingBalance: d(mv.closingBalance),
+        availableBuffer: d(mv.availableBuffer),
+        endingInvestmentPrincipal: d(mv.endingInvestmentPrincipal),
+        endingInvestmentBalance: d(mv.endingInvestmentBalance),
+        endingInvestmentGain: d(mv.endingInvestmentGain),
+        endingNetWorth: d(mv.endingNetWorth ?? mv.closingBalance),
+        outflowByColumn: Object.fromEntries(
+          Object.entries(mv.outflowByColumn).map(([k, v]) => [k, d(v)]),
+        ),
+      };
+    });
+  }, [monthlyViews, infOn, infRate]);
+  const preDays = Math.max(1, diffDays(prePeriod.startDate, prePeriod.endDate));
+  const currentAvail = D(ledger.startingCash).minus(D(summary.reserveAmount));
+  const displayMin = probabilityReport.hasBranches
+    ? probabilityReport.expectedMinAvailableBuffer
+    : summary.globalMinAvailableBuffer;
+  const isBufferSafe = D(displayMin).gte(0);
+  const mobileAutoKill = useMemo(
+    () => computeAutoKillLine(entries, monthlyViews, ledger.liquidityPool),
+    [entries, monthlyViews, ledger.liquidityPool],
+  );
+  const mobileHitsKillLine =
+    D(summary.globalMinBalance).lt(D(mobileAutoKill.killLineAmount).minus('0.005')) ||
+    summary.firstNegativeDate !== null;
+  const firstMonthKey = prePeriod.endDate.slice(0, 7);
+
+  const reserveEntry = entries.find((e) => e.kind === 'reserve' && e.isActive) ?? null;
+  const cashflowEntries = useMemo(
+    () => entries.filter((e) => e.kind !== 'reserve'),
+    [entries],
+  );
+
+  const countByKind = useMemo(() => {
+    const m: Record<string, number> = { all: cashflowEntries.length };
+    for (const e of cashflowEntries) {
+      m[e.kind] = (m[e.kind] ?? 0) + 1;
+    }
+    return m;
+  }, [cashflowEntries]);
+
+  const filteredMobileEntries = useMemo(
+    () =>
+      ledgerFilter === 'all'
+        ? cashflowEntries
+        : cashflowEntries.filter((e) => e.kind === ledgerFilter),
+    [cashflowEntries, ledgerFilter],
+  );
+
+  const editingEntry = editingEntryId
+    ? entries.find((e) => e.id === editingEntryId) ?? null
+    : null;
+
+  const isReadOnly = isPreviewMode || strictReadOnly;
+
+  const activeUnexpectedCfg: UnexpectedBufferConfig = isReadOnly
+    ? readOnlyUnexpected
+    : ledger.unexpectedBuffer ?? {
+        enabled: false,
+        mode: 'pct_living',
+        fixedAmount: '500',
+        pctOfLiving: '15',
+        dayOfMonth: 28,
+      };
+
+  const commitMobileUnexpected = (patch: Partial<UnexpectedBufferConfig>) => {
+    const next: UnexpectedBufferConfig = { ...activeUnexpectedCfg, ...patch };
+    if (isReadOnly) {
+      setReadOnlyUnexpected(next);
+    } else {
+      onUpdateLedger({ unexpectedBuffer: next });
+    }
+  };
+
+  const mobileUnexpected = useMemo(() => {
+    const applied = applyUnexpectedBufferToEntries(ledger, entries, activeUnexpectedCfg);
+    if (!activeUnexpectedCfg.enabled || D(applied.monthlyAmount).lte(0)) {
+      return {
+        active: false,
+        monthlyAmount: applied.monthlyAmount,
+        livingBaseAmount: applied.livingBaseAmount,
+        syntheticEntry: applied.syntheticEntry,
+        views: null as MonthlyView[] | null,
+        minAvailAfter: summary.globalMinAvailableBuffer,
+      };
+    }
+    const calc = calculateCashflow(ledger, prePeriod, applied.entries);
+    const views = infOn
+      ? calc.monthlyViews.map((mv) => ({
+          ...mv,
+          closingBalance: deflateByInflation(mv.closingBalance, mv.periodIndex, infRate),
+        }))
+      : calc.monthlyViews;
+    return {
+      active: true,
+      monthlyAmount: applied.monthlyAmount,
+      livingBaseAmount: applied.livingBaseAmount,
+      syntheticEntry: applied.syntheticEntry,
+      views,
+      minAvailAfter: calc.summary.globalMinAvailableBuffer,
+    };
+  }, [ledger, prePeriod, entries, activeUnexpectedCfg, infOn, infRate, summary.globalMinAvailableBuffer]);
+
+  const mobileOwnPoolViews = useMemo<MonthlyView[] | null>(() => {
+    const pool = ledger.liquidityPool;
+    if (!pool) return null;
+    const hasActiveOwn =
+      (pool.housingFund?.enabled && D(pool.housingFund.withdrawableBalance || '0').gt(0)) ||
+      Boolean(pool.liquidAssets?.some((a) => a.enabled && D(a.amount || '0').gt(0))) ||
+      Boolean(pool.pauseDcaDuringShortfall);
+    if (!hasActiveOwn) return null;
+    const res = analyzeKillLineAndRescue(ledger, prePeriod, entries, {
+      pool,
+      idealPeriods: [],
+      realOffers: [],
+      baseCalc: {
+        paramsHash: run.paramsHash,
+        columns,
+        events,
+        monthlyViews,
+        identityCheck: run.identityCheck,
+        summary,
+      },
+    });
+    if (!res.ownBuffer.activated || D(res.ownBuffer.totalCashFreed).lte(0)) return null;
+    return infOn
+      ? res.ownBuffer.calcAfterBuffer.monthlyViews.map((mv) => ({
+          ...mv,
+          closingBalance: deflateByInflation(mv.closingBalance, mv.periodIndex, infRate),
+        }))
+      : res.ownBuffer.calcAfterBuffer.monthlyViews;
+  }, [ledger, prePeriod, entries, run, columns, events, monthlyViews, summary, infOn, infRate]);
+  const probEntries = useMemo(
+    () =>
+      cashflowEntries.filter(
+        (e) => e.isActive && resolveEntryBranchMode(e) === 'probability',
+      ),
+    [cashflowEntries],
+  );
+
+  const timelineGroups = useMemo(() => {
+    const map = new Map<string, typeof events>();
+    for (const ev of events) {
+      const list = map.get(ev.date) ?? [];
+      list.push(ev);
+      map.set(ev.date, list);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [events]);
+
+  const selectedDayView = useMemo(() => {
+    if (!selectedTimelineDate) return null;
+    return getDayView(
+      {
+        paramsHash: run.paramsHash,
+        columns,
+        events,
+        monthlyViews,
+        identityCheck: run.identityCheck,
+        summary,
+      },
+      selectedTimelineDate,
+    );
+  }, [selectedTimelineDate, run, columns, events, monthlyViews, summary]);
+
+  const tabTitle =
+    tab === 'overview'
+      ? ledger.name
+      : tab === 'ledger'
+        ? '收支账本'
+        : tab === 'timeline'
+          ? '每日流水'
+          : '我的与设置';
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[var(--canvas)] pb-24">
+      {/* Spacious Native-Feel Mobile Top Header */}
+      <header className="sticky top-0 z-30 border-b border-zinc-200/75 bg-white/92 px-4 py-3 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/92">
+        <div className="flex min-h-[36px] items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark size="md" />
+            <h1 className="truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              {tabTitle}
+            </h1>
+          </div>
+
+          {strictReadOnly ? (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onExportExcel && (
+                <button
+                  type="button"
+                  onClick={onExportExcel}
+                  className="btn-press inline-flex h-9 items-center gap-1 rounded-xl bg-zinc-900 px-2.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  <span>Excel</span>
+                </button>
+              )}
+              {onExportPdf && (
+                <button
+                  type="button"
+                  onClick={onExportPdf}
+                  className="btn-press inline-flex h-9 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                >
+                  <FileText className="h-3.5 w-3.5 text-rose-600" />
+                  <span>PDF</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            tab !== 'profile' &&
+            !isPreviewMode && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenNewEntry(tab === 'ledger' && ledgerFilter !== 'all' ? ledgerFilter : 'oneoff')
+                }
+                className="btn-press inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                <Plus className="h-4 w-4" />
+                <span>记一笔</span>
+              </button>
+            )
+          )}
+        </div>
+
+        {strictReadOnly ? (
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-900 dark:bg-teal-500/15 dark:text-teal-200">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Eye className="h-3.5 w-3.5" />
+              <span>只读展示页面 · 不含编辑功能</span>
+            </span>
+          </div>
+        ) : isPreviewMode ? (
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-900 dark:bg-teal-500/15 dark:text-teal-200">
+            <span className="truncate font-medium">只读预览模式</span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onSavePreview && (
+                <button
+                  type="button"
+                  onClick={onSavePreview}
+                  className="btn-press rounded-lg bg-teal-600 px-2.5 py-1 font-semibold text-white"
+                >
+                  导入保存
+                </button>
+              )}
+              {onExitPreview && (
+                <button
+                  type="button"
+                  onClick={onExitPreview}
+                  className="btn-press rounded-lg bg-white px-2.5 py-1 font-medium text-teal-800 dark:bg-zinc-900 dark:text-teal-300"
+                >
+                  退出
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </header>
+
+      <main className="flex-1 space-y-4 px-4 pt-4">
+        {/* Mobile Change Notification Banner (opens popup bottom-sheet modal for details!) */}
+        {tab !== 'profile' &&
+          showDiffBanner &&
+          run.changeSummary &&
+          run.changeSummary.hasChanges && (
+            <ChangeDiffBanner
+              changeSummary={run.changeSummary}
+              triggerNote={run.triggerNote}
+              actionLabel={tab !== 'ledger' && lastCreated ? '去账本看' : undefined}
+              onAction={tab !== 'ledger' && lastCreated ? () => setTab('ledger') : undefined}
+              onRollback={onRollbackRun}
+              onDismiss={onDismissDiffBanner}
+            />
+          )}
+
+        {/* Fallback save toast when a new entry has 0 immediate diff (e.g. blank amount) */}
+        {tab !== 'profile' &&
+          showDiffBanner &&
+          lastCreated &&
+          (!run.changeSummary || !run.changeSummary.hasChanges) && (
+            <div className="animate-recalc-flash surface-card flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-teal-500" />
+                <span className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                  已新增「{lastCreated.name}」
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {tab !== 'ledger' && (
+                  <button
+                    type="button"
+                    onClick={() => setTab('ledger')}
+                    className="inline-flex min-h-[32px] items-center gap-0.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  >
+                    <span>去账本看</span>
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onDismissDiffBanner}
+                  className="rounded-lg px-2 py-1 text-zinc-400"
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
+          )}
+        {/* Smooth Crossfade Tab Body */}
+        <div key={tab} className="animate-view-enter">
+        {/* ==================== TAB 1: OVERVIEW ==================== */}
+        {tab === 'overview' && (
+          <div className="space-y-4">
+            {/* Generous Dark Fintech Hero Card */}
+            <div className="rounded-3xl bg-zinc-900 p-5 text-white shadow-lg dark:ring-1 dark:ring-zinc-800">
+              <div className="flex items-center justify-between text-sm text-zinc-400">
+                <span>{probabilityReport.hasBranches ? '期望最低可花余额' : '最低可花余额'}</span>
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-zinc-200 tabular-nums">
+                  {probabilityReport.hasBranches
+                    ? `达标概率 ${probabilityReport.safeProbabilityPct}%`
+                    : summary.globalMinDate}
+                </span>
+              </div>
+
+              <div className="mt-2.5 flex items-baseline justify-between gap-2">
+                <Money
+                  value={displayMin}
+                  animate
+                  className={`text-4xl leading-tight font-bold ${
+                    isBufferSafe ? 'text-white' : 'text-rose-400'
+                  }`}
+                />
+              </div>
+
+              <div className="mt-1.5 text-xs text-zinc-400 tabular-nums">
+                {probabilityReport.hasBranches
+                  ? `悲观 ${fmtMoney(probabilityReport.pessimisticMinAvailableBuffer)} · 乐观 ${fmtMoney(probabilityReport.optimisticMinAvailableBuffer)}`
+                  : `账面最低 ${fmtMoney(summary.globalMinBalance)} · 备用金 ${fmtMoney(summary.reserveAmount)}`}
+              </div>
+
+              <div className="mt-5 grid grid-cols-3 gap-3 border-t border-zinc-800 pt-4 tabular-nums">
+                <div>
+                  <div className="text-xs text-zinc-400">当前可花</div>
+                  <div className="mt-1 text-sm font-semibold text-white">
+                    {fmtMoney(currentAvail.toFixed(2))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-400">{`距发薪(${preDays}天)`}</div>
+                  <div className="mt-1 text-sm font-semibold text-amber-300">
+                    {`${fmtMoney(summary.prePeriodDailyAvg)}/天`}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-xs text-zinc-400">
+                    {nextTp ? `第${nextTp.periodIndex}月释放` : '期末余额'}
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-teal-400">
+                    {nextTp ? `+${fmtMoney(nextTp.releasedAmount)}` : fmtMoney(summary.finalBalance)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-400">
+                <IdentityPill
+                  alwaysShowLabel
+                  report={run.identityCheck}
+                  onClick={() => onOpenModal('identity')}
+                />
+                <span className="tabular-nums">{`期末 ${fmtMoney(summary.finalBalance)}`}</span>
+              </div>
+            </div>
+
+            {/* Mobile 1-Tap Quick Spend Safety Check + Kill-Line Buffer Duo */}
+            {(onOpenQuickSpendCheck || onOpenKillLineRescue) && (
+              <div className="grid grid-cols-2 gap-2.5">
+                {onOpenQuickSpendCheck && (
+                  <button
+                    type="button"
+                    onClick={onOpenQuickSpendCheck}
+                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl border-teal-200/80 p-3 text-left dark:border-teal-500/30"
+                  >
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                      <ShieldCheck className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        能花吗 · 快捷判断
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">3秒查风险与上限</div>
+                    </div>
+                  </button>
+                )}
+                {onOpenKillLineRescue && (
+                  <button
+                    type="button"
+                    onClick={onOpenKillLineRescue}
+                    className={`surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left ${
+                      mobileHitsKillLine
+                        ? 'border-rose-300/90 dark:border-rose-500/40'
+                        : 'border-indigo-200/80 dark:border-indigo-500/30'
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        mobileHitsKillLine
+                          ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+                          : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                      }`}
+                    >
+                      <LifeBuoy className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        斩杀线与缓冲
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">
+                        {mobileHitsKillLine ? '已触及 · 查看解危' : '公积金 · 融资反推'}
+                      </div>
+                    </div>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Mobile 4-Tile Power Engine Strip */}
+            {(onOpenDecisionSandbox || onOpenStressCheckup || onOpenQuickCommand || onOpenCheckIn) && (
+              <div className="grid grid-cols-2 gap-2.5">
+                {onOpenDecisionSandbox && (
+                  <button
+                    type="button"
+                    onClick={onOpenDecisionSandbox}
+                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
+                  >
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        决策沙盘
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">平行宇宙对比</div>
+                    </div>
+                  </button>
+                )}
+                {onOpenStressCheckup && (
+                  <button
+                    type="button"
+                    onClick={onOpenStressCheckup}
+                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
+                  >
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                      <Dice5 className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        抗压体检
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">波动胜率 · 跑道</div>
+                    </div>
+                  </button>
+                )}
+                {onOpenQuickCommand && !isPreviewMode && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenQuickCommand('nlp')}
+                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
+                  >
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                      <Zap className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        一句话快记
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">自然语言 / CSV</div>
+                    </div>
+                  </button>
+                )}
+                {onOpenCheckIn && !isPreviewMode ? (
+                  <button
+                    type="button"
+                    onClick={onOpenCheckIn}
+                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
+                  >
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                      <RefreshCw className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        现实校准
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">蝴蝶效应核对</div>
+                    </div>
+                  </button>
+                ) : onOpenPoster ? (
+                  <button
+                    type="button"
+                    onClick={onOpenPoster}
+                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
+                  >
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                      <ImageDown className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        体检海报
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">脱敏 PNG 导出</div>
+                    </div>
+                  </button>
+                ) : null}
+              </div>
+            )}
+
+            {/* Empty Quick-Add Prompt if user hasn't added any items yet */}
+            {cashflowEntries.length === 0 && (
+              <div className="surface-card rounded-2xl p-5 space-y-3">
+                <div className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                  先记下第一笔收入或支出
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      { label: '+ 收入入账', kind: 'income' as EntryKind },
+                      { label: '+ 日常固定', kind: 'recurring' as EntryKind },
+                      { label: '+ 分期还款', kind: 'liability' as EntryKind },
+                      { label: '+ 单笔计划', kind: 'oneoff' as EntryKind },
+                      { label: '+ 定投理财', kind: 'investment' as EntryKind },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.kind}
+                      type="button"
+                      onClick={() => onOpenNewEntry(item.kind)}
+                      className="min-h-[46px] rounded-xl bg-zinc-100 px-3 py-2.5 text-sm font-medium text-zinc-900 active:scale-[0.98] dark:bg-zinc-800 dark:text-zinc-100"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Touch-Friendly Choice (Do vs Skip) & Probability Sliders Card */}
+            {(probabilityReport.decisionComparisons.length > 0 || probEntries.length > 0) && (
+              <div className="surface-card rounded-2xl p-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                    <GitBranch className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                    <span>
+                      {probabilityReport.hasChoiceBranches && !probabilityReport.hasChanceBranches
+                        ? `抉择分支（${probabilityReport.branchCount} 方案）`
+                        : `分支推演（${probabilityReport.branchCount} 分支）`}
+                    </span>
+                  </span>
+                  {probabilityReport.hasChanceBranches && (
+                    <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-700 dark:bg-teal-500/20 dark:text-teal-300 tabular-nums">
+                      {`达标 ${probabilityReport.safeProbabilityPct}%`}
+                    </span>
+                  )}
+                </div>
+
+                {probabilityReport.decisionComparisons.length > 0 && (
+                  <div className="space-y-3">
+                    {probabilityReport.decisionComparisons.map((cmp) => (
+                      <div
+                        key={cmp.entryId}
+                        className="rounded-xl border border-violet-200/80 bg-violet-50/35 p-3.5 space-y-2.5 dark:border-violet-500/30 dark:bg-violet-500/10"
+                      >
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
+                            <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-800 dark:bg-violet-500/25 dark:text-violet-300">
+                              做/不做
+                            </span>
+                            <span>{cmp.name}</span>
+                          </span>
+                          <span className="text-xs font-medium text-zinc-500 tabular-nums">
+                            {fmtMoney(cmp.occursAmount)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                          <div className="rounded-lg bg-white p-2.5 dark:bg-zinc-900/70">
+                            <div className="text-zinc-400">做（执行）</div>
+                            <div
+                              className={`mt-1 text-sm font-bold ${
+                                D(cmp.doMinAvailableBuffer).lt(0)
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-teal-700 dark:text-teal-400'
+                              }`}
+                            >
+                              {fmtMoney(cmp.doMinAvailableBuffer)}
+                            </div>
+                          </div>
+                          <div className="rounded-lg bg-white p-2.5 dark:bg-zinc-900/70">
+                            <div className="text-zinc-400">不做（放弃）</div>
+                            <div
+                              className={`mt-1 text-sm font-bold ${
+                                D(cmp.skipMinAvailableBuffer).lt(0)
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-teal-700 dark:text-teal-400'
+                              }`}
+                            >
+                              {fmtMoney(cmp.skipMinAvailableBuffer)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs tabular-nums">
+                          <span className="inline-flex flex-wrap items-center gap-1 text-zinc-500">
+                            <span>做 vs 不做：</span>
+                            <strong
+                              className={
+                                D(cmp.minAvailDelta).lt(0)
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : D(cmp.minAvailDelta).gt(0)
+                                    ? 'text-teal-700 dark:text-teal-400'
+                                    : 'text-zinc-700 dark:text-zinc-300'
+                              }
+                            >
+                              {fmtDelta(cmp.minAvailDelta)}
+                            </strong>
+                            <span className="opacity-50">·</span>
+                            <span>期末</span>
+                            <strong
+                              className={
+                                D(cmp.finalNetWorthDelta).lt(0)
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-teal-700 dark:text-teal-400'
+                              }
+                            >
+                              {fmtDelta(cmp.finalNetWorthDelta)}
+                            </strong>
+                          </span>
+                          {!isReadOnly && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateEntry(
+                                    cmp.entryId,
+                                    { branchMode: 'certain', probability: 100, confirmedStatus: 'confirmed', isActive: true },
+                                    true,
+                                  )
+                                }
+                                className="rounded-lg bg-teal-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                              >
+                                拍板：选做
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateEntry(
+                                    cmp.entryId,
+                                    { branchMode: 'certain', probability: 100, confirmedStatus: 'confirmed', isActive: false },
+                                    true,
+                                  )
+                                }
+                                className="rounded-lg bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                              >
+                                放弃
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {probEntries.length > 0 && (
+                  <div className="space-y-4">
+                    {probEntries.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="rounded-xl bg-zinc-50 p-3.5 space-y-2 dark:bg-zinc-900/70"
+                      >
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                            {entry.name}
+                          </span>
+                          <span className="font-bold text-teal-700 dark:text-teal-400 tabular-nums">
+                            {entry.probability ?? 50}%
+                          </span>
+                        </div>
+                        {!isReadOnly && (
+                          <ProbabilitySlider
+                            touch
+                            value={entry.probability ?? 50}
+                            onChange={(next) =>
+                              onUpdateEntry(
+                                entry.id,
+                                {
+                                  branchMode: next >= 100 ? 'certain' : 'probability',
+                                  probability: next,
+                                  confirmedStatus: next >= 100 ? 'confirmed' : 'assumed',
+                                },
+                                true,
+                              )
+                            }
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Multi-Dimension Mobile Chart Card (4 dims) + Horizon + Inflation Switcher */}
+            <div className="surface-card rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SegmentedTabs
+                  variant="nav"
+                  value={mobileChartMode}
+                  onChange={setMobileChartMode}
+                  items={[
+                    { id: 'balance', label: '余额' },
+                    { id: 'networth', label: '净资产' },
+                    { id: 'cashflow', label: '收支' },
+                    { id: 'breakdown', label: '去向' },
+                  ]}
+                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => updatePrefs({ inflationEnabled: !infOn })}
+                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
+                      infOn
+                        ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
+                        : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                    }`}
+                    title="通胀折现"
+                  >
+                    <Flame className="h-3.5 w-3.5" />
+                    <span>{infOn ? '现值' : '通胀'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!activeUnexpectedCfg.enabled) {
+                        const hasLiving = D(mobileUnexpected.livingBaseAmount).gt(0);
+                        commitMobileUnexpected({
+                          enabled: true,
+                          mode: hasLiving ? 'pct_living' : 'fixed',
+                          pctOfLiving: activeUnexpectedCfg.pctOfLiving || '15',
+                          fixedAmount: activeUnexpectedCfg.fixedAmount || '500',
+                        });
+                        setShowMobileUnexpected(true);
+                      } else {
+                        setShowMobileUnexpected((v) => !v);
+                      }
+                    }}
+                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
+                      mobileUnexpected.active
+                        ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
+                        : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                    }`}
+                    title="意外支出冗余"
+                  >
+                    <Umbrella className="h-3.5 w-3.5" />
+                    <span>意外</span>
+                  </button>
+                  <Select
+                    size="sm"
+                    variant="subtle"
+                    className="w-[88px]"
+                    align="right"
+                    value={String(ledger.horizonMonths)}
+                    onChange={(v) => onUpdateLedger({ horizonMonths: Number(v) })}
+                    options={[
+                      ...[6, 12, 24, 36, 60, 120, 180, 240, 360].map((m) => ({
+                        value: String(m),
+                        label: m >= 12 && m % 12 === 0 ? `${m / 12} 年` : `${m} 月`,
+                      })),
+                      ...([6, 12, 24, 36, 60, 120, 180, 240, 360].includes(ledger.horizonMonths)
+                        ? []
+                        : [{ value: String(ledger.horizonMonths), label: `${ledger.horizonMonths} 月` }]),
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {(showMobileUnexpected || mobileUnexpected.active) && (
+                <div className="space-y-2 rounded-xl border border-amber-200/80 bg-amber-50/55 p-3 text-xs dark:border-amber-500/25 dark:bg-amber-500/10">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1 font-semibold text-amber-900 dark:text-amber-200">
+                      <Umbrella className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                      <span>
+                        {mobileUnexpected.active
+                          ? `意外冗余 -${fmtMoney(mobileUnexpected.monthlyAmount)}/月`
+                          : '意外支出冗余'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        commitMobileUnexpected({ enabled: false });
+                        setShowMobileUnexpected(false);
+                      }}
+                      className="text-[11px] text-zinc-500"
+                    >
+                      关闭
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 tabular-nums">
+                    {['10', '15', '20'].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() =>
+                          commitMobileUnexpected({
+                            enabled: true,
+                            mode: 'pct_living',
+                            pctOfLiving: pct,
+                          })
+                        }
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                          activeUnexpectedCfg.mode === 'pct_living' &&
+                          activeUnexpectedCfg.pctOfLiving === pct
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-white text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                        }`}
+                      >
+                        {`生活费 +${pct}%`}
+                      </button>
+                    ))}
+                    {['300', '500', '1000'].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() =>
+                          commitMobileUnexpected({
+                            enabled: true,
+                            mode: 'fixed',
+                            fixedAmount: amt,
+                          })
+                        }
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                          activeUnexpectedCfg.mode === 'fixed' &&
+                          activeUnexpectedCfg.fixedAmount === amt
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-white text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                        }`}
+                      >
+                        {`+${fmtMoney(amt)}`}
+                      </button>
+                    ))}
+                  </div>
+                  {mobileUnexpected.active && (
+                    <div className="flex items-center justify-between border-t border-amber-200/60 pt-2 text-[11px] tabular-nums dark:border-amber-500/20">
+                      <span className="inline-flex items-center gap-1 text-zinc-600 dark:text-zinc-300">
+                        <span>含冗余最低可花</span>
+                        <strong
+                          className={
+                            D(mobileUnexpected.minAvailAfter).lt(0)
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-amber-800 dark:text-amber-300'
+                          }
+                        >
+                          {fmtMoney(mobileUnexpected.minAvailAfter)}
+                        </strong>
+                      </span>
+                      {!isReadOnly &&
+                        onSolidifyUnexpectedBuffer &&
+                        mobileUnexpected.syntheticEntry && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const syn = mobileUnexpected.syntheticEntry!;
+                              onSolidifyUnexpectedBuffer({
+                                kind: syn.kind,
+                                name: syn.name,
+                                source: syn.source,
+                                isActive: true,
+                                confirmedStatus: 'assumed',
+                                branchMode: 'certain',
+                                probability: 100,
+                                altAmount: null,
+                                effectiveDate: null,
+                                endDate: null,
+                                notes: syn.notes,
+                                payload: syn.payload,
+                              });
+                              commitMobileUnexpected({ enabled: false });
+                              setShowMobileUnexpected(false);
+                            }}
+                            className="rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white"
+                          >
+                            固化为账本条目
+                          </button>
+                        )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div key={mobileChartMode} className="animate-field-swap">
+                {mobileChartMode === 'balance' && (
+                  <MiniSparkline
+                    monthlyViews={mobileChartViews}
+                    reserveAmount={summary.reserveAmount}
+                    killLineFloor={mobileAutoKill.killLineAmount}
+                    unexpectedOverlayViews={mobileUnexpected.views}
+                    ownPoolOverlayViews={mobileOwnPoolViews}
+                    height={120}
+                  />
+                )}
+                {mobileChartMode === 'networth' && (
+                  <NetWorthWealthChart
+                    monthlyViews={mobileChartViews}
+                    summary={summary}
+                    height={200}
+                    onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
+                  />
+                )}
+                {mobileChartMode === 'cashflow' && (
+                  <MonthlyCashflowBarChart
+                    monthlyViews={mobileChartViews}
+                    height={200}
+                    onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
+                  />
+                )}
+                {mobileChartMode === 'breakdown' && (
+                  <ExpenseBreakdownChart
+                    monthlyViews={mobileChartViews}
+                    columns={columns}
+                    horizonMonths={ledger.horizonMonths}
+                    height={230}
+                  />
+                )}
+              </div>
+
+              {/* Mobile Clickable Milestone Chips */}
+              {summary.milestones && summary.milestones.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
+                  {summary.milestones.map((ms) => (
+                    <button
+                      key={ms.id}
+                      type="button"
+                      onClick={() => setDrilldownPeriod(ms.periodIndex)}
+                      className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium tabular-nums ${
+                        ms.kind === 'min_cash'
+                          ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                          : ms.kind === 'investment_goal'
+                            ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'
+                            : 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                      }`}
+                    >
+                      <span>{ms.title}</span>
+                      <span className="opacity-70">
+                        {ms.periodIndex === 0 ? '过渡' : `${ms.periodIndex}月`}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Mobile Investment Goal & Compounding Card */}
+            {hasInvestments && invSummary && (
+              <div className="surface-card rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                    <TrendingUp className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                    <span>定投复利预期</span>
+                  </span>
+                  <span className="text-sm font-bold text-violet-600 dark:text-violet-400 tabular-nums">
+                    {fmtMoney(invSummary.totalEndingBalance)}
+                  </span>
+                </div>
+                <div className="flex justify-between rounded-xl bg-zinc-50 px-3.5 py-2.5 text-xs tabular-nums dark:bg-zinc-900/70">
+                  <span className="text-zinc-500">{`本金 ${fmtMoney(invSummary.totalPrincipal)}`}</span>
+                  <span className="font-semibold text-violet-600 dark:text-violet-400">
+                    {`收益 ${fmtDelta(invSummary.totalGain)}`}
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {invSummary.plans.map((plan) => (
+                    <div
+                      key={plan.entryId}
+                      className="rounded-xl border border-zinc-200/75 p-3 space-y-1.5 text-xs tabular-nums dark:border-zinc-800"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          {plan.name}
+                        </span>
+                        <span className="font-bold text-violet-600 dark:text-violet-400">
+                          {fmtMoney(plan.endingBalance)}
+                        </span>
+                      </div>
+                      <div className="text-zinc-400">
+                        {plan.stageSummary
+                          ? `${plan.stageCount} 阶段：${plan.stageSummary}`
+                          : `年化 ${plan.effectiveAnnualRatePct}% · 月化 ${plan.effectiveMonthlyRatePct}%`}
+                      </div>
+                      {plan.targetAmount && (
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="inline-flex items-center gap-1 text-zinc-500">
+                            <Target className="h-3.5 w-3.5 text-amber-500" />
+                            <span>{`目标 ${fmtMoney(plan.targetAmount)}`}</span>
+                          </span>
+                          <span className="font-semibold text-teal-700 dark:text-teal-400">
+                            {plan.targetReachedMonth
+                              ? `${plan.targetReachedMonth} 达成`
+                              : `进度 ${plan.targetProgressPct ?? 0}%`}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Expandable Monthly Cards */}
+            <div className="space-y-2.5">
+              <div className="px-1 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
+                各月结余明细
+              </div>
+              {monthlyViews.map((mv) => {
+                const isOpen = expandedMonth === mv.monthKey;
+                const isMin = mv.periodIndex === summary.globalMinPeriodIndex;
+                return (
+                  <div
+                    key={mv.monthKey}
+                    className={`surface-card overflow-hidden rounded-2xl ${
+                      isMin ? 'ring-1.5 ring-rose-300 dark:ring-rose-500/40' : ''
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setExpandedMonth(isOpen ? null : mv.monthKey)}
+                      className="flex min-h-[68px] w-full items-center justify-between px-4 py-3.5 text-left tabular-nums active:bg-zinc-50 dark:active:bg-zinc-900/50"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                          <span>{mv.periodIndex === 0 ? '过渡期' : `第 ${mv.periodIndex} 月`}</span>
+                          <span className="text-xs font-normal text-zinc-400">
+                            {mv.periodIndex === 0 ? mv.startDate.slice(5) : mv.monthKey}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-xs text-zinc-400">
+                          +{fmtMoney(mv.totalInflow)} · -{fmtMoney(mv.totalOutflow)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5 text-right">
+                        <div>
+                          <div className="text-[15px] font-bold text-zinc-900 dark:text-zinc-100">
+                            {fmtMoney(mv.closingBalance)}
+                          </div>
+                          <div
+                            className={`mt-0.5 text-xs ${
+                              D(mv.availableBuffer).lt(0)
+                                ? mv.reserveCheckActive
+                                  ? 'font-semibold text-rose-600'
+                                  : 'text-amber-600'
+                                : 'text-teal-700 dark:text-teal-400'
+                            }`}
+                          >
+                            {`可花 ${fmtMoney(mv.availableBuffer)}`}
+                          </div>
+                        </div>
+                        <ChevronRight
+                          className={`h-5 w-5 text-zinc-400 transition-transform duration-200 ease-out ${
+                            isOpen ? 'rotate-90 text-zinc-700 dark:text-zinc-200' : ''
+                          }`}
+                        />
+                      </div>
+                    </button>
+
+                    <div className="collapse-grid" data-open={isOpen ? 'true' : 'false'}>
+                      <div className="collapse-inner">
+                        <div className="space-y-2 border-t border-zinc-100 bg-zinc-50/70 px-4 py-3.5 text-sm tabular-nums dark:border-zinc-800 dark:bg-zinc-900/60">
+                          <div className="flex justify-between">
+                            <span className="text-zinc-400">期初余额</span>
+                            <span className="font-medium">{fmtMoney(mv.openingBalance)}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-zinc-400">自有进账</span>
+                            <span className="font-medium text-teal-700 dark:text-teal-400">
+                              {fmtMoney(mv.ownInflowTotal)}
+                            </span>
+                          </div>
+                          {Object.entries(mv.outflowByColumn).map(([colKey, amt]) => {
+                            const col = columns.find((c) => c.key === colKey);
+                            return (
+                              <div key={colKey} className="flex justify-between text-xs">
+                                <span className="text-zinc-500">{col?.label ?? colKey}</span>
+                                <span className="font-medium">-{fmtMoney(amt)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 2: LEDGER ==================== */}
+        {tab === 'ledger' && (
+          <div className="space-y-4">
+            {/* Baseline Settings Card (Starting Cash + Pre-Period + Emergency Reserve) */}
+            {isReadOnly ? (
+              <div className="surface-card flex min-h-[72px] w-full items-center justify-between rounded-2xl px-4 py-4 text-left tabular-nums">
+                <div>
+                  <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                    账户基准与应急备用金
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    {`起算 ${fmtMoney(ledger.startingCash)} · 过渡期 -${fmtMoney(prePeriod.actualSpent)} · 备用金 ${fmtMoney(summary.reserveAmount)}`}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEditingPre(true)}
+                className="surface-card flex min-h-[72px] w-full items-center justify-between rounded-2xl px-4 py-4 text-left tabular-nums active:scale-[0.99]"
+              >
+                <div>
+                  <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                    账户基准与应急备用金
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    {`起算 ${fmtMoney(ledger.startingCash)} · 过渡期 -${fmtMoney(prePeriod.actualSpent)} · 备用金 ${fmtMoney(summary.reserveAmount)}`}
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400" />
+              </button>
+            )}
+
+            {/* Touch-Sized Category Filter Pills with Live Counts */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {(
+                [
+                  { key: 'all', label: '全部' },
+                  { key: 'income', label: '收入入账' },
+                  { key: 'recurring', label: '日常固定' },
+                  { key: 'liability', label: '分期还款' },
+                  { key: 'oneoff', label: '单笔计划' },
+                  { key: 'financing', label: '借贷周转' },
+                  { key: 'investment', label: '定投理财' },
+                ] as const
+              ).map((f) => {
+                const cnt = countByKind[f.key] ?? 0;
+                const active = ledgerFilter === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setLedgerFilter(f.key)}
+                    className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition ${
+                      active
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'surface-card text-zinc-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    <span>{f.label}</span>
+                    <span className={`text-xs tabular-nums ${active ? 'opacity-70' : 'text-zinc-400'}`}>
+                      {cnt}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {filteredMobileEntries.length === 0 ? (
+              <div className="surface-card rounded-2xl px-5 py-14 text-center space-y-2.5">
+                <div className="text-sm text-zinc-400">
+                  {cashflowEntries.length === 0
+                    ? '还没有收支条目，点击右上角「+ 记一笔」开始记录'
+                    : '该分类下暂无条目'}
+                </div>
+                {cashflowEntries.length > 0 && ledgerFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setLedgerFilter('all')}
+                    className="rounded-xl bg-zinc-100 px-3.5 py-2 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                  >
+                    {`查看全部 ${cashflowEntries.length} 条记录`}
+                  </button>
+                )}
+              </div>
+            ) : (
+              (['income', 'recurring', 'liability', 'oneoff', 'financing', 'investment'] as Exclude<EntryKind, 'reserve'>[])
+                .filter((kind) => ledgerFilter === 'all' || ledgerFilter === kind)
+                .map((kind) => {
+                  const list = cashflowEntries.filter((e) => e.kind === kind);
+                  if (list.length === 0) return null;
+                  const meta = ENTRY_KIND_META[kind];
+                  return (
+                    <div key={kind} className="space-y-2">
+                      <div className="px-1 text-xs font-semibold text-zinc-400">{meta.label}</div>
+                      <div className="surface-card divide-y divide-zinc-100 overflow-hidden rounded-2xl dark:divide-zinc-800">
+                        {list.map((entry) => {
+                          const isJustCreated = lastCreated?.entryId === entry.id;
+                          return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            disabled={isReadOnly}
+                            onClick={() => !isReadOnly && setEditingEntryId(entry.id)}
+                            className={`flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left ${isReadOnly ? 'cursor-default' : 'active:bg-zinc-50 dark:active:bg-zinc-900/50'} ${
+                              isJustCreated ? 'animate-recalc-flash bg-teal-50/40 dark:bg-teal-500/10' : ''
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`truncate text-[15px] font-semibold ${
+                                    !entry.isActive
+                                      ? 'line-through text-zinc-400'
+                                      : 'text-zinc-900 dark:text-zinc-100'
+                                  }`}
+                                >
+                                  {entry.name}
+                                </span>
+                                {entry.probability !== undefined && entry.probability < 100 && (
+                                  <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
+                                    {entry.probability}%
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-1 truncate text-xs text-zinc-400">
+                                {getEntrySubtitle(entry)}
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span
+                                className={`text-[15px] font-bold tabular-nums ${
+                                  entry.kind === 'income'
+                                    ? 'text-teal-700 dark:text-teal-400'
+                                    : entry.kind === 'financing'
+                                      ? 'text-indigo-600 dark:text-indigo-400'
+                                      : entry.kind === 'investment'
+                                        ? 'text-violet-600 dark:text-violet-400'
+                                        : 'text-zinc-900 dark:text-zinc-100'
+                                }`}
+                              >
+                                {getEntryAmountDisplay(entry)}
+                              </span>
+                              <ChevronRight className="h-5 w-5 text-zinc-300 dark:text-zinc-600" />
+                            </div>
+                          </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        )}
+
+        {/* ==================== TAB 3: TIMELINE ==================== */}
+        {tab === 'timeline' && (
+          <div className="space-y-3.5">
+            <div className="surface-card rounded-2xl p-4">
+              <MiniSparkline
+                monthlyViews={monthlyViews}
+                reserveAmount={summary.reserveAmount}
+                height={86}
+              />
+            </div>
+
+            {timelineGroups.length === 0 ? (
+              <div className="surface-card rounded-2xl py-14 text-center text-sm text-zinc-400">
+                添加收支条目后，这里会按日期展示每日进出账流水
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {timelineGroups.map(([date, dayEvs]) => {
+                  const lastEv = dayEvs[dayEvs.length - 1];
+                  const isExpanded = selectedTimelineDate === date;
+                  return (
+                    <div key={date} className="surface-card overflow-hidden rounded-2xl">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTimelineDate(isExpanded ? null : date)}
+                        className="flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left tabular-nums"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                            {date}
+                          </div>
+                          <div className="mt-0.5 truncate text-xs text-zinc-400">
+                            {dayEvs.map((e) => e.title).join(' · ')}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="text-[15px] font-bold text-zinc-900 dark:text-zinc-100">
+                            {fmtMoney(lastEv.balanceAfter)}
+                          </div>
+                          <ChevronRight
+                            className={`h-4 w-4 text-zinc-400 transition-transform duration-200 ease-out ${
+                              isExpanded ? 'rotate-90 text-zinc-700 dark:text-zinc-200' : ''
+                            }`}
+                          />
+                        </div>
+                      </button>
+                      <div className="collapse-grid" data-open={isExpanded ? 'true' : 'false'}>
+                        <div className="collapse-inner">
+                          {selectedDayView && isExpanded && (
+                            <div className="space-y-2 border-t border-zinc-100 bg-zinc-50/80 px-4 py-3 text-sm tabular-nums dark:border-zinc-800 dark:bg-zinc-900/60">
+                              {selectedDayView.events.map((ev) => {
+                                const fm = FLOW_TYPE_META[ev.flowType];
+                                return (
+                                  <div
+                                    key={ev.id}
+                                    className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 dark:bg-zinc-900"
+                                  >
+                                    <span className="truncate pr-2 font-medium">{ev.title}</span>
+                                    <span className={`shrink-0 font-bold ${fm.textClass}`}>
+                                      {fmtDelta(ev.signedCashDelta)}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== TAB 4: PROFILE & SETTINGS (我的) ==================== */}
+        {tab === 'profile' && !strictReadOnly && (
+          <PersonalView
+            ledgers={ledgers}
+            allLedgerData={allLedgerData}
+            activeLedger={ledger}
+            runData={runData}
+            runs={runs}
+            bundle={exportableBundle}
+            backupStatus={backupStatus}
+            onMarkBackedUp={onMarkBackedUp}
+            onPreviewBundle={onPreviewBundle}
+            onExportExcel={onExportExcel}
+            onExportPdf={onExportPdf}
+            onExportReadOnlyHtml={onExportReadOnlyHtml}
+            onSwitchLedger={(id) => {
+              onSwitchLedger(id);
+              setTab('overview');
+            }}
+            onCreateLedger={(input) => {
+              onCreateLedger(input);
+              setTab('overview');
+            }}
+            onRenameLedger={onRenameLedger}
+            onDeleteLedger={onDeleteLedger}
+            onLoadDemo={() => {
+              onLoadDemo();
+              setTab('overview');
+            }}
+            onLoadTemplate={
+              onLoadTemplate
+                ? (tplId) => {
+                    onLoadTemplate(tplId);
+                    setTab('overview');
+                  }
+                : undefined
+            }
+            onImportBundle={(b, mode) => {
+              onImportBundle(b, mode);
+              setTab('overview');
+            }}
+            onRollbackRun={onRollbackRun}
+            onClearAllData={onClearAllData}
+          />
+        )}
+        </div>
+      </main>
+
+      {/* Generous Thumb-Friendly Mobile Bottom Tab Bar (68px + safe area) */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95">
+        <div className={`grid h-[68px] px-2 ${strictReadOnly ? 'grid-cols-3' : 'grid-cols-4'}`}>
+          {(strictReadOnly
+            ? ([
+                { id: 'overview', label: '概览', icon: Activity },
+                { id: 'ledger', label: '条目', icon: BookOpen },
+                { id: 'timeline', label: '日历', icon: CalendarDays },
+              ] as const)
+            : ([
+                { id: 'overview', label: '概览', icon: Activity },
+                { id: 'ledger', label: '账本', icon: BookOpen },
+                { id: 'timeline', label: '日历', icon: CalendarDays },
+                { id: 'profile', label: '我的', icon: User },
+              ] as const)
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`btn-press flex flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium transition-colors duration-150 ${
+                  active
+                    ? 'text-zinc-900 dark:text-zinc-50'
+                    : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
+                }`}
+              >
+                <span
+                  className={`relative inline-flex h-7 w-12 items-center justify-center rounded-full transition-all duration-200 ease-out ${
+                    active ? 'bg-zinc-900/8 dark:bg-zinc-100/12' : 'bg-transparent'
+                  }`}
+                >
+                  <Icon
+                    className={`h-5 w-5 transition-transform duration-200 ease-out ${
+                      active ? 'scale-105' : 'scale-100'
+                    }`}
+                    strokeWidth={active ? 2.2 : 1.8}
+                  />
+                  {item.id === 'profile' && backupStatus?.overdue && (
+                    <span className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-amber-500" />
+                  )}
+                </span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Mobile Month Drill-Down Anatomy Sheet */}
+      {drilldownPeriod !== null && (
+        <MonthDrilldownModal
+          periodIndex={drilldownPeriod}
+          monthlyViews={monthlyViews}
+          events={events}
+          onChangePeriod={setDrilldownPeriod}
+          onJumpToDate={(date) => {
+            setSelectedTimelineDate(date);
+            setTab('timeline');
+          }}
+          onClose={() => setDrilldownPeriod(null)}
+        />
+      )}
+
+      {/* Spacious Mobile Bottom Sheet Editor (disabled in read-only mode) */}
+      {!isReadOnly && (editingEntry || editingPre) && (
+        <div
+          onClick={() => {
+            setEditingEntryId(null);
+            setEditingPre(false);
+          }}
+          className="animate-backdrop-in fixed inset-0 z-50 flex flex-col justify-end bg-zinc-950/45 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-slide-up-sheet flex h-[88vh] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl"
+          >
+            <div className="flex justify-center pt-2.5 pb-0.5">
+              <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+            </div>
+            <div className="flex-1 overflow-hidden">
+              {editingPre ? (
+                <PrePeriodEditor
+                  ledger={ledger}
+                  prePeriod={prePeriod}
+                  reserveEntry={reserveEntry}
+                  saving={false}
+                  onUpdateLedger={onUpdateLedger}
+                  onUpdatePrePeriod={onUpdatePrePeriod}
+                  onUpdateReserve={onUpdateReserve}
+                  onClose={() => setEditingPre(false)}
+                />
+              ) : (
+                editingEntry && (
+                  <EntryEditor
+                    entry={editingEntry}
+                    firstMonthKey={firstMonthKey}
+                    ledger={ledger}
+                    prePeriod={prePeriod}
+                    runSummary={runData.run.summary}
+                    saving={false}
+                    onUpdateEntry={onUpdateEntry}
+                    onCloneEntry={onCloneEntry}
+                    onDeleteEntry={(e) => {
+                      onDeleteEntry(e);
+                      setEditingEntryId(null);
+                    }}
+                    onClose={() => setEditingEntryId(null)}
+                  />
+                )
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

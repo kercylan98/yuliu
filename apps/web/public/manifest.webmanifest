@@ -1,0 +1,17 @@
+{
+  "name": "预流 · 现金流时点预测",
+  "short_name": "预流",
+  "description": "日级事件驱动现金流时点预测、斩杀线与拐点分析",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F7FA",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

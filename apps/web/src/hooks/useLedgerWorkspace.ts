@@ -1,0 +1,1097 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  D,
+  applyScenarioOverrides,
+  calculateEarlySettlement,
+  compareScenarios,
+  runEntrySensitivityAnalysis,
+  runSensitivityAnalysis,
+  toExactStr,
+  type CheckInRecord,
+  type DecisionVerdict,
+  type EarlySettlementQuote,
+  type Entry,
+  type FullRunResponse,
+  type Ledger,
+  type LifeTemplateMeta,
+  type ParsedCommandItem,
+  type PrePeriod,
+  type Scenario,
+  type ScenarioCompareItem,
+  type ScenarioEntryOverride,
+  type ScenarioOverrides,
+  type SensitivityParamKey,
+  type SensitivityResult,
+} from '@yuliu/shared';
+import {
+  decodeShareCode,
+  type ShareableLedgerBundle,
+} from '../lib/compress.js';
+import {
+  appendHistory,
+  bundleToStoredLedger,
+  computeLocalWorkspaceRun,
+  createBlankLedgerData,
+  createDemoLedgerData,
+  createTemplateLedgerData,
+  getEffectiveState,
+  loadLocalStore,
+  saveLocalStore,
+  type LocalStoreState,
+  type StoredLedgerData,
+} from '../lib/localStore.js';
+
+interface UndoEntry {
+  ledgerId: string;
+  label: string;
+  snapshot: StoredLedgerData;
+}
+
+const MAX_UNDO_STACK = 30;
+
+function genId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function useLedgerWorkspace() {
+  const [store, setStore] = useState<LocalStoreState>(() => loadLocalStore());
+  const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [recalcTick, setRecalcTick] = useState(0);
+  const [pendingShareBundle, setPendingShareBundle] = useState<ShareableLedgerBundle | null>(null);
+  const [strictReadOnlyBundle, setStrictReadOnlyBundle] = useState<ShareableLedgerBundle | null>(
+    null,
+  );
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const [redoStack, setRedoStack] = useState<UndoEntry[]>([]);
+  const lastRunRef = useRef<FullRunResponse | null>(null);
+  const lastTriggerNoteRef = useRef<string>('当前状态');
+
+  // Auto-detect incoming `#readonly=YL1:...` (strict zero-edit page) or `#share=YL1:...` link!
+  useEffect(() => {
+    const checkHash = async () => {
+      const hash = window.location.hash;
+      if (hash.includes('readonly=')) {
+        try {
+          const bundle = await decodeShareCode(hash);
+          setStrictReadOnlyBundle(bundle);
+        } catch (err) {
+          setError((err as Error).message || '只读分享链接解析失败');
+        }
+        return;
+      }
+      if (!hash.includes('share=')) return;
+      try {
+        const bundle = await decodeShareCode(hash);
+        setPendingShareBundle(bundle);
+        // Clean hash cleanly without reload
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (err) {
+        setError((err as Error).message || '分享链接解析失败');
+      }
+    };
+    void checkHash();
+    window.addEventListener('hashchange', checkHash);
+    return () => window.removeEventListener('hashchange', checkHash);
+  }, []);
+
+  const persist = useCallback((next: LocalStoreState) => {
+    saveLocalStore(next);
+    setStore(next);
+    setRecalcTick((t) => t + 1);
+  }, []);
+
+  const ledgers: Ledger[] = useMemo(
+    () =>
+      Object.values(store.ledgers)
+        .map((d) => d.ledger)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    [store.ledgers],
+  );
+
+  const activeLedgerId =
+    store.activeLedgerId && store.ledgers[store.activeLedgerId]
+      ? store.activeLedgerId
+      : ledgers[0]?.id ?? null;
+
+  const activeData: StoredLedgerData | null = activeLedgerId
+    ? store.ledgers[activeLedgerId] ?? null
+    : null;
+
+  const activeScenario: Scenario | null = useMemo(() => {
+    if (!activeData || !activeScenarioId) return null;
+    const sc = activeData.scenarios.find((s) => s.id === activeScenarioId) ?? null;
+    return sc && !sc.isBaseline ? sc : null;
+  }, [activeData, activeScenarioId]);
+
+  const effective = useMemo(() => {
+    if (!activeData) return null;
+    return getEffectiveState(activeData, activeScenario);
+  }, [activeData, activeScenario]);
+
+  // Synchronous, zero-latency in-browser calculation + probability branch fan!
+  const computed = useMemo(() => {
+    if (!activeData) return null;
+    const res = computeLocalWorkspaceRun(
+      activeData,
+      activeScenario,
+      lastTriggerNoteRef.current,
+      lastRunRef.current,
+    );
+    return res;
+  }, [activeData, activeScenario]);
+
+  useEffect(() => {
+    if (computed) {
+      lastRunRef.current = computed.runData;
+    }
+  }, [computed]);
+
+  const mutateActive = useCallback(
+    (
+      triggerNote: string,
+      updater: (cur: StoredLedgerData) => StoredLedgerData,
+      recordHistory = true,
+    ) => {
+      if (!activeLedgerId) return;
+      const cur = store.ledgers[activeLedgerId];
+      if (!cur) return;
+      // Push pre-mutation snapshot to session undo stack and clear redo stack
+      const beforeSnap = structuredClone(cur);
+      setUndoStack((prev) => [
+        ...prev.slice(-(MAX_UNDO_STACK - 1)),
+        { ledgerId: activeLedgerId, label: triggerNote, snapshot: beforeSnap },
+      ]);
+      setRedoStack([]);
+
+      lastTriggerNoteRef.current = triggerNote;
+      const updated = updater(structuredClone(cur));
+      if (recordHistory) {
+        const preview = computeLocalWorkspaceRun(updated, null, triggerNote, lastRunRef.current);
+        updated.history = appendHistory(updated, preview.runData.run);
+      }
+      persist({
+        ...store,
+        lastMutatedAt: new Date().toISOString(),
+        ledgers: { ...store.ledgers, [activeLedgerId]: updated },
+      });
+    },
+    [activeLedgerId, store, persist],
+  );
+
+  const activeUndoList = useMemo(
+    () => (activeLedgerId ? undoStack.filter((u) => u.ledgerId === activeLedgerId) : []),
+    [undoStack, activeLedgerId],
+  );
+  const activeRedoList = useMemo(
+    () => (activeLedgerId ? redoStack.filter((r) => r.ledgerId === activeLedgerId) : []),
+    [redoStack, activeLedgerId],
+  );
+
+  const undo = useCallback(() => {
+    if (!activeLedgerId) return;
+    const cur = store.ledgers[activeLedgerId];
+    if (!cur) return;
+    let idx = -1;
+    for (let i = undoStack.length - 1; i >= 0; i--) {
+      if (undoStack[i].ledgerId === activeLedgerId) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0) return;
+    const target = undoStack[idx];
+    const nextUndo = [...undoStack.slice(0, idx), ...undoStack.slice(idx + 1)];
+    setUndoStack(nextUndo);
+    setRedoStack((prev) => [
+      ...prev.slice(-(MAX_UNDO_STACK - 1)),
+      { ledgerId: activeLedgerId, label: target.label, snapshot: structuredClone(cur) },
+    ]);
+    lastTriggerNoteRef.current = `撤销：${target.label}`;
+    persist({
+      ...store,
+      lastMutatedAt: new Date().toISOString(),
+      ledgers: { ...store.ledgers, [activeLedgerId]: structuredClone(target.snapshot) },
+    });
+  }, [activeLedgerId, store, undoStack, persist]);
+
+  const redo = useCallback(() => {
+    if (!activeLedgerId) return;
+    const cur = store.ledgers[activeLedgerId];
+    if (!cur) return;
+    let idx = -1;
+    for (let i = redoStack.length - 1; i >= 0; i--) {
+      if (redoStack[i].ledgerId === activeLedgerId) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0) return;
+    const target = redoStack[idx];
+    const nextRedo = [...redoStack.slice(0, idx), ...redoStack.slice(idx + 1)];
+    setRedoStack(nextRedo);
+    setUndoStack((prev) => [
+      ...prev.slice(-(MAX_UNDO_STACK - 1)),
+      { ledgerId: activeLedgerId, label: target.label, snapshot: structuredClone(cur) },
+    ]);
+    lastTriggerNoteRef.current = `重做：${target.label}`;
+    persist({
+      ...store,
+      lastMutatedAt: new Date().toISOString(),
+      ledgers: { ...store.ledgers, [activeLedgerId]: structuredClone(target.snapshot) },
+    });
+  }, [activeLedgerId, store, redoStack, persist]);
+
+  // ==================== Ledger Lifecycle ====================
+
+  const createLedger = useCallback(
+    (input: {
+      name: string;
+      startDate: string;
+      startingCash: string;
+      paydayDay: number;
+      reserveAmount?: string;
+      horizonMonths?: number;
+    }) => {
+      const created = createBlankLedgerData(input);
+      const preview = computeLocalWorkspaceRun(created, null, '创建账本');
+      created.history = appendHistory(created, preview.runData.run);
+      lastRunRef.current = null;
+      lastTriggerNoteRef.current = '创建账本';
+      setActiveScenarioId(null);
+      persist({
+        version: 2,
+        activeLedgerId: created.ledger.id,
+        ledgers: { ...store.ledgers, [created.ledger.id]: created },
+      });
+      return created.ledger;
+    },
+    [store, persist],
+  );
+
+  const loadDemoLedger = useCallback(() => {
+    const demo = createDemoLedgerData();
+    const preview = computeLocalWorkspaceRun(demo, null, '载入示例账本');
+    demo.history = appendHistory(demo, preview.runData.run);
+    lastRunRef.current = null;
+    lastTriggerNoteRef.current = '载入示例账本';
+    setActiveScenarioId(null);
+    persist({
+      ...store,
+      version: 2,
+      activeLedgerId: demo.ledger.id,
+      lastMutatedAt: new Date().toISOString(),
+      ledgers: { ...store.ledgers, [demo.ledger.id]: demo },
+    });
+  }, [store, persist]);
+
+  const loadTemplateLedger = useCallback(
+    (templateId: LifeTemplateMeta['id']) => {
+      const tpl = createTemplateLedgerData(templateId);
+      const preview = computeLocalWorkspaceRun(tpl, null, `创建模板账本：${tpl.ledger.name}`);
+      tpl.history = appendHistory(tpl, preview.runData.run);
+      lastRunRef.current = null;
+      lastTriggerNoteRef.current = `载入模板：${tpl.ledger.name}`;
+      setActiveScenarioId(null);
+      persist({
+        ...store,
+        version: 2,
+        activeLedgerId: tpl.ledger.id,
+        lastMutatedAt: new Date().toISOString(),
+        ledgers: { ...store.ledgers, [tpl.ledger.id]: tpl },
+      });
+      return tpl.ledger;
+    },
+    [store, persist],
+  );
+
+  const importBundle = useCallback(
+    (bundle: ShareableLedgerBundle, mode: 'new' | 'replace' = 'new') => {
+      if (mode === 'replace' && activeLedgerId && store.ledgers[activeLedgerId]) {
+        const replaced = bundleToStoredLedger(bundle, bundle.ledger.name);
+        replaced.ledger.id = activeLedgerId;
+        replaced.prePeriod.ledgerId = activeLedgerId;
+        replaced.entries = replaced.entries.map((e) => ({ ...e, ledgerId: activeLedgerId }));
+        replaced.scenarios = replaced.scenarios.map((s) => ({ ...s, ledgerId: activeLedgerId }));
+        const preview = computeLocalWorkspaceRun(replaced, null, '导入并覆盖账本');
+        replaced.history = appendHistory(replaced, preview.runData.run);
+        lastRunRef.current = null;
+        setActiveScenarioId(null);
+        persist({
+          ...store,
+          ledgers: { ...store.ledgers, [activeLedgerId]: replaced },
+        });
+        return replaced.ledger;
+      }
+
+      const imported = bundleToStoredLedger(bundle);
+      const preview = computeLocalWorkspaceRun(imported, null, '导入账本');
+      imported.history = appendHistory(imported, preview.runData.run);
+      lastRunRef.current = null;
+      setActiveScenarioId(null);
+      persist({
+        version: 2,
+        activeLedgerId: imported.ledger.id,
+        ledgers: { ...store.ledgers, [imported.ledger.id]: imported },
+      });
+      return imported.ledger;
+    },
+    [activeLedgerId, store, persist],
+  );
+
+  const deleteLedger = useCallback(
+    (ledgerId: string) => {
+      const nextLedgers = { ...store.ledgers };
+      delete nextLedgers[ledgerId];
+      const remaining = Object.keys(nextLedgers);
+      lastRunRef.current = null;
+      setActiveScenarioId(null);
+      persist({
+        version: 2,
+        activeLedgerId: remaining[0] ?? null,
+        ledgers: nextLedgers,
+      });
+    },
+    [store, persist],
+  );
+
+  const switchLedger = useCallback(
+    (ledgerId: string) => {
+      lastRunRef.current = null;
+      setActiveScenarioId(null);
+      persist({ ...store, activeLedgerId: ledgerId });
+    },
+    [store, persist],
+  );
+
+  const renameLedger = useCallback(
+    (ledgerId: string, nextName: string) => {
+      const trimmed = nextName.trim();
+      if (!trimmed || !store.ledgers[ledgerId]) return;
+      const updated = structuredClone(store.ledgers[ledgerId]);
+      updated.ledger.name = trimmed;
+      updated.ledger.updatedAt = new Date().toISOString();
+      persist({
+        ...store,
+        ledgers: { ...store.ledgers, [ledgerId]: updated },
+      });
+    },
+    [store, persist],
+  );
+
+  const upsertReserve = useCallback(
+    (amount: string, checkFrom?: string) => {
+      mutateActive('更新应急备用金', (cur) => {
+        const now = new Date().toISOString();
+        const existing = cur.entries.find((e) => e.kind === 'reserve' && e.isActive);
+        if (existing) {
+          const p = existing.payload as { amount: string | null; checkFrom: string };
+          existing.payload = {
+            amount: amount.trim() || '0',
+            checkFrom: checkFrom ?? p.checkFrom ?? cur.ledger.startDate,
+          };
+          existing.updatedAt = now;
+        } else {
+          cur.entries.push({
+            id: genId('entry'),
+            ledgerId: cur.ledger.id,
+            code: 'reserve_main',
+            kind: 'reserve',
+            name: '应急备用金',
+            source: '',
+            isActive: true,
+            confirmedStatus: 'confirmed',
+            effectiveDate: cur.ledger.startDate,
+            endDate: null,
+            notes: '',
+            sortOrder: 5,
+            payload: {
+              amount: amount.trim() || '0',
+              checkFrom: checkFrom ?? cur.ledger.startDate,
+            },
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+        return cur;
+      });
+    },
+    [mutateActive],
+  );
+
+  const switchScenario = useCallback((scenarioId: string | null) => {
+    lastRunRef.current = null;
+    setActiveScenarioId(scenarioId);
+  }, []);
+
+  // ==================== Editing (Baseline OR Full Scenario Sandbox!) ====================
+
+  const updateLedger = useCallback(
+    (patch: Partial<Ledger>) => {
+      mutateActive(
+        activeScenario ? `调整情景「${activeScenario.name}」起算参数` : '更新起算设置',
+        (cur) => {
+          const now = new Date().toISOString();
+          if (activeScenario) {
+            const sc = cur.scenarios.find((s) => s.id === activeScenario.id);
+            if (!sc) return cur;
+            const prev = sc.overrides.ledgerOverrides ?? {};
+            const { cashAdvanceConfig, ...rest } = patch;
+            sc.overrides.ledgerOverrides = {
+              ...prev,
+              ...rest,
+              ...(cashAdvanceConfig
+                ? {
+                    cashAdvanceConfigPatch: {
+                      ...(prev.cashAdvanceConfigPatch ?? {}),
+                      ...cashAdvanceConfig,
+                    },
+                  }
+                : {}),
+            };
+            sc.updatedAt = now;
+            return cur;
+          }
+          cur.ledger = {
+            ...cur.ledger,
+            ...patch,
+            cashAdvanceConfig: patch.cashAdvanceConfig
+              ? { ...cur.ledger.cashAdvanceConfig, ...patch.cashAdvanceConfig }
+              : cur.ledger.cashAdvanceConfig,
+            updatedAt: now,
+          };
+          return cur;
+        },
+        !activeScenario,
+      );
+    },
+    [activeScenario, mutateActive],
+  );
+
+  const updatePrePeriod = useCallback(
+    (patch: Partial<PrePeriod>) => {
+      mutateActive(
+        activeScenario ? `调整情景「${activeScenario.name}」过渡期` : '更新过渡期花费',
+        (cur) => {
+          const now = new Date().toISOString();
+          if (activeScenario) {
+            const sc = cur.scenarios.find((s) => s.id === activeScenario.id);
+            if (!sc) return cur;
+            sc.overrides.prePeriodOverrides = {
+              ...(sc.overrides.prePeriodOverrides ?? {}),
+              ...patch,
+            };
+            sc.updatedAt = now;
+            return cur;
+          }
+          cur.prePeriod = { ...cur.prePeriod, ...patch, updatedAt: now };
+          return cur;
+        },
+        !activeScenario,
+      );
+    },
+    [activeScenario, mutateActive],
+  );
+
+  const updateEntry = useCallback(
+    (
+      entryId: string,
+      patch: Partial<Omit<Entry, 'payload'>> & { payload?: Record<string, unknown> },
+      _immediate = true,
+      skipHistory = false,
+    ) => {
+      mutateActive(
+        activeScenario ? `调整情景「${activeScenario.name}」` : '更新条目',
+        (cur) => {
+          const now = new Date().toISOString();
+          if (activeScenario) {
+            const sc = cur.scenarios.find((s) => s.id === activeScenario.id);
+            if (!sc) return cur;
+            const addedList = sc.overrides.addedEntries ?? [];
+            const addedIdx = addedList.findIndex(
+              (a, idx) => (a.id || `scenario-added-${idx}-${a.code}`) === entryId,
+            );
+            if (addedIdx >= 0) {
+              const target = addedList[addedIdx];
+              addedList[addedIdx] = {
+                ...target,
+                ...patch,
+                payload: patch.payload
+                  ? ({
+                      ...(target.payload as unknown as Record<string, unknown>),
+                      ...patch.payload,
+                    } as unknown as Entry['payload'])
+                  : target.payload,
+              };
+              sc.overrides.addedEntries = addedList;
+              sc.updatedAt = now;
+              return cur;
+            }
+            const base = cur.entries.find((e) => e.id === entryId);
+            if (!base) return cur;
+            const ovList = sc.overrides.entryOverrides ?? [];
+            const idx = ovList.findIndex(
+              (o) => o.entryId === entryId || o.entryCode === base.code,
+            );
+            const { payload: payloadPatch, ...metaPatch } = patch;
+            const prevOv: ScenarioEntryOverride =
+              idx >= 0 ? ovList[idx] : { entryCode: base.code };
+            const merged: ScenarioEntryOverride = {
+              ...prevOv,
+              entryCode: base.code,
+              ...metaPatch,
+              ...(payloadPatch
+                ? { payloadPatch: { ...(prevOv.payloadPatch ?? {}), ...payloadPatch } }
+                : {}),
+            };
+            if (idx >= 0) ovList[idx] = merged;
+            else ovList.push(merged);
+            sc.overrides.entryOverrides = ovList;
+            sc.updatedAt = now;
+            return cur;
+          }
+
+          cur.entries = cur.entries.map((e) => {
+            if (e.id !== entryId) return e;
+            return {
+              ...e,
+              ...patch,
+              payload: patch.payload
+                ? ({
+                    ...(e.payload as unknown as Record<string, unknown>),
+                    ...patch.payload,
+                  } as unknown as Entry['payload'])
+                : e.payload,
+              updatedAt: now,
+            };
+          });
+          return cur;
+        },
+        !activeScenario && !skipHistory,
+      );
+    },
+    [activeScenario, mutateActive],
+  );
+
+  const createEntry = useCallback(
+    (
+      body: Omit<Entry, 'id' | 'ledgerId' | 'createdAt' | 'updatedAt' | 'code' | 'sortOrder'> & {
+        code?: string;
+      },
+    ) => {
+      if (!activeLedgerId) return null;
+      const id = genId('entry');
+      const now = new Date().toISOString();
+      const code = body.code || `${body.kind}_${id.slice(-6)}`;
+      mutateActive(
+        activeScenario ? `在情景新增「${body.name}」` : `新增「${body.name}」`,
+        (cur) => {
+          if (activeScenario) {
+            const sc = cur.scenarios.find((s) => s.id === activeScenario.id);
+            if (!sc) return cur;
+            sc.overrides.addedEntries = [
+              ...(sc.overrides.addedEntries ?? []),
+              {
+                ...body,
+                id,
+                code,
+                sortOrder: 900 + (sc.overrides.addedEntries?.length ?? 0) * 10,
+              },
+            ];
+            sc.updatedAt = now;
+            return cur;
+          }
+          const maxOrder = cur.entries.reduce((m, e) => Math.max(m, e.sortOrder), 0);
+          cur.entries.push({
+            ...body,
+            id,
+            ledgerId: activeLedgerId,
+            code,
+            sortOrder: maxOrder + 10,
+            createdAt: now,
+            updatedAt: now,
+          });
+          return cur;
+        },
+        !activeScenario,
+      );
+      return id;
+    },
+    [activeLedgerId, activeScenario, mutateActive],
+  );
+
+  const cloneEntry = useCallback(
+    (entryId: string) => {
+      if (!effective) return;
+      const src = effective.entries.find((e) => e.id === entryId);
+      if (!src) return;
+      createEntry({
+        kind: src.kind,
+        name: `${src.name} 副本`,
+        source: src.source,
+        isActive: src.isActive,
+        confirmedStatus: src.confirmedStatus,
+        probability: src.probability,
+        altAmount: src.altAmount,
+        effectiveDate: src.effectiveDate,
+        endDate: src.endDate,
+        notes: src.notes,
+        payload: structuredClone(src.payload),
+      });
+    },
+    [effective, createEntry],
+  );
+
+  const deleteEntry = useCallback(
+    (entryId: string) => {
+      mutateActive(
+        '删除条目',
+        (cur) => {
+          if (activeScenario) {
+            const sc = cur.scenarios.find((s) => s.id === activeScenario.id);
+            if (!sc) return cur;
+            sc.overrides.addedEntries = (sc.overrides.addedEntries ?? []).filter(
+              (a, idx) => (a.id || `scenario-added-${idx}-${a.code}`) !== entryId,
+            );
+            return cur;
+          }
+          cur.entries = cur.entries.filter((e) => e.id !== entryId);
+          return cur;
+        },
+        !activeScenario,
+      );
+    },
+    [activeScenario, mutateActive],
+  );
+
+  const resetScenarioItem = useCallback(
+    (
+      target:
+        | { kind: 'entry'; entryCode: string }
+        | { kind: 'added'; entryId: string }
+        | { kind: 'pre_period' }
+        | { kind: 'all' },
+    ) => {
+      if (!activeScenario) return;
+      mutateActive(
+        '还原情景改动',
+        (cur) => {
+          const sc = cur.scenarios.find((s) => s.id === activeScenario.id);
+          if (!sc) return cur;
+          if (target.kind === 'all') {
+            sc.overrides = {};
+          } else if (target.kind === 'pre_period') {
+            delete sc.overrides.prePeriodOverrides;
+            delete sc.overrides.ledgerOverrides;
+          } else if (target.kind === 'entry') {
+            sc.overrides.entryOverrides = (sc.overrides.entryOverrides ?? []).filter(
+              (o) => o.entryCode !== target.entryCode,
+            );
+          } else if (target.kind === 'added') {
+            sc.overrides.addedEntries = (sc.overrides.addedEntries ?? []).filter(
+              (a, idx) => (a.id || `scenario-added-${idx}-${a.code}`) !== target.entryId,
+            );
+          }
+          sc.updatedAt = new Date().toISOString();
+          return cur;
+        },
+        false,
+      );
+    },
+    [activeScenario, mutateActive],
+  );
+
+  // ==================== Scenarios ====================
+
+  const createScenario = useCallback(
+    (input: {
+      name: string;
+      description?: string;
+      overrides?: ScenarioOverrides;
+      cloneFromScenarioId?: string;
+    }) => {
+      if (!activeLedgerId || !activeData) return null;
+      const now = new Date().toISOString();
+      let overrides: ScenarioOverrides = input.overrides ?? {};
+      if (input.cloneFromScenarioId) {
+        const src = activeData.scenarios.find((s) => s.id === input.cloneFromScenarioId);
+        if (src) overrides = structuredClone(src.overrides);
+      }
+      const sc: Scenario = {
+        id: genId('sc'),
+        ledgerId: activeLedgerId,
+        name: input.name,
+        description: input.description ?? '',
+        isBaseline: false,
+        overrides,
+        createdAt: now,
+        updatedAt: now,
+      };
+      mutateActive(
+        `新建情景「${sc.name}」`,
+        (cur) => {
+          cur.scenarios.push(sc);
+          return cur;
+        },
+        false,
+      );
+      return sc;
+    },
+    [activeLedgerId, activeData, mutateActive],
+  );
+
+  const renameScenario = useCallback(
+    (scenarioId: string, name: string, description: string) => {
+      mutateActive(
+        '更新情景信息',
+        (cur) => {
+          const sc = cur.scenarios.find((s) => s.id === scenarioId);
+          if (sc) {
+            sc.name = name;
+            sc.description = description;
+            sc.updatedAt = new Date().toISOString();
+          }
+          return cur;
+        },
+        false,
+      );
+    },
+    [mutateActive],
+  );
+
+  const deleteScenario = useCallback(
+    (scenarioId: string) => {
+      if (activeScenarioId === scenarioId) {
+        setActiveScenarioId(null);
+      }
+      mutateActive(
+        '删除情景',
+        (cur) => {
+          cur.scenarios = cur.scenarios.filter((s) => s.id !== scenarioId || s.isBaseline);
+          return cur;
+        },
+        false,
+      );
+    },
+    [activeScenarioId, mutateActive],
+  );
+
+  const applyScenarioToLedger = useCallback(
+    (scenarioId: string) => {
+      mutateActive(
+        '应用情景到真实账本',
+        (cur) => {
+          const sc = cur.scenarios.find((s) => s.id === scenarioId);
+          if (!sc) return cur;
+          const applied = applyScenarioOverrides(
+            cur.ledger,
+            cur.prePeriod,
+            cur.entries,
+            sc.overrides,
+          );
+          const now = new Date().toISOString();
+          cur.ledger = { ...applied.ledger, updatedAt: now };
+          cur.prePeriod = { ...applied.prePeriod, updatedAt: now };
+          cur.entries = applied.entries.map((e) => ({ ...e, updatedAt: now }));
+          return cur;
+        },
+        true,
+      );
+      setActiveScenarioId(null);
+    },
+    [mutateActive],
+  );
+
+  const rollbackToRun = useCallback(
+    (runId: string) => {
+      mutateActive(
+        '恢复历史版本',
+        (cur) => {
+          const found = cur.history.find((h) => h.run.id === runId);
+          if (!found) return cur;
+          const now = new Date().toISOString();
+          cur.ledger = { ...structuredClone(found.snapshot.ledger), updatedAt: now };
+          cur.prePeriod = { ...structuredClone(found.snapshot.prePeriod), updatedAt: now };
+          cur.entries = structuredClone(found.snapshot.entries).map((e) => ({
+            ...e,
+            updatedAt: now,
+          }));
+          return cur;
+        },
+        true,
+      );
+      setActiveScenarioId(null);
+    },
+    [mutateActive],
+  );
+
+  // ==================== Killer Value Engine Mutations (All 100% Undoable!) ====================
+
+  const applyDecisionVerdict = useCallback(
+    (verdict: DecisionVerdict) => {
+      mutateActive(`决策写入：${verdict.spec.title}`, (cur) => {
+        cur.ledger = structuredClone(verdict.appliedLedger);
+        cur.entries = structuredClone(verdict.appliedEntries);
+        return cur;
+      });
+    },
+    [mutateActive],
+  );
+
+  const executeQuickCommands = useCallback(
+    (items: ParsedCommandItem[]) => {
+      if (items.length === 0) return;
+      mutateActive(`极速建模写入 ${items.length} 项`, (cur) => {
+        const now = new Date().toISOString();
+        let nextOrder =
+          cur.entries.reduce((max, e) => Math.max(max, e.sortOrder), 0) + 10;
+        for (const item of items) {
+          if (item.action === 'update_starting_cash') {
+            cur.ledger.startingCash = item.amount;
+            cur.ledger.updatedAt = now;
+          } else if (item.action === 'update_reserve') {
+            const existing = cur.entries.find((e) => e.kind === 'reserve' && e.isActive);
+            if (existing) {
+              existing.payload = {
+                ...(existing.payload as unknown as Record<string, unknown>),
+                amount: item.amount,
+              } as unknown as Entry['payload'];
+              existing.updatedAt = now;
+            } else {
+              cur.entries.push({
+                id: genId('entry'),
+                ledgerId: cur.ledger.id,
+                code: 'reserve_main',
+                kind: 'reserve',
+                name: '应急备用金',
+                source: '极速建模',
+                isActive: true,
+                confirmedStatus: 'confirmed',
+                probability: 100,
+                altAmount: null,
+                effectiveDate: cur.ledger.startDate,
+                endDate: null,
+                notes: '',
+                sortOrder: 5,
+                payload: { amount: item.amount, checkFrom: cur.ledger.startDate },
+                createdAt: now,
+                updatedAt: now,
+              });
+            }
+          } else if (item.action === 'create_entry') {
+            cur.entries.push({
+              ...structuredClone(item.entryInput),
+              id: genId('entry'),
+              ledgerId: cur.ledger.id,
+              code: `q_${Date.now().toString(36).slice(-4)}_${nextOrder}`,
+              sortOrder: nextOrder,
+              createdAt: now,
+              updatedAt: now,
+            });
+            nextOrder += 10;
+          }
+        }
+        return cur;
+      });
+    },
+    [mutateActive],
+  );
+
+  const commitCheckIn = useCallback(
+    (input: {
+      date: string;
+      actualCash: string;
+      expectedCash: string;
+      variance: string;
+      note: string;
+    }) => {
+      mutateActive(`现实余额校准 (${input.date})`, (cur) => {
+        const now = new Date().toISOString();
+        const record: CheckInRecord = {
+          id: genId('chk'),
+          date: input.date,
+          actualCash: input.actualCash,
+          expectedCash: input.expectedCash,
+          variance: input.variance,
+          note: input.note,
+          createdAt: now,
+        };
+        cur.checkIns = [record, ...(cur.checkIns ?? [])].slice(0, 36);
+        cur.ledger.startingCash = toExactStr(D(cur.ledger.startingCash).plus(D(input.variance)));
+        cur.ledger.updatedAt = now;
+        return cur;
+      });
+    },
+    [mutateActive],
+  );
+
+  // ==================== In-Browser Pure Analytics ====================
+
+  const getCompareItems = useCallback((): ScenarioCompareItem[] => {
+    if (!activeData) return [];
+    return compareScenarios(
+      activeData.ledger,
+      activeData.prePeriod,
+      activeData.entries,
+      activeData.scenarios,
+    );
+  }, [activeData]);
+
+  const getSensitivity = useCallback(
+    (param: SensitivityParamKey, values?: string[]): SensitivityResult | null => {
+      if (!activeData) return null;
+      return runSensitivityAnalysis(
+        activeData.ledger,
+        activeData.prePeriod,
+        activeData.entries,
+        param,
+        values,
+        activeScenario?.overrides ?? null,
+      );
+    },
+    [activeData, activeScenario],
+  );
+
+  const getEntrySensitivity = useCallback(
+    (entryId: string, values?: string[]): SensitivityResult | null => {
+      if (!activeData) return null;
+      return runEntrySensitivityAnalysis(
+        activeData.ledger,
+        activeData.prePeriod,
+        activeData.entries,
+        entryId,
+        values,
+        activeScenario?.overrides ?? null,
+      );
+    },
+    [activeData, activeScenario],
+  );
+
+  const getEarlySettlement = useCallback(
+    (financingEntryId: string, targetMonthKey: string): EarlySettlementQuote | null => {
+      if (!effective || !computed) return null;
+      return calculateEarlySettlement(
+        {
+          paramsHash: computed.runData.run.paramsHash,
+          columns: computed.runData.columns,
+          events: computed.runData.events,
+          monthlyViews: computed.runData.monthlyViews,
+          identityCheck: computed.runData.run.identityCheck,
+          summary: computed.runData.run.summary,
+        },
+        effective.entries,
+        financingEntryId,
+        targetMonthKey,
+      );
+    },
+    [effective, computed],
+  );
+
+  const exportableBundle = useMemo<ShareableLedgerBundle | null>(() => {
+    if (!activeData) return null;
+    return {
+      v: 1,
+      exportedAt: new Date().toISOString(),
+      ledger: activeData.ledger,
+      prePeriod: activeData.prePeriod,
+      entries: activeData.entries,
+      scenarios: activeData.scenarios,
+    };
+  }, [activeData]);
+
+  const markBackedUp = useCallback(() => {
+    persist({
+      ...store,
+      lastBackupAt: new Date().toISOString(),
+    });
+  }, [store, persist]);
+
+  const allLedgerData = useMemo(
+    () =>
+      Object.values(store.ledgers).sort((a, b) =>
+        a.ledger.createdAt.localeCompare(b.ledger.createdAt),
+      ),
+    [store.ledgers],
+  );
+
+  const backupStatus = useMemo(() => {
+    const lastBackupAt = store.lastBackupAt ?? null;
+    const lastMutatedAt = store.lastMutatedAt ?? null;
+    const hasEntries = allLedgerData.some((d) =>
+      d.entries.some((e) => e.kind !== 'reserve'),
+    );
+    if (!hasEntries) {
+      return { needsBackup: false, overdue: false, lastBackupAt };
+    }
+    if (!lastBackupAt) {
+      return { needsBackup: true, overdue: false, lastBackupAt };
+    }
+    const backupMs = new Date(lastBackupAt).getTime();
+    const mutatedMs = lastMutatedAt ? new Date(lastMutatedAt).getTime() : 0;
+    const daysSinceBackup = (Date.now() - backupMs) / 86400000;
+    const hasUnsavedChanges = mutatedMs > backupMs + 1000;
+    return {
+      needsBackup: hasUnsavedChanges && daysSinceBackup >= 1,
+      overdue: hasUnsavedChanges && daysSinceBackup >= 14,
+      lastBackupAt,
+    };
+  }, [store.lastBackupAt, store.lastMutatedAt, allLedgerData]);
+
+  return {
+    ledgers,
+    allLedgerData,
+    backupStatus,
+    markBackedUp,
+    activeLedgerId,
+    activeData,
+    activeScenarioId,
+    activeScenario,
+    effective,
+    runData: computed?.runData ?? null,
+    probabilityReport: computed?.probabilityReport ?? null,
+    runs: activeData?.history.map((h) => h.run) ?? [],
+    checkIns: activeData?.checkIns ?? [],
+    applyDecisionVerdict,
+    executeQuickCommands,
+    commitCheckIn,
+    exportableBundle,
+    pendingShareBundle,
+    setPendingShareBundle,
+    strictReadOnlyBundle,
+    setStrictReadOnlyBundle,
+    error,
+    setError,
+    recalcTick,
+    createLedger,
+    loadDemoLedger,
+    loadTemplateLedger,
+    canUndo: activeUndoList.length > 0,
+    canRedo: activeRedoList.length > 0,
+    undoLabel: activeUndoList[activeUndoList.length - 1]?.label ?? null,
+    redoLabel: activeRedoList[activeRedoList.length - 1]?.label ?? null,
+    undo,
+    redo,
+    importBundle,
+    deleteLedger,
+    renameLedger,
+    upsertReserve,
+    switchLedger,
+    switchScenario,
+    updateLedger,
+    updatePrePeriod,
+    updateEntry,
+    createEntry,
+    cloneEntry,
+    deleteEntry,
+    resetScenarioItem,
+    createScenario,
+    renameScenario,
+    deleteScenario,
+    applyScenarioToLedger,
+    rollbackToRun,
+    getCompareItems,
+    getSensitivity,
+    getEntrySensitivity,
+    getEarlySettlement,
+  };
+}

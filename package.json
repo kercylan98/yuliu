@@ -1,0 +1,23 @@
+{
+  "name": "yuliu-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "预流 (Yuliu) — 日级事件驱动现金流时点预测应用",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @yuliu/server --filter @yuliu/web dev",
+    "dev:server": "pnpm --filter @yuliu/server dev",
+    "dev:web": "pnpm --filter @yuliu/web dev",
+    "build": "pnpm --filter @yuliu/shared build && pnpm --filter @yuliu/server build && pnpm --filter @yuliu/web build",
+    "test": "pnpm --filter @yuliu/shared test && pnpm --filter @yuliu/server test",
+    "test:regression": "pnpm --filter @yuliu/server test:regression",
+    "db:migrate": "pnpm --filter @yuliu/server db:migrate",
+    "db:transfer": "pnpm --filter @yuliu/server db:transfer",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}
