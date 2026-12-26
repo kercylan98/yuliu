@@ -1997,6 +1997,8 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '自定义底线金额': ['自訂底線金額', 'Custom Floor Amount', 'カスタム金額', '직접 지정 금액'],
   '守住斩杀线': ['守住斬殺線', 'Above Kill-Line', 'ショート線防衛', '킬라인 방어'],
   '仅保不归零': ['僅保不歸零', 'Above ¥0', '残高ゼロ回避', '0원 이상 유지'],
+  '搜索账本名称...': ['搜尋帳本名稱...', 'Search ledgers...', '帳簿を検索...', '원장 검색...'],
+  '收起列表': ['收起列表', 'Collapse list', 'リストを閉じる', '목록 접기'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -3409,6 +3411,11 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `適用中：${f} = ${amt}・無収入耐性 約${days}日`,
       `적용 기준: ${f} = ${amt} · 무소득 버팀 약 ${days}일`,
     ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^展开全部\s*(\d+)\s*个账本$/))) {
+    const [, n] = m;
+    const out: Quad = [`展開全部 ${n} 個帳本`, `Show all ${n} ledgers`, `全 ${n} 件の帳簿を表示`, `전체 원장 ${n}개 보기`];
     return out[idx];
   }
   if ((m = trimmed.match(/^已新增「(.+)」$/))) {

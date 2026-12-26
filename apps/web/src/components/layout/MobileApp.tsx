@@ -1209,7 +1209,7 @@ export function MobileApp({
                     killLineFloor={mobileAutoKill.killLineAmount}
                     unexpectedOverlayViews={mobileUnexpected.views}
                     ownPoolOverlayViews={mobileOwnPoolViews}
-                    height={120}
+                    height={204}
                   />
                 )}
                 {mobileChartMode === 'networth' && (

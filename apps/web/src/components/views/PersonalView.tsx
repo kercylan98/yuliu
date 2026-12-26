@@ -124,6 +124,8 @@ export function PersonalView({
   const [newHorizon, setNewHorizon] = useState('24');
   const [editingLedgerId, setEditingLedgerId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [ledgerSearch, setLedgerSearch] = useState('');
+  const [showAllLedgers, setShowAllLedgers] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [showCompare, setShowCompare] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -211,6 +213,22 @@ export function PersonalView({
     }
   };
 
+  const orderedLedgers = useMemo(() => {
+    const q = ledgerSearch.trim().toLowerCase();
+    const filtered = q
+      ? ledgers.filter((l) => l.name.toLowerCase().includes(q))
+      : ledgers;
+    // Pin active ledger first so user always sees the current one even when collapsed
+    return [...filtered].sort((a, b) =>
+      a.id === activeLedger.id ? -1 : b.id === activeLedger.id ? 1 : 0,
+    );
+  }, [ledgers, activeLedger.id, ledgerSearch]);
+
+  const visibleLedgers =
+    showAllLedgers || ledgerSearch.trim() !== ''
+      ? orderedLedgers
+      : orderedLedgers.slice(0, 4);
+
   const themes: Array<{ id: ThemeMode; label: string; icon: typeof Sun }> = [
     { id: 'light', label: t('themeLight'), icon: Sun },
     { id: 'dark', label: t('themeDark'), icon: Moon },
@@ -223,7 +241,7 @@ export function PersonalView({
       <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
         {/* 1. Ledgers Management */}
         <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-zinc-500" />
               <h2 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
@@ -234,42 +252,44 @@ export function PersonalView({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
               {allLedgerData && allLedgerData.length >= 2 && (
                 <button
                   type="button"
                   onClick={() => setShowCompare(true)}
-                  className="btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800 hover:bg-teal-100 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
+                  className="btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-800 hover:bg-teal-100 sm:min-h-0 sm:rounded-lg dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
                 >
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
-                  <span>对比账本</span>
+                  <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">对比账本</span>
                 </button>
               )}
               {onLoadTemplate && (
                 <button
                   type="button"
                   onClick={() => setShowTemplates(true)}
-                  className="btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-medium text-violet-700 hover:bg-violet-100 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
+                  className="btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-violet-50 px-3 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-100 sm:min-h-0 sm:rounded-lg dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>人生模板</span>
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">人生模板</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={onLoadDemo}
-                className="btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-200/80 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                className="btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-200/80 sm:min-h-0 sm:rounded-lg dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
               >
-                <Sparkles className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                <span>载入示例</span>
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+                <span className="truncate">载入示例</span>
               </button>
               <button
                 type="button"
                 onClick={() => setCreatingLedger((v) => !v)}
-                className="btn-press inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                className={`btn-press inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 sm:min-h-0 sm:rounded-lg dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white ${
+                  !(allLedgerData && allLedgerData.length >= 2) ? 'col-span-2 sm:col-span-1' : ''
+                }`}
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>新建账本</span>
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">新建账本</span>
               </button>
             </div>
           </div>
@@ -336,14 +356,28 @@ export function PersonalView({
             </form>
           )}
 
-          <div className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200/70 dark:divide-zinc-800 dark:border-zinc-800">
-            {ledgers.map((l) => {
+          {ledgers.length >= 5 && (
+            <input
+              type="text"
+              value={ledgerSearch}
+              onChange={(e) => setLedgerSearch(e.target.value)}
+              placeholder="搜索账本名称..."
+              className="w-full rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2 text-xs focus:border-zinc-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900/60"
+            />
+          )}
+
+          <div
+            className={`divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200/70 dark:divide-zinc-800 dark:border-zinc-800 ${
+              showAllLedgers && orderedLedgers.length > 5 ? 'max-h-[380px] overflow-y-auto' : ''
+            }`}
+          >
+            {visibleLedgers.map((l) => {
               const isCurrent = l.id === activeLedger.id;
               const isEditing = editingLedgerId === l.id;
               return (
                 <div
                   key={l.id}
-                  className={`flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3 ${
+                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3 ${
                     isCurrent ? 'bg-zinc-50/90 dark:bg-zinc-900/70' : 'bg-transparent'
                   }`}
                 >
@@ -366,7 +400,7 @@ export function PersonalView({
                             if (editingName.trim()) onRenameLedger(l.id, editingName);
                             setEditingLedgerId(null);
                           }}
-                          className="w-full max-w-[240px] rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-sm font-semibold sm:text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                          className="w-full max-w-[220px] rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-sm font-semibold sm:text-xs dark:border-zinc-700 dark:bg-zinc-950"
                         />
                       </form>
                     ) : (
@@ -375,29 +409,29 @@ export function PersonalView({
                         onClick={() => onSwitchLedger(l.id)}
                         className="block w-full text-left"
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-[15px] font-semibold text-zinc-900 sm:text-xs dark:text-zinc-100">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-semibold text-zinc-900 sm:text-xs dark:text-zinc-100">
                             {l.name}
                           </span>
                           {isCurrent && (
-                            <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-800 dark:bg-teal-500/20 dark:text-teal-300">
+                            <span className="shrink-0 rounded-full bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 dark:bg-teal-500/20 dark:text-teal-300">
                               使用中
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 text-xs text-zinc-400 sm:text-[11px] tabular-nums">
+                        <div className="mt-0.5 truncate text-[11px] text-zinc-400 tabular-nums">
                           {`起算 ${l.startDate} · 现金 ${fmtMoney(l.startingCash)} · 推演 ${l.horizonMonths} 月`}
                         </div>
                       </button>
                     )}
                   </div>
 
-                  <div className="flex shrink-0 items-center justify-end gap-1.5">
+                  <div className="flex shrink-0 items-center justify-end gap-1">
                     {!isCurrent && (
                       <button
                         type="button"
                         onClick={() => onSwitchLedger(l.id)}
-                        className="min-h-[36px] rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-200 sm:min-h-0 dark:bg-zinc-800 dark:text-zinc-200"
+                        className="min-h-[30px] whitespace-nowrap rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-200 sm:min-h-0 sm:px-3 sm:py-1.5 sm:text-xs dark:bg-zinc-800 dark:text-zinc-200"
                       >
                         切换
                       </button>
@@ -408,7 +442,7 @@ export function PersonalView({
                         setEditingLedgerId(l.id);
                         setEditingName(l.name);
                       }}
-                      className="min-h-[36px] rounded-lg px-2.5 py-1.5 text-xs text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700 sm:min-h-0 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                      className="min-h-[30px] whitespace-nowrap rounded-lg px-2 py-1 text-[11px] text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700 sm:min-h-0 sm:px-2.5 sm:py-1.5 sm:text-xs dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                     >
                       改名
                     </button>
@@ -416,10 +450,10 @@ export function PersonalView({
                       <button
                         type="button"
                         onClick={() => onDeleteLedger(l.id)}
-                        className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-zinc-400 hover:bg-rose-50 hover:text-rose-600 sm:min-h-0 sm:min-w-0 sm:p-1.5 dark:hover:bg-rose-950/40"
+                        className="inline-flex min-h-[30px] min-w-[30px] items-center justify-center rounded-lg text-zinc-400 hover:bg-rose-50 hover:text-rose-600 sm:min-h-0 sm:min-w-0 sm:p-1.5 dark:hover:bg-rose-950/40"
                         title="删除账本"
                       >
-                        <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </div>
@@ -427,6 +461,16 @@ export function PersonalView({
               );
             })}
           </div>
+
+          {orderedLedgers.length > 4 && ledgerSearch.trim() === '' && (
+            <button
+              type="button"
+              onClick={() => setShowAllLedgers((v) => !v)}
+              className="btn-press flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200/80 bg-zinc-50/70 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              {showAllLedgers ? '收起列表' : `展开全部 ${orderedLedgers.length} 个账本`}
+            </button>
+          )}
         </section>
 
         {/* 2. Share, Compressed Export & Import */}
