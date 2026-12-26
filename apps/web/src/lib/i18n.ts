@@ -1999,6 +1999,102 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '仅保不归零': ['僅保不歸零', 'Above ¥0', '残高ゼロ回避', '0원 이상 유지'],
   '搜索账本名称...': ['搜尋帳本名稱...', 'Search ledgers...', '帳簿を検索...', '원장 검색...'],
   '收起列表': ['收起列表', 'Collapse list', 'リストを閉じる', '목록 접기'],
+  // === Auth, Cloud Sync, Multi-Device Merge & Legal ===
+  '登录 / 注册': ['登入 / 註冊', 'Sign In / Up', 'ログイン / 登録', '로그인 / 가입'],
+  '登录 / 云同步': ['登入 / 雲同步', 'Sign In · Sync', 'ログイン / 同期', '로그인 · 동기화'],
+  '登录 / 注册开启多端云同步': ['登入 / 註冊開啟多端雲同步', 'Sign in or register for multi-device cloud sync', 'ログイン・登録で複数端末クラウド同期を有効化', '로그인·회원가입으로 멀티기기 클라우드 동기화 시작'],
+  '云端同步管理': ['雲端同步管理', 'Cloud sync settings', 'クラウド同期管理', '클라우드 동기화 관리'],
+  '云同步': ['雲同步', 'Cloud Sync', 'クラウド同期', '클라우드 동기화'],
+  '登录': ['登入', 'Sign In', 'ログイン', '로그인'],
+  '已同步': ['已同步', 'Synced', '同期済', '동기화됨'],
+  '登录同步云端账本': ['登入同步雲端帳本', 'Sign in to sync cloud ledgers', 'ログインしてクラウド帳簿を同期', '로그인하여 클라우드 장부 동기화'],
+  '云端账号与多端同步': ['雲端帳號與多端同步', 'Cloud Account & Multi-Device Sync', 'クラウドアカウントと複数端末同期', '클라우드 계정 및 멀티기기 동기화'],
+  '同步中...': ['同步中...', 'Syncing...', '同期中...', '동기화 중...'],
+  '离线模式': ['離線模式', 'Offline', 'オフライン', '오프라인'],
+  '待重试': ['待重試', 'Retry needed', '再試行待ち', '재시도 필요'],
+  '已云端同步': ['已雲端同步', 'Cloud Synced', 'クラウド同期済', '클라우드 동기화됨'],
+  '登录后可将本机账本加密备份至云端 PostgreSQL；在手机或另一台电脑登录时，新旧本地账本会自动无损合并，不丢失任何记录。': [
+    '登入後可將本機帳本加密備份至雲端 PostgreSQL；在手機或另一台電腦登入時，新舊本機帳本會自動無損合併，不遺失任何紀錄。',
+    'Sign in to back up local ledgers to PostgreSQL cloud storage. When signing in on another phone or computer with new local ledgers, everything merges automatically with zero data loss.',
+    'ログインするとローカル帳簿を PostgreSQL クラウドにバックアップできます。別端末で作成した新しい帳簿も自動で無損失マージされます。',
+    '로그인하면 로컬 장부를 PostgreSQL 클라우드에 백업할 수 있습니다. 다른 기기에서 새로 만든 로컬 장부도 기존 데이터와 무손실 자동 병합됩니다.',
+  ],
+  '账号登录': ['帳號登入', 'Sign In', 'ログイン', '로그인'],
+  '免费注册': ['免費註冊', 'Sign Up', '無料登録', '무료 회원가입'],
+  '立即同步合并': ['立即同步合併', 'Sync & Merge Now', '今すぐ同期・統合', '지금 동기화·병합'],
+  '退出登录': ['登出', 'Sign Out', 'ログアウト', '로그아웃'],
+  '修改账本后自动同步云端': ['修改帳本後自動同步雲端', 'Auto-sync changes to cloud', '変更時に自動でクラウド同期', '장부 수정 시 클라우드 자동 동기화'],
+  '修改昵称 / 密码或注销云账号': ['修改暱稱 / 密碼或註銷雲帳號', 'Edit nickname, password or delete cloud account', '表示名・パスワード変更／アカウント削除', '닉네임·비밀번호 변경 또는 계정 삭제'],
+  '显示昵称': ['顯示暱稱', 'Display name', '表示名', '표시 닉네임'],
+  '原密码（改密必填）': ['原密碼（改密必填）', 'Current password (if changing)', '現在のパスワード（変更時）', '현재 비밀번호 (변경 시)'],
+  '新密码（至少8位）': ['新密碼（至少8位）', 'New password (min 8 chars)', '新パスワード（8文字以上）', '새 비밀번호 (8자 이상)'],
+  '保存账号修改': ['儲存帳號修改', 'Save Account Changes', 'アカウント変更を保存', '계정 변경 저장'],
+  '账号信息已更新': ['帳號資訊已更新', 'Account updated', 'アカウント情報を更新しました', '계정 정보가 업데이트되었습니다'],
+  '更新失败': ['更新失敗', 'Update failed', '更新に失敗しました', '업데이트 실패'],
+  '永久注销账号并清空云端数据': ['永久註銷帳號並清空雲端資料', 'Permanently delete account & cloud data', 'アカウントとクラウドデータを永久削除', '계정 및 클라우드 데이터 영구 삭제'],
+  '请输入登录密码确认永久注销': ['請輸入登入密碼確認永久註銷', 'Enter password to confirm permanent deletion', '確認のためログインパスワードを入力', '영구 삭제 확인을 위해 비밀번호 입력'],
+  '确认永久注销': ['確認永久註銷', 'Delete Permanently', '永久削除を確定', '영구 삭제 확인'],
+  '注销失败': ['註銷失敗', 'Deletion failed', '削除に失敗しました', '삭제 실패'],
+  '云端账号与云存储数据已永久清除（本机数据已保留）': [
+    '雲端帳號與雲儲存資料已永久清除（本機資料已保留）',
+    'Cloud account & cloud data permanently erased (local data kept)',
+    'クラウドアカウントとデータを完全削除しました（端末データは保持）',
+    '클라우드 계정 및 데이터가 영구 삭제되었습니다 (로컬 데이터 유지)',
+  ],
+  '服务与合规条款': ['服務與合規條款', 'Legal & Compliance', '規約・プライバシー', '약관 및 개인정보'],
+  '《用户协议》': ['《用戶協議》', 'Terms of Service', '利用規約', '이용약관'],
+  '《隐私政策》': ['《隱私政策》', 'Privacy Policy', 'プライバシーポリシー', '개인정보 처리방침'],
+  '登录预流云同步': ['登入預流雲同步', 'Sign In to Yuliu Cloud', 'Yuliu クラウドにログイン', 'Yuliu 클라우드 로그인'],
+  '注册预流账号': ['註冊預流帳號', 'Create Yuliu Account', 'Yuliu アカウント登録', 'Yuliu 계정 만들기'],
+  '跨设备云存储 · 多端新增账本自动无损合并': [
+    '跨裝置雲端儲存 · 多端新增帳本自動無損合併',
+    'Cross-device cloud storage · Lossless multi-device merge',
+    '複数端末クラウド保存 · 新規帳簿も自動で無損失統合',
+    '멀티기기 클라우드 저장 · 새 로컬 장부 자동 무손실 병합',
+  ],
+  '登录后将自动拉取你云端保存的全部账本，随时随地无缝继续推演。': [
+    '登入後將自動拉取你雲端儲存的全部帳本，隨時隨地無縫繼續推演。',
+    'All your cloud-saved ledgers will pull down automatically upon sign-in so you can continue seamlessly.',
+    'ログインするとクラウドに保存されたすべての帳簿が自動で読み込まれます。',
+    '로그인하면 클라우드에 저장된 모든 장부를 자동으로 불러옵니다.',
+  ],
+  '昵称（选填）': ['暱稱（選填）', 'Display Name (Optional)', '表示名（任意）', '닉네임 (선택)'],
+  '例如：阿明': ['例如：阿明', 'e.g. Alex', '例：たろう', '예: 민수'],
+  '电子邮箱': ['電子信箱', 'Email Address', 'メールアドレス', '이메일 주소'],
+  '密码': ['密碼', 'Password', 'パスワード', '비밀번호'],
+  '至少 8 位字符': ['至少 8 位字元', 'At least 8 characters', '8文字以上', '8자 이상 입력'],
+  '确认密码': ['確認密碼', 'Confirm Password', 'パスワード確認', '비밀번호 확인'],
+  '请再次输入密码': ['請再次輸入密碼', 'Re-enter your password', 'パスワードを再入力', '비밀번호를 다시 입력'],
+  '我已阅读并同意': ['我已閱讀並同意', 'I have read and agree to', '以下に同意します：', '다음을 읽고 동의합니다:'],
+  '和': ['和', 'and', 'および', '및'],
+  '登录即表示你已知悉并同意': ['登入即表示你已知悉並同意', 'By signing in, you agree to', 'ログインすることで以下に同意したものとみなされます：', '로그인 시 다음에 동의한 것으로 간주됩니다:'],
+  '正在验证并同步云端...': ['正在驗證並同步雲端...', 'Verifying & syncing cloud...', '認証およびクラウド同期中...', '인증 및 클라우드 동기화 중...'],
+  '登录并合并云端账本': ['登入並合併雲端帳本', 'Sign In & Merge Ledgers', 'ログインして帳簿を統合', '로그인 및 클라우드 장부 병합'],
+  '注册并开启云存储': ['註冊並開啟雲端儲存', 'Register & Enable Cloud Sync', '登録してクラウド同期を開始', '가입 및 클라우드 저장 시작'],
+  '请输入有效的电子邮箱地址': ['請輸入有效的電子信箱地址', 'Please enter a valid email address', '有効なメールアドレスを入力してください', '유효한 이메일 주소를 입력해 주세요'],
+  '密码长度需为 8 至 128 位': ['密碼長度需為 8 至 128 位', 'Password must be 8–128 characters', 'パスワードは8〜128文字で入力してください', '비밀번호는 8~128자여야 합니다'],
+  '两次输入的密码不一致': ['兩次輸入的密碼不一致', 'Passwords do not match', 'パスワードが一致しません', '비밀번호가 일치하지 않습니다'],
+  '请先阅读并勾选同意《用户协议》和《隐私政策》': [
+    '請先閱讀並勾選同意《用戶協議》和《隱私政策》',
+    'Please read and accept the Terms of Service and Privacy Policy',
+    '利用規約とプライバシーポリシーに同意してください',
+    '이용약관 및 개인정보 처리방침에 먼저 동의해 주세요',
+  ],
+  '该邮箱已注册，请直接登录': ['該信箱已註冊，請直接登入', 'This email is already registered — please sign in', 'このメールは登録済みです。ログインしてください', '이미 가입된 이메일입니다. 로그인해 주세요'],
+  '邮箱或密码不正确': ['信箱或密碼不正確', 'Incorrect email or password', 'メールアドレスまたはパスワードが正しくありません', '이메일 또는 비밀번호가 올바르지 않습니다'],
+  '当前密码不正确': ['目前密碼不正確', 'Current password is incorrect', '現在のパスワードが正しくありません', '현재 비밀번호가 올바르지 않습니다'],
+  '操作过于频繁，请稍后再试': ['操作過於頻繁，請稍後再試', 'Too many requests — please try again shortly', 'リクエストが多すぎます。しばらくしてから再試行してください', '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요'],
+  '登录状态已失效，请重新登录': ['登入狀態已失效，請重新登入', 'Session expired — please sign in again', 'セッションが期限切れです。再ログインしてください', '로그인 세션이 만료되었습니다. 다시 로그인해 주세요'],
+  '云服务请求失败，请稍后重试': ['雲端服務請求失敗，請稍後重試', 'Cloud request failed — please try again', 'クラウド通信に失敗しました。再試行してください', '클라우드 요청 실패. 잠시 후 다시 시도해 주세요'],
+  '无法连接云端服务，当前已安全保存在本机': [
+    '無法連接雲端服務，目前已安全儲存在本機',
+    'Cloud unreachable — safely saved locally on this device',
+    'クラウドに接続できません（端末ローカルに安全保存済）',
+    '클라우드에 연결할 수 없습니다 (기기에 안전하게 저장됨)',
+  ],
+  '操作失败，请稍后再试': ['操作失敗，請稍後再試', 'Action failed — please try again', '処理に失敗しました。再試行してください', '작업 실패. 다시 시도해 주세요'],
+  '同步合并副本': ['同步合併副本', 'Sync Copy', '同期マージコピー', '동기화 병합 사본'],
+  '已登录云端账号': ['已登入雲端帳號', 'Signed in to cloud account', 'クラウドアカウントにログインしました', '클라우드 계정에 로그인되었습니다'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -3758,6 +3854,76 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
   if ((m = trimmed.match(/^已固化为账本条目：(.+)$/))) {
     const inner = translateText(m[1], lang);
     const out: Quad = [`已固化為帳本項目：${inner}`, `Solidified into ledger: ${inner}`, `帳簿項目として確定：${inner}`, `원장 항목으로 고정됨: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前本机已有\s*(\d+)\s*个账本，登录后会自动上传云端并与你其他设备的账本无损合并。$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `目前本機已有 ${n} 個帳本，登入後會自動上傳雲端並與你其他裝置的帳本無損合併。`,
+      `This device has ${n} local ledger(s). Signing in automatically uploads and merges them losslessly with your other devices.`,
+      `この端末には ${n} 件のローカル帳簿があります。ログイン後に自動でクラウドへアップロードし、別端末の帳簿と無損失統合します。`,
+      `이 기기에 ${n}개의 로컬 장부가 있습니다. 로그인 시 자동으로 업로드되어 다른 기기의 장부와 무손실 병합됩니다.`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^云端\s*(\d+)\s*个账本$/))) {
+    const [, n] = m;
+    const out: Quad = [`雲端 ${n} 個帳本`, `${n} cloud ledgers`, `クラウド ${n} 件`, `클라우드 ${n}개`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已登录\s+(.+)$/))) {
+    const [, email] = m;
+    const out: Quad = [`已登入 ${email}`, `Signed in: ${email}`, `ログイン中: ${email}`, `로그인됨: ${email}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已登录云端账号（云端\s*(\d+)\s*个账本已同步）$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `已登入雲端帳號（雲端 ${n} 個帳本已同步）`,
+      `Signed in (${n} cloud ledgers synced)`,
+      `ログイン完了（クラウド ${n} 件同期済）`,
+      `로그인 완료 (클라우드 ${n}개 장부 동기화됨)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^云端合并完成：上传\s*(\d+)\s*个\s*·\s*拉取\s*(\d+)\s*个\s*·\s*共\s*(\d+)\s*个账本$/))) {
+    const [, up, down, total] = m;
+    const out: Quad = [
+      `雲端合併完成：上傳 ${up} 個 · 拉取 ${down} 個 · 共 ${total} 個帳本`,
+      `Cloud merged: ↑${up} uploaded · ↓${down} downloaded · ${total} total`,
+      `クラウド統合完了：送信 ${up} 件 · 取得 ${down} 件 · 計 ${total} 件`,
+      `클라우드 병합 완료: 업로드 ${up} · 다운로드 ${down} · 총 ${total}개`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^云端合并完成：共\s*(\d+)\s*个账本（保留\s*(\d+)\s*个同步合并副本）$/))) {
+    const [, total, dup] = m;
+    const out: Quad = [
+      `雲端合併完成：共 ${total} 個帳本（保留 ${dup} 個同步合併副本）`,
+      `Cloud merged: ${total} ledgers (${dup} sync copy preserved)`,
+      `クラウド統合完了：計 ${total} 件（競合コピー ${dup} 件を保持）`,
+      `클라우드 병합 완료: 총 ${total}개 (병합 사본 ${dup}개 보존)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^云端同步完成：上传\s*(\d+)\s*·\s*拉取\s*(\d+)\s*·\s*共\s*(\d+)\s*个账本$/))) {
+    const [, up, down, total] = m;
+    const out: Quad = [
+      `雲端同步完成：上傳 ${up} · 拉取 ${down} · 共 ${total} 個帳本`,
+      `Synced: ↑${up} pushed · ↓${down} pulled · ${total} ledgers`,
+      `同期完了：送信 ${up} · 取得 ${down} · 計 ${total} 件`,
+      `동기화 완료: 업로드 ${up} · 다운로드 ${down} · 총 ${total}개`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已同步合并（云端\s*(\d+)\s*个\s*·\s*保留\s*(\d+)\s*个冲突副本）$/))) {
+    const [, total, dup] = m;
+    const out: Quad = [
+      `已同步合併（雲端 ${total} 個 · 保留 ${dup} 個衝突副本）`,
+      `Merged (${total} in cloud · ${dup} conflict copy kept)`,
+      `統合完了（クラウド ${total} 件 · 競合コピー ${dup} 件保持）`,
+      `병합 완료 (클라우드 ${total}개 · 충돌 사본 ${dup}개 보존)`,
+    ];
     return out[idx];
   }
 

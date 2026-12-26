@@ -1,0 +1,47 @@
+services:
+  yuliu-pg:
+    image: postgres:16-alpine
+    container_name: yuliu-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: yuliu
+      POSTGRES_USER: yuliu
+      POSTGRES_PASSWORD: ${YULIU_PG_PASSWORD:?YULIU_PG_PASSWORD must be set in .env}
+    volumes:
+      - /srv/yuliu/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yuliu -d yuliu"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks:
+      - yuliu-net
+
+  yuliu-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    container_name: yuliu-api
+    restart: unless-stopped
+    depends_on:
+      yuliu-pg:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18200:3100"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3100"
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://yuliu:${YULIU_PG_PASSWORD}@yuliu-pg:5432/yuliu
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/api/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - yuliu-net
+
+networks:
+  yuliu-net:
+    driver: bridge

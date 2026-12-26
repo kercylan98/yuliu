@@ -3,6 +3,8 @@ import {
   ArrowRight,
   Briefcase,
   ChevronDown,
+  Cloud,
+  FileText,
   Home,
   Laptop,
   Lock,
@@ -18,6 +20,7 @@ import { usePreferences } from '../../lib/preferences.js';
 import { DatePicker } from '../common/DatePicker.js';
 import { BrandMark } from '../common/BrandMark.js';
 import { Select } from '../common/Select.js';
+import type { LegalDocTab } from '../modals/LegalDocsModal.js';
 
 interface OnboardingEmptyViewProps {
   onCreateLedger: (input: {
@@ -31,6 +34,9 @@ interface OnboardingEmptyViewProps {
   onOpenImport: () => void;
   onLoadDemo: () => void;
   onLoadTemplate?: (templateId: LifeTemplateMeta['id']) => void;
+  onOpenAuth?: (mode?: 'login' | 'register') => void;
+  onOpenLegal?: (tab: LegalDocTab) => void;
+  cloudUserEmail?: string | null;
 }
 
 const TEMPLATE_STYLE: Record<
@@ -76,6 +82,9 @@ export function OnboardingEmptyView({
   onOpenImport,
   onLoadDemo,
   onLoadTemplate,
+  onOpenAuth,
+  onOpenLegal,
+  cloudUserEmail,
 }: OnboardingEmptyViewProps) {
   const { currencySymbol, tr } = usePreferences();
 
@@ -347,21 +356,56 @@ export function OnboardingEmptyView({
                   <ArrowRight className="h-4 w-4" />
                 </button>
 
-                <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={onOpenImport}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    <span>导入备份 / 分享码</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={onOpenImport}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>导入备份 / 分享码</span>
+                    </button>
+
+                    {onOpenAuth && !cloudUserEmail && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenAuth('login')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-teal-50 px-2.5 py-1.5 font-medium text-teal-800 transition hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
+                      >
+                        <Cloud className="h-3.5 w-3.5" />
+                        <span>登录同步云端账本</span>
+                      </button>
+                    )}
+                  </div>
 
                   <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
                     <Lock className="h-3 w-3" />
-                    <span>数据仅留本机</span>
+                    <span>{cloudUserEmail ? `已登录 ${cloudUserEmail}` : '数据仅留本机'}</span>
                   </span>
                 </div>
+
+                {onOpenLegal && (
+                  <div className="flex flex-wrap items-center justify-center gap-3 border-t border-zinc-100 pt-2.5 text-[11px] text-zinc-400 dark:border-zinc-800/80">
+                    <button
+                      type="button"
+                      onClick={() => onOpenLegal('terms')}
+                      className="inline-flex items-center gap-1 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                    >
+                      <FileText className="h-3 w-3" />
+                      <span>《用户协议》</span>
+                    </button>
+                    <span>·</span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenLegal('privacy')}
+                      className="inline-flex items-center gap-1 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                    >
+                      <ShieldCheck className="h-3 w-3" />
+                      <span>《隐私政策》</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </form>
           </div>

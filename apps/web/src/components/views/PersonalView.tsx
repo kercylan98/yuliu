@@ -3,6 +3,9 @@ import {
   ArrowLeftRight,
   BookOpen,
   Check,
+  ChevronDown,
+  Cloud,
+  CloudOff,
   Copy,
   Download,
   Eye,
@@ -14,18 +17,25 @@ import {
   HardDrive,
   History,
   Link2,
+  Loader2,
+  LogIn,
+  LogOut,
   Monitor,
   Moon,
   Plus,
+  RefreshCw,
   RotateCcw,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
   Upload,
+  UserPlus,
 } from 'lucide-react';
 import type { FullRunResponse, Ledger, LifeTemplateMeta, RunRecord } from '@yuliu/shared';
+import type { CloudAuthController } from '../../hooks/useCloudAuth.js';
 import {
   buildReadOnlyShareUrl,
   buildShareUrl,
@@ -46,6 +56,7 @@ import {
 } from '../../lib/preferences.js';
 import { Select } from '../common/Select.js';
 import { LedgerCompareModal } from '../modals/LedgerCompareModal.js';
+import type { LegalDocTab } from '../modals/LegalDocsModal.js';
 import { TemplatePickerModal } from '../modals/TemplatePickerModal.js';
 
 interface PersonalViewProps {
@@ -56,6 +67,10 @@ interface PersonalViewProps {
   runs: RunRecord[];
   bundle: ShareableLedgerBundle | null;
   backupStatus?: { needsBackup: boolean; overdue: boolean; lastBackupAt: string | null };
+  cloudAuth?: CloudAuthController;
+  onOpenAuth?: (mode?: 'login' | 'register') => void;
+  onOpenLegal?: (tab: LegalDocTab) => void;
+  onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
   onExportExcel?: () => void;
@@ -87,6 +102,10 @@ export function PersonalView({
   runs,
   bundle,
   backupStatus,
+  cloudAuth,
+  onOpenAuth,
+  onOpenLegal,
+  onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
   onExportExcel,
@@ -129,6 +148,14 @@ export function PersonalView({
   const [confirmClear, setConfirmClear] = useState(false);
   const [showCompare, setShowCompare] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showAccountManage, setShowAccountManage] = useState(false);
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [curPwd, setCurPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [deletePwd, setDeletePwd] = useState('');
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [accountNotice, setAccountNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [accountBusy, setAccountBusy] = useState(false);
 
   useEffect(() => {
     if (!bundle) return;
@@ -716,8 +743,322 @@ export function PersonalView({
         </section>
       </div>
 
-      {/* ==================== Right Column (5 cols): Appearance + Preferences + History ==================== */}
+      {/* ==================== Right Column (5 cols): Cloud Account + Appearance + Preferences + History ==================== */}
       <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-5">
+        {/* 2.5 Cloud Account & Multi-Device Sync */}
+        {cloudAuth && (
+          <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Cloud className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                <h2 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
+                  云端账号与多端同步
+                </h2>
+              </div>
+              {cloudAuth.isSignedIn && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    cloudAuth.syncStatus === 'syncing'
+                      ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                      : cloudAuth.syncStatus === 'offline' || cloudAuth.syncStatus === 'error'
+                        ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+                        : 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                  }`}
+                >
+                  {cloudAuth.syncStatus === 'syncing' ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : cloudAuth.syncStatus === 'offline' ? (
+                    <CloudOff className="h-3 w-3" />
+                  ) : (
+                    <Check className="h-3 w-3" />
+                  )}
+                  <span>
+                    {cloudAuth.syncStatus === 'syncing'
+                      ? '同步中...'
+                      : cloudAuth.syncStatus === 'offline'
+                        ? '离线模式'
+                        : cloudAuth.syncStatus === 'error'
+                          ? '待重试'
+                          : '已云端同步'}
+                  </span>
+                </span>
+              )}
+            </div>
+
+            {!cloudAuth.isSignedIn ? (
+              <>
+                <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                  登录后可将本机账本加密备份至云端 PostgreSQL；在手机或另一台电脑登录时，新旧本地账本会自动无损合并，不丢失任何记录。
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth?.('login')}
+                    className="btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800 sm:min-h-0 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>账号登录</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth?.('register')}
+                    className="btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 sm:min-h-0 dark:bg-teal-500 dark:text-zinc-950 dark:hover:bg-teal-400"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span>免费注册</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900/70">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-600 text-sm font-bold text-white dark:bg-teal-500 dark:text-zinc-950">
+                      {(cloudAuth.user?.displayName || cloudAuth.user?.email || 'U')
+                        .slice(0, 1)
+                        .toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-zinc-900 sm:text-xs dark:text-zinc-100">
+                        {cloudAuth.user?.displayName}
+                      </div>
+                      <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {cloudAuth.user?.email}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right text-[11px] text-zinc-400 tabular-nums">
+                    <div>{`云端 ${cloudAuth.cloudLedgerCount || ledgers.length} 个账本`}</div>
+                    {cloudAuth.lastSyncedAt && <div>{fmtDateTime(cloudAuth.lastSyncedAt)}</div>}
+                  </div>
+                </div>
+
+                {cloudAuth.error && (
+                  <div className="rounded-xl bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                    {cloudAuth.error}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={cloudAuth.syncStatus === 'syncing'}
+                    onClick={async () => {
+                      const summary = await cloudAuth.syncNow();
+                      if (summary && onCloudSyncToast) {
+                        onCloudSyncToast(
+                          summary.conflictsDuplicated > 0
+                            ? `已同步合并（云端 ${summary.totalCloudLedgers} 个 · 保留 ${summary.conflictsDuplicated} 个冲突副本）`
+                            : `云端同步完成：上传 ${summary.uploaded + summary.updated} · 拉取 ${summary.downloaded} · 共 ${summary.totalCloudLedgers} 个账本`,
+                        );
+                      }
+                    }}
+                    className="btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60 sm:min-h-0 dark:bg-teal-500 dark:text-zinc-950"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${cloudAuth.syncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                    />
+                    <span>立即同步合并</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void cloudAuth.logout()}
+                    className="btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-200 sm:min-h-0 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>退出登录</span>
+                  </button>
+                </div>
+
+                <label className="flex min-h-[34px] cursor-pointer items-center justify-between text-xs">
+                  <span className="text-zinc-700 dark:text-zinc-300">修改账本后自动同步云端</span>
+                  <input
+                    type="checkbox"
+                    checked={cloudAuth.autoSync}
+                    onChange={(e) => cloudAuth.setAutoSync(e.target.checked)}
+                    className="h-4 w-4 accent-teal-600"
+                  />
+                </label>
+
+                {/* Collapsible Account Security & Deletion */}
+                <div className="border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAccountManage((v) => !v);
+                      setEditDisplayName(cloudAuth.user?.displayName ?? '');
+                      setAccountNotice(null);
+                    }}
+                    className="flex w-full items-center justify-between text-[11px] font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  >
+                    <span>修改昵称 / 密码或注销云账号</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${showAccountManage ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {showAccountManage && (
+                    <div className="mt-3 space-y-3 rounded-xl bg-zinc-50 p-3 text-xs dark:bg-zinc-900/70">
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          setAccountBusy(true);
+                          setAccountNotice(null);
+                          try {
+                            await cloudAuth.updateProfile({
+                              displayName: editDisplayName.trim() || undefined,
+                              currentPassword: newPwd ? curPwd : undefined,
+                              newPassword: newPwd || undefined,
+                            });
+                            setCurPwd('');
+                            setNewPwd('');
+                            setAccountNotice({ ok: true, text: '账号信息已更新' });
+                          } catch (err) {
+                            setAccountNotice({
+                              ok: false,
+                              text: err instanceof Error ? err.message : '更新失败',
+                            });
+                          } finally {
+                            setAccountBusy(false);
+                          }
+                        }}
+                        className="space-y-2"
+                      >
+                        <input
+                          type="text"
+                          value={editDisplayName}
+                          onChange={(e) => setEditDisplayName(e.target.value)}
+                          placeholder="显示昵称"
+                          className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="password"
+                            value={curPwd}
+                            onChange={(e) => setCurPwd(e.target.value)}
+                            placeholder="原密码（改密必填）"
+                            className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                          />
+                          <input
+                            type="password"
+                            value={newPwd}
+                            onChange={(e) => setNewPwd(e.target.value)}
+                            placeholder="新密码（至少8位）"
+                            className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={accountBusy}
+                          className="btn-press w-full rounded-lg bg-zinc-900 py-1.5 text-xs font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+                        >
+                          保存账号修改
+                        </button>
+                      </form>
+
+                      {accountNotice && (
+                        <div
+                          className={`rounded-lg px-2.5 py-1.5 text-[11px] ${
+                            accountNotice.ok
+                              ? 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                              : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                          }`}
+                        >
+                          {accountNotice.text}
+                        </div>
+                      )}
+
+                      <div className="border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800">
+                        {!confirmDeleteAccount ? (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteAccount(true)}
+                            className="w-full rounded-lg border border-rose-200 py-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                          >
+                            永久注销账号并清空云端数据
+                          </button>
+                        ) : (
+                          <div className="space-y-2">
+                            <input
+                              type="password"
+                              value={deletePwd}
+                              onChange={(e) => setDeletePwd(e.target.value)}
+                              placeholder="请输入登录密码确认永久注销"
+                              className="w-full rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs dark:border-rose-800 dark:bg-zinc-950"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmDeleteAccount(false);
+                                  setDeletePwd('');
+                                }}
+                                className="flex-1 rounded-lg bg-zinc-200 py-1.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                              >
+                                取消
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!deletePwd || accountBusy}
+                                onClick={async () => {
+                                  setAccountBusy(true);
+                                  setAccountNotice(null);
+                                  try {
+                                    await cloudAuth.deleteAccount(deletePwd);
+                                    setConfirmDeleteAccount(false);
+                                    setShowAccountManage(false);
+                                    setDeletePwd('');
+                                    onCloudSyncToast?.('云端账号与云存储数据已永久清除（本机数据已保留）');
+                                  } catch (err) {
+                                    setAccountNotice({
+                                      ok: false,
+                                      text: err instanceof Error ? err.message : '注销失败',
+                                    });
+                                  } finally {
+                                    setAccountBusy(false);
+                                  }
+                                }}
+                                className="flex-1 rounded-lg bg-rose-600 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                              >
+                                确认永久注销
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Legal Agreements Row (Always visible) */}
+            {onOpenLegal && (
+              <div className="flex items-center justify-between border-t border-zinc-100 pt-2.5 text-[11px] text-zinc-400 dark:border-zinc-800">
+                <span>服务与合规条款</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onOpenLegal('terms')}
+                    className="inline-flex items-center gap-1 text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+                  >
+                    <FileText className="h-3 w-3" />
+                    <span>《用户协议》</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenLegal('privacy')}
+                    className="inline-flex items-center gap-1 text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+                  >
+                    <ShieldCheck className="h-3 w-3" />
+                    <span>《隐私政策》</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* 3. Appearance & Language & Currency Preferences */}
         <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-5">
           <h2 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">

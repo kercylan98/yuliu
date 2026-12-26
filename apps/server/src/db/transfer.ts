@@ -11,6 +11,9 @@ const TABLES_IN_ORDER = [
   'runs',
   'events',
   'monthly_views',
+  'auth_accounts',
+  'auth_sessions',
+  'cloud_ledgers',
 ] as const;
 
 const BOOLEAN_COLS = new Set([
@@ -21,6 +24,7 @@ const BOOLEAN_COLS = new Set([
   'below_reserve',
   'reserve_violation',
   'has_assumed_events',
+  'deleted',
 ]);
 
 const JSON_COLS = new Set([
@@ -36,6 +40,7 @@ const JSON_COLS = new Set([
   'tags_json',
   'inflow_by_column_json',
   'outflow_by_column_json',
+  'data_json',
 ]);
 
 export async function transferDatabase(source: DbAdapter, target: DbAdapter): Promise<Record<string, number>> {

@@ -4,6 +4,8 @@ import {
   BookOpen,
   CalendarDays,
   ChevronRight,
+  Cloud,
+  CloudOff,
   Dice5,
   Eye,
   FileSpreadsheet,
@@ -55,6 +57,7 @@ import {
   type RunRecord,
   type UnexpectedBufferConfig,
 } from '@yuliu/shared';
+import type { CloudAuthController } from '../../hooks/useCloudAuth.js';
 import type { ShareableLedgerBundle } from '../../lib/compress.js';
 import { ENTRY_KIND_META, FLOW_TYPE_META, fmtDelta, fmtMoney } from '../../lib/format.js';
 import type { StoredLedgerData } from '../../lib/localStore.js';
@@ -72,6 +75,7 @@ import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
 import { EntryEditor, PrePeriodEditor } from '../ledger/EntryEditorDrawer.js';
+import type { LegalDocTab } from '../modals/LegalDocsModal.js';
 import { MonthDrilldownModal } from '../modals/MonthDrilldownModal.js';
 import type { ModalTab } from '../views/AssumptionsAndRunsModal.js';
 import { PersonalView } from '../views/PersonalView.js';
@@ -89,6 +93,10 @@ interface MobileAppProps {
   probabilityReport: ProbabilityBranchReport;
   exportableBundle: ShareableLedgerBundle | null;
   backupStatus?: { needsBackup: boolean; overdue: boolean; lastBackupAt: string | null };
+  cloudAuth?: CloudAuthController;
+  onOpenAuth?: (mode?: 'login' | 'register') => void;
+  onOpenLegal?: (tab: LegalDocTab) => void;
+  onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
   isPreviewMode?: boolean;
@@ -220,6 +228,10 @@ export function MobileApp({
   probabilityReport,
   exportableBundle,
   backupStatus,
+  cloudAuth,
+  onOpenAuth,
+  onOpenLegal,
+  onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
   isPreviewMode = false,
@@ -514,18 +526,41 @@ export function MobileApp({
               )}
             </div>
           ) : (
-            tab !== 'profile' &&
             !isPreviewMode && (
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenNewEntry(tab === 'ledger' && ledgerFilter !== 'all' ? ledgerFilter : 'oneoff')
-                }
-                className="btn-press inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
-              >
-                <Plus className="h-4 w-4" />
-                <span>记一笔</span>
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {cloudAuth && onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={() => (cloudAuth.isSignedIn ? setTab('profile') : onOpenAuth('login'))}
+                    className={`btn-press inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium ${
+                      cloudAuth.isSignedIn
+                        ? 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                        : 'border border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200'
+                    }`}
+                  >
+                    {cloudAuth.syncStatus === 'offline' ? (
+                      <CloudOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Cloud
+                        className={`h-3.5 w-3.5 ${cloudAuth.syncStatus === 'syncing' ? 'animate-pulse' : ''}`}
+                      />
+                    )}
+                    <span>{cloudAuth.isSignedIn ? '已同步' : '登录'}</span>
+                  </button>
+                )}
+                {tab !== 'profile' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenNewEntry(tab === 'ledger' && ledgerFilter !== 'all' ? ledgerFilter : 'oneoff')
+                    }
+                    className="btn-press inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>记一笔</span>
+                  </button>
+                )}
+              </div>
             )
           )}
         </div>
@@ -1650,6 +1685,10 @@ export function MobileApp({
             runs={runs}
             bundle={exportableBundle}
             backupStatus={backupStatus}
+            cloudAuth={cloudAuth}
+            onOpenAuth={onOpenAuth}
+            onOpenLegal={onOpenLegal}
+            onCloudSyncToast={onCloudSyncToast}
             onMarkBackedUp={onMarkBackedUp}
             onPreviewBundle={onPreviewBundle}
             onExportExcel={onExportExcel}

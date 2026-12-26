@@ -43,6 +43,7 @@ export interface LocalStoreState {
   version: 2;
   activeLedgerId: string | null;
   ledgers: Record<string, StoredLedgerData>;
+  deletedLedgerIds?: Record<string, string>;
   lastBackupAt?: string | null;
   lastMutatedAt?: string | null;
 }

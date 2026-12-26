@@ -1,6 +1,6 @@
 import type { DbAdapter } from './adapter.js';
 
-export const SCHEMA_VERSION = '20261225_001_initial';
+export const SCHEMA_VERSION = '20261227_002_auth_cloud_sync';
 
 export const SQLITE_DDL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -151,6 +151,45 @@ CREATE TABLE IF NOT EXISTS monthly_views (
   identity_diff TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_monthly_views_run_period ON monthly_views(run_id, period_index);
+
+CREATE TABLE IF NOT EXISTS auth_accounts (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  agreed_terms_at TEXT NOT NULL,
+  agreed_privacy_at TEXT NOT NULL,
+  policy_version TEXT NOT NULL DEFAULT '2026-12-27',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  last_login_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES auth_accounts(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  device_label TEXT NOT NULL DEFAULT '',
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_used_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_account ON auth_sessions(account_id);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires ON auth_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS cloud_ledgers (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES auth_accounts(id) ON DELETE CASCADE,
+  ledger_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  data_json TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  client_updated_at TEXT NOT NULL,
+  server_updated_at TEXT NOT NULL,
+  UNIQUE(account_id, ledger_id)
+);
+CREATE INDEX IF NOT EXISTS idx_cloud_ledgers_account ON cloud_ledgers(account_id, deleted);
 `;
 
 export const POSTGRES_DDL = `
@@ -302,6 +341,45 @@ CREATE TABLE IF NOT EXISTS monthly_views (
   identity_diff NUMERIC(18, 6) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_monthly_views_run_period ON monthly_views(run_id, period_index);
+
+CREATE TABLE IF NOT EXISTS auth_accounts (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  agreed_terms_at TIMESTAMPTZ NOT NULL,
+  agreed_privacy_at TIMESTAMPTZ NOT NULL,
+  policy_version TEXT NOT NULL DEFAULT '2026-12-27',
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  last_login_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES auth_accounts(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  device_label TEXT NOT NULL DEFAULT '',
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  last_used_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_account ON auth_sessions(account_id);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires ON auth_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS cloud_ledgers (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES auth_accounts(id) ON DELETE CASCADE,
+  ledger_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  data_json JSONB NOT NULL,
+  content_hash TEXT NOT NULL,
+  deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  client_updated_at TIMESTAMPTZ NOT NULL,
+  server_updated_at TIMESTAMPTZ NOT NULL,
+  UNIQUE(account_id, ledger_id)
+);
+CREATE INDEX IF NOT EXISTS idx_cloud_ledgers_account ON cloud_ledgers(account_id, deleted);
 `;
 
 export async function runMigrations(db: DbAdapter): Promise<void> {

@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
+  Cloud,
+  CloudOff,
   Eye,
   FileCode2,
   FileSpreadsheet,
@@ -20,8 +22,10 @@ import {
   type SensitivityParamKey,
   type StressCheckupReport,
 } from '@yuliu/shared';
+import { useCloudAuth } from './hooks/useCloudAuth.js';
 import { useLedgerWorkspace } from './hooks/useLedgerWorkspace.js';
 import { useMediaQuery } from './hooks/useMediaQuery.js';
+import { type CloudSyncSummary } from './lib/cloudSync.js';
 import { downloadMonthlyCsv, type ShareableLedgerBundle } from './lib/compress.js';
 import { bundleToStoredLedger, computeLocalWorkspaceRun } from './lib/localStore.js';
 import { LANGUAGE_OPTIONS, usePreferences, type LangMode } from './lib/preferences.js';
@@ -34,6 +38,7 @@ import {
   NewEntryModal,
   PrePeriodEditor,
 } from './components/ledger/EntryEditorDrawer.js';
+import type { LegalDocTab } from './components/modals/LegalDocsModal.js';
 import type { ModalTab } from './components/views/AssumptionsAndRunsModal.js';
 import { OnboardingEmptyView } from './components/views/OnboardingEmptyView.js';
 import { OverviewView } from './components/views/OverviewView.js';
@@ -103,6 +108,16 @@ const KillLineRescueModal = lazy(() =>
     default: m.KillLineRescueModal,
   })),
 );
+const AuthModal = lazy(() =>
+  import('./components/modals/AuthModal.js').then((m) => ({
+    default: m.AuthModal,
+  })),
+);
+const LegalDocsModal = lazy(() =>
+  import('./components/modals/LegalDocsModal.js').then((m) => ({
+    default: m.LegalDocsModal,
+  })),
+);
 
 type DesktopTab = 'overview' | 'ledger' | 'timeline' | 'table' | 'tools' | 'profile';
 
@@ -116,8 +131,19 @@ function ViewFallback() {
 
 export function App() {
   const ws = useLedgerWorkspace();
-  const { t, prefs, updatePrefs } = usePreferences();
+  const { t, tr, prefs, updatePrefs } = usePreferences();
   const isMobile = useMediaQuery('(max-width: 767px)');
+
+  const cloudAuth = useCloudAuth({
+    allLedgerData: ws.allLedgerData,
+    deletedLedgerIds: ws.deletedLedgerIds,
+    recalcTick: ws.recalcTick,
+    conflictSuffix: tr('同步合并副本'),
+    onApplyCloudMerge: ws.applyCloudMergeResult,
+  });
+
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
 
   const [desktopTab, setDesktopTab] = useState<DesktopTab>('overview');
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
@@ -233,6 +259,8 @@ export function App() {
 
   const handleClearAllLocalData = () => {
     localStorage.removeItem('yuliu_local_ledgers_v2');
+    localStorage.removeItem('yuliu_auth_session_v1');
+    localStorage.removeItem('yuliu_cloud_sync_meta_v1');
     window.location.reload();
   };
 
@@ -249,6 +277,24 @@ export function App() {
     setDesktopTab('overview');
   };
 
+  const handleAuthSuccess = (summary: CloudSyncSummary | null) => {
+    if (!summary) {
+      setUndoToast('已登录云端账号');
+      return;
+    }
+    if (summary.conflictsDuplicated > 0) {
+      setUndoToast(
+        `云端合并完成：共 ${summary.totalCloudLedgers} 个账本（保留 ${summary.conflictsDuplicated} 个同步合并副本）`,
+      );
+    } else if (summary.uploaded > 0 || summary.downloaded > 0) {
+      setUndoToast(
+        `云端合并完成：上传 ${summary.uploaded} 个 · 拉取 ${summary.downloaded} 个 · 共 ${summary.totalCloudLedgers} 个账本`,
+      );
+    } else {
+      setUndoToast(`已登录云端账号（云端 ${summary.totalCloudLedgers} 个账本已同步）`);
+    }
+  };
+
   // ==================== Empty State Onboarding (Zero pre-filled data!) ====================
   if (!activeLedger || !activePrePeriod || !activeEntries || !activeRunData || !activeProbReport) {
     return (
@@ -262,6 +308,14 @@ export function App() {
               </span>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAuthModalMode('login')}
+                className="btn-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-50 px-2.5 text-xs font-medium text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
+              >
+                <Cloud className="h-3.5 w-3.5" />
+                <span>{cloudAuth.user ? cloudAuth.user.displayName : '登录 / 注册'}</span>
+              </button>
               <Select
                 size="sm"
                 variant="subtle"
@@ -297,6 +351,9 @@ export function App() {
             ws.loadTemplateLedger(tplId);
             setDesktopTab('overview');
           }}
+          onOpenAuth={(m = 'login') => setAuthModalMode(m)}
+          onOpenLegal={(tab) => setLegalModalTab(tab)}
+          cloudUserEmail={cloudAuth.user?.email ?? null}
         />
 
         <Suspense fallback={null}>
@@ -328,6 +385,24 @@ export function App() {
                 setShareImportOpen(false);
                 ws.setPendingShareBundle(null);
               }}
+            />
+          )}
+
+          {authModalMode && (
+            <AuthModal
+              auth={cloudAuth}
+              localLedgerCount={ws.ledgers.length}
+              initialMode={authModalMode}
+              onOpenLegal={(tab) => setLegalModalTab(tab)}
+              onSuccess={handleAuthSuccess}
+              onClose={() => setAuthModalMode(null)}
+            />
+          )}
+
+          {legalModalTab && (
+            <LegalDocsModal
+              initialTab={legalModalTab}
+              onClose={() => setLegalModalTab(null)}
             />
           )}
         </Suspense>
@@ -468,6 +543,10 @@ export function App() {
           probabilityReport={probabilityReport}
           exportableBundle={isPreviewMode ? activeReadOnlyBundle : ws.exportableBundle}
           backupStatus={ws.backupStatus}
+          cloudAuth={isStrictReadOnly ? undefined : cloudAuth}
+          onOpenAuth={isStrictReadOnly ? undefined : (m = 'login') => setAuthModalMode(m)}
+          onOpenLegal={(tab) => setLegalModalTab(tab)}
+          onCloudSyncToast={(msg) => setUndoToast(msg)}
           onMarkBackedUp={ws.markBackedUp}
           onPreviewBundle={handleEnterPreview}
           isPreviewMode={isPreviewMode}
@@ -681,6 +760,24 @@ export function App() {
             onClose={() => setShowKillLineRescue(false)}
           />
         )}
+
+        {authModalMode && (
+          <AuthModal
+            auth={cloudAuth}
+            localLedgerCount={ws.ledgers.length}
+            initialMode={authModalMode}
+            onOpenLegal={(tab) => setLegalModalTab(tab)}
+            onSuccess={handleAuthSuccess}
+            onClose={() => setAuthModalMode(null)}
+          />
+        )}
+
+        {legalModalTab && (
+          <LegalDocsModal
+            initialTab={legalModalTab}
+            onClose={() => setLegalModalTab(null)}
+          />
+        )}
       </Suspense>
     );
   }
@@ -753,7 +850,7 @@ export function App() {
             }
           />
 
-          {/* Right: Language + Undo/Redo + Branch badge + Balance Check + Quick + Add CTA */}
+          {/* Right: Language + Cloud Auth + Undo/Redo + Branch badge + Balance Check + Quick + Add CTA */}
           <div className="flex items-center gap-1.5 shrink-0">
             <div className="hidden lg:flex items-center">
               <Select
@@ -766,6 +863,42 @@ export function App() {
                 options={LANGUAGE_OPTIONS.map((l) => ({ value: l.id, label: l.native }))}
               />
             </div>
+
+            {!isStrictReadOnly && !isPreviewMode && (
+              <button
+                type="button"
+                onClick={() =>
+                  cloudAuth.isSignedIn ? setDesktopTab('profile') : setAuthModalMode('login')
+                }
+                title={
+                  cloudAuth.isSignedIn
+                    ? `${cloudAuth.user?.email} · 云端同步管理`
+                    : '登录 / 注册开启多端云同步'
+                }
+                className={`btn-press inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium ${
+                  cloudAuth.isSignedIn
+                    ? 'bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25'
+                    : 'border border-zinc-200/90 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {cloudAuth.syncStatus === 'offline' ? (
+                  <CloudOff className="h-3.5 w-3.5 text-amber-500" />
+                ) : (
+                  <Cloud
+                    className={`h-3.5 w-3.5 ${
+                      cloudAuth.syncStatus === 'syncing'
+                        ? 'animate-pulse text-sky-500'
+                        : 'text-teal-600 dark:text-teal-400'
+                    }`}
+                  />
+                )}
+                <span className="max-w-[92px] truncate">
+                  {cloudAuth.isSignedIn
+                    ? cloudAuth.user?.displayName || '云同步'
+                    : '登录 / 云同步'}
+                </span>
+              </button>
+            )}
             {!isPreviewMode && (ws.canUndo || ws.canRedo) && (
               <div className="flex items-center rounded-lg border border-zinc-200/80 bg-zinc-50/80 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
                 <button
@@ -1057,6 +1190,10 @@ export function App() {
                     runs={ws.runs}
                     bundle={isPreviewMode ? activeReadOnlyBundle : ws.exportableBundle}
                     backupStatus={ws.backupStatus}
+                    cloudAuth={cloudAuth}
+                    onOpenAuth={(m = 'login') => setAuthModalMode(m)}
+                    onOpenLegal={(tab) => setLegalModalTab(tab)}
+                    onCloudSyncToast={(msg) => setUndoToast(msg)}
                     onMarkBackedUp={ws.markBackedUp}
                     onPreviewBundle={handleEnterPreview}
                     onExportExcel={() => void runExport('excel')}
@@ -1300,6 +1437,24 @@ export function App() {
               setDesktopTab('timeline');
             }}
             onClose={() => setShowKillLineRescue(false)}
+          />
+        )}
+
+        {authModalMode && (
+          <AuthModal
+            auth={cloudAuth}
+            localLedgerCount={ws.ledgers.length}
+            initialMode={authModalMode}
+            onOpenLegal={(tab) => setLegalModalTab(tab)}
+            onSuccess={handleAuthSuccess}
+            onClose={() => setAuthModalMode(null)}
+          />
+        )}
+
+        {legalModalTab && (
+          <LegalDocsModal
+            initialTab={legalModalTab}
+            onClose={() => setLegalModalTab(null)}
           />
         )}
       </Suspense>

@@ -346,13 +346,67 @@ export function useLedgerWorkspace() {
       const remaining = Object.keys(nextLedgers);
       lastRunRef.current = null;
       setActiveScenarioId(null);
+      const nowIso = new Date().toISOString();
       persist({
+        ...store,
         version: 2,
         activeLedgerId: remaining[0] ?? null,
         ledgers: nextLedgers,
+        deletedLedgerIds: {
+          ...(store.deletedLedgerIds ?? {}),
+          [ledgerId]: nowIso,
+        },
+        lastMutatedAt: nowIso,
       });
     },
     [store, persist],
+  );
+
+  const applyCloudMergeResult = useCallback(
+    (merged: StoredLedgerData[], deletedIds: string[], syncedAt: string) => {
+      setStore((prev) => {
+        const nextLedgers: Record<string, StoredLedgerData> = {};
+        const deletedSet = new Set(deletedIds);
+
+        for (const item of merged) {
+          if (deletedSet.has(item.ledger.id)) continue;
+          const existingLocal = prev.ledgers[item.ledger.id];
+          nextLedgers[item.ledger.id] = {
+            ...item,
+            history:
+              item.history && item.history.length > 0
+                ? item.history
+                : existingLocal?.history ?? [],
+          };
+        }
+
+        const remainingIds = Object.keys(nextLedgers);
+        const nextActive =
+          prev.activeLedgerId && nextLedgers[prev.activeLedgerId]
+            ? prev.activeLedgerId
+            : remainingIds[0] ?? null;
+
+        const nextDeleted: Record<string, string> = {};
+        for (const [k, v] of Object.entries(prev.deletedLedgerIds ?? {})) {
+          if (!deletedSet.has(k) && !nextLedgers[k]) {
+            nextDeleted[k] = v;
+          }
+        }
+
+        const nextState: LocalStoreState = {
+          ...prev,
+          version: 2,
+          activeLedgerId: nextActive,
+          ledgers: nextLedgers,
+          deletedLedgerIds: nextDeleted,
+          lastBackupAt: syncedAt,
+        };
+        saveLocalStore(nextState);
+        return nextState;
+      });
+      setRecalcTick((t) => t + 1);
+    },
+    [],
   );
 
   const switchLedger = useCallback(
@@ -1040,6 +1094,8 @@ export function useLedgerWorkspace() {
   return {
     ledgers,
     allLedgerData,
+    deletedLedgerIds: store.deletedLedgerIds ?? {},
+    applyCloudMergeResult,
     backupStatus,
     markBackedUp,
     activeLedgerId,
