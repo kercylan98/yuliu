@@ -42,8 +42,10 @@ function updateViewportMetrics(): void {
   root.style.setProperty('--vv-top', `${offsetTop}px`);
   root.style.setProperty('--kb-inset', `${kbInset}px`);
 
-  // Detect active virtual keyboard on touch/mobile viewports (hides floating bottom TabBar cleanly)
-  const keyboardOpen = kbInset > 120 && width < 1024;
+  // ONLY mark virtual keyboard open when a real text input is actually focused AND viewport shrank significantly!
+  // Prevents false triggers during live foldable/Duo unfold transitions.
+  const activeEditable = isTextEditable(document.activeElement);
+  const keyboardOpen = activeEditable && kbInset > 120 && width < 1200;
   if (keyboardOpen) {
     root.setAttribute('data-keyboard-open', 'true');
   } else {
@@ -92,15 +94,24 @@ export function initMobileBrowserCompat(): void {
 
   updateViewportMetrics();
 
-  // Keep --app-vh, --kb-inset & dual-screen segments synced on orientation, fold/unfold, or keyboard toggle
-  window.addEventListener('resize', updateViewportMetrics, { passive: true });
-  window.addEventListener('orientationchange', () => {
-    window.setTimeout(updateViewportMetrics, 120);
-  }, { passive: true });
+  const scheduleSettledMetrics = () => {
+    updateViewportMetrics();
+    window.setTimeout(updateViewportMetrics, 80);
+    window.setTimeout(updateViewportMetrics, 260);
+    window.setTimeout(updateViewportMetrics, 520);
+  };
+
+  // Keep metrics & dual-screen segments cleanly synced across live fold/unfold, orientation & keyboard changes
+  window.addEventListener('resize', scheduleSettledMetrics, { passive: true });
+  window.addEventListener('orientationchange', scheduleSettledMetrics, { passive: true });
+  window.screen?.orientation?.addEventListener?.('change', scheduleSettledMetrics);
   window.visualViewport?.addEventListener('resize', updateViewportMetrics, { passive: true });
   window.visualViewport?.addEventListener('scroll', updateViewportMetrics, { passive: true });
+  document.addEventListener('focusout', () => {
+    window.setTimeout(updateViewportMetrics, 120);
+  }, { passive: true });
 
-  // 1. iOS Safari ignores `user-scalable=no` since iOS 10; intercept proprietary gesture* pinch events cleanly
+  // 1. iOS Safari pinch gesture guard (does NOT lock foldable layout viewport resize)
   const preventGestureZoom = (e: Event) => {
     e.preventDefault();
   };
@@ -108,44 +119,12 @@ export function initMobileBrowserCompat(): void {
   document.addEventListener('gesturechange', preventGestureZoom, { passive: false });
   document.addEventListener('gestureend', preventGestureZoom, { passive: false });
 
-  // 2. Prevent accidental multi-finger pinch zoom on touchmove (Android WebViews & iOS Safari)
+  // 2. Prevent accidental two-finger pinch zoom while never interfering with single-finger taps/scroll/unfold
   document.addEventListener(
     'touchmove',
     (e: TouchEvent) => {
       if (e.touches.length > 1) {
         e.preventDefault();
-      }
-    },
-    { passive: false },
-  );
-
-  // 3. Prevent rapid double-tap zoom on non-interactive canvas/text (interactive buttons/nav use CSS touch-action: manipulation so double-tap click stays 100% intact!)
-  let lastTouchEnd = 0;
-  let lastTapX = 0;
-  let lastTapY = 0;
-  document.addEventListener(
-    'touchend',
-    (e: TouchEvent) => {
-      if (e.touches.length > 0 || isTextEditable(e.target)) return;
-      if (
-        e.target instanceof Element &&
-        e.target.closest('button, a, [role="button"], [role="tab"], nav, .recharts-wrapper')
-      ) {
-        return;
-      }
-      const touch = e.changedTouches[0];
-      const now = Date.now();
-      if (
-        touch &&
-        now - lastTouchEnd <= 280 &&
-        Math.hypot(touch.clientX - lastTapX, touch.clientY - lastTapY) < 40
-      ) {
-        e.preventDefault();
-      }
-      lastTouchEnd = now;
-      if (touch) {
-        lastTapX = touch.clientX;
-        lastTapY = touch.clientY;
       }
     },
     { passive: false },

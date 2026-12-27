@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, RotateCcw, X } from 'lucide-react';
 import { type FullRunResponse, type RunRecord } from '@yuliu/shared';
 import { fmtDateTime, fmtDelta, fmtMoney } from '../../lib/format.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 
 export type ModalTab = 'assumptions' | 'identity' | 'runs';
 
@@ -24,53 +25,66 @@ export function AssumptionsAndRunsModal({
   onRollbackRun,
   onClose,
 }: AssumptionsAndRunsModalProps) {
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const [tab, setTab] = useState<ModalTab>(initialTab);
   const { assumptions } = runData.run.summary;
   const { identityCheck } = runData.run;
 
   return (
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-4 backdrop-blur-xs"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-pop-in surface-elevated flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[86dvh] sm:max-w-3xl sm:rounded-2xl`}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
-          <div className="flex items-center gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900">
-            {(
-              [
-                { id: 'assumptions', label: `概率与待确认 (${assumptions.assumedCount})` },
-                { id: 'identity', label: '账目核对' },
-                { id: 'runs', label: `历史版本 (${runs.length})` },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                  tab === t.id
-                    ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
+          <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
+            <div className="flex items-center gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900">
+              {(
+                [
+                  { id: 'assumptions', label: `概率与待确认 (${assumptions.assumedCount})` },
+                  { id: 'identity', label: '账目核对' },
+                  { id: 'runs', label: `历史版本 (${runs.length})` },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                    tab === t.id
+                      ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 text-xs">
+        <div className="sheet-scroll flex-1 overflow-y-auto p-5 text-xs">
           {tab === 'assumptions' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3.5 py-2.5 text-zinc-700 tabular-nums dark:bg-zinc-900/70 dark:text-zinc-300">

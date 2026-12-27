@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ChevronRight, X } from 'lucide-react';
 import {
   Area,
   CartesianGrid,
@@ -95,72 +94,14 @@ export function MiniSparkline({
     onSelectPeriod?.(pt.raw);
   };
 
-  const pinnedVsKill = pinnedRow ? pinnedRow.closing - killVal : 0;
-
   return (
-    <div className="space-y-2">
-      {pinnedRow && (
-        <div className="animate-pop-in flex items-center justify-between gap-2 rounded-xl border border-zinc-200/85 bg-zinc-50/90 px-3 py-2 text-[11px] tabular-nums dark:border-zinc-800 dark:bg-zinc-900/85">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="font-bold text-zinc-900 dark:text-zinc-100">{pinnedRow.label}</span>
-              <span className="font-bold text-zinc-900 dark:text-zinc-50">
-                {`余额 ${fmtMoney(pinnedRow.closing)}`}
-              </span>
-              <span
-                className={
-                  pinnedVsKill < 0
-                    ? 'font-semibold text-rose-600 dark:text-rose-400'
-                    : 'font-semibold text-teal-700 dark:text-teal-400'
-                }
-              >
-                {`距斩杀线 ${pinnedVsKill >= 0 ? '+' : ''}${fmtMoney(pinnedVsKill)}`}
-              </span>
-            </div>
-            {(pinnedRow.unexpected !== null || pinnedRow.ownPool !== null) && (
-              <div className="flex flex-wrap items-center gap-x-2.5 text-[10px]">
-                {pinnedRow.unexpected !== null && (
-                  <span className="text-amber-700 dark:text-amber-300">
-                    {`含意外 ${fmtMoney(pinnedRow.unexpected)}`}
-                  </span>
-                )}
-                {pinnedRow.ownPool !== null && (
-                  <span className="text-violet-700 dark:text-violet-300">
-                    {`含缓冲 ${fmtMoney(pinnedRow.ownPool)}`}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {onSelectPeriod && (
-              <button
-                type="button"
-                onClick={() => onSelectPeriod(pinnedRow.raw)}
-                className="btn-press inline-flex items-center gap-0.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
-              >
-                <span>解剖</span>
-                <ChevronRight className="h-3 w-3" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setPinnedPeriod(null)}
-              className="btn-icon rounded-md p-1 text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
-              aria-label="收起"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-      <div style={{ width: '100%', height }}>
-        <ResponsiveContainer>
-          <ComposedChart
-            data={data}
-            margin={{ top: 10, right: 8, left: 0, bottom: 2 }}
-            onClick={handleChartPointClick}
-          >
+    <div style={{ width: '100%', height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart
+          data={data}
+          margin={{ top: 10, right: 8, left: 0, bottom: 2 }}
+          onClick={handleChartPointClick}
+        >
           <defs>
             <linearGradient id="miniPineGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor={tealStroke} stopOpacity={isDark ? 0.28 : 0.22} />
@@ -185,6 +126,7 @@ export function MiniSparkline({
             width={48}
           />
           <Tooltip
+            wrapperStyle={{ pointerEvents: 'auto', zIndex: 30 }}
             cursor={{
               stroke: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(24,24,27,0.18)',
               strokeWidth: 1,
@@ -195,7 +137,7 @@ export function MiniSparkline({
               const row = payload[0].payload as (typeof data)[number];
               const vsKill = row.closing - killVal;
               return (
-                <div className="surface-elevated min-w-[168px] rounded-xl p-2.5 text-[11px] tabular-nums">
+                <div className="surface-elevated min-w-[172px] rounded-xl p-2.5 text-[11px] tabular-nums">
                   <div className="font-semibold text-zinc-900 dark:text-zinc-100">{row.label}</div>
                   <div className="mt-1 flex justify-between gap-3">
                     <span className="text-zinc-400">月末余额</span>
@@ -226,6 +168,19 @@ export function MiniSparkline({
                       <span>含自有缓冲余额</span>
                       <span className="font-semibold">{fmtMoney(row.ownPool)}</span>
                     </div>
+                  )}
+                  {onSelectPeriod && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectPeriod(row.raw);
+                      }}
+                      className="mt-1.5 flex w-full items-center justify-between border-t border-zinc-100 pt-1.5 text-[10px] font-semibold text-teal-700 dark:border-zinc-800 dark:text-teal-400"
+                    >
+                      <span>{isTouchLikeViewport() ? '再点或点此查看解剖' : '点击查看当月收支解剖'}</span>
+                      <span>→</span>
+                    </button>
                   )}
                 </div>
               );
@@ -332,7 +287,6 @@ export function MiniSparkline({
           )}
         </ComposedChart>
       </ResponsiveContainer>
-      </div>
     </div>
   );
 }

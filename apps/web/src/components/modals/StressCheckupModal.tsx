@@ -27,6 +27,7 @@ import {
   type StressCheckupReport,
 } from '@yuliu/shared';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { usePreferences } from '../../lib/preferences.js';
 
 interface StressCheckupModalProps {
@@ -54,6 +55,8 @@ export function StressCheckupModal({
   onClose,
 }: StressCheckupModalProps) {
   const { resolvedTheme } = usePreferences();
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const isDark = resolvedTheme === 'dark';
   const [volatility, setVolatility] = useState(18);
 
@@ -91,51 +94,62 @@ export function StressCheckupModal({
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[920px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-[920px] sm:rounded-2xl`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-              <Dice5 className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                蒙特卡洛 500 次真实波动 & 黑天鹅抗压体检
-              </h3>
-              <p className="text-[11px] text-zinc-400">
-                本地毫秒级完成 500 组随机牛熊波动路径 + 失业生存跑道 + 突发支出承压评估
-              </p>
-            </div>
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
-          <div className="flex items-center gap-1.5">
-            {onOpenPoster && (
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                <Dice5 className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  蒙特卡洛 500 次真实波动 & 黑天鹅抗压体检
+                </h3>
+                <p className="text-[11px] text-zinc-400">
+                  本地毫秒级完成 500 组随机牛熊波动路径 + 失业生存跑道 + 突发支出承压评估
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {onOpenPoster && (
+                <button
+                  type="button"
+                  onClick={() => onOpenPoster(report)}
+                  className="btn-press inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                >
+                  <ImageDown className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">生成脱敏海报</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => onOpenPoster(report)}
-                className="btn-press inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                onClick={requestClose}
+                className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
-                <ImageDown className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">生成脱敏海报</span>
+                <X className="h-4 w-4" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            </div>
           </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           {/* Top Grade Hero + Runway + Goal Win Rate */}
           <div className="grid gap-3 md:grid-cols-12">
             {/* Grade Badge Card */}

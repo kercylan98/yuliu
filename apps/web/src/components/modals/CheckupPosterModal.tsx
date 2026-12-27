@@ -10,6 +10,7 @@ import {
   type StressCheckupReport,
 } from '@yuliu/shared';
 import { fmtCompactMoney } from '../../lib/format.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { usePreferences } from '../../lib/preferences.js';
 
 interface CheckupPosterModalProps {
@@ -51,6 +52,8 @@ export function CheckupPosterModal({
   onClose,
 }: CheckupPosterModalProps) {
   const { tr, prefs, currencySymbol } = usePreferences();
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [desensitized, setDesensitized] = useState(true);
   const [posterTheme, setPosterTheme] = useState<'dark' | 'light'>('dark');
@@ -555,27 +558,38 @@ export function CheckupPosterModal({
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[540px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-[540px] sm:rounded-2xl`}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <div className="flex items-center gap-2">
-            <ImageDown className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              高颜值财务体检海报
-            </h3>
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+            <div className="flex items-center gap-2">
+              <ImageDown className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                高颜值财务体检海报
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Controls */}
@@ -622,7 +636,7 @@ export function CheckupPosterModal({
         </div>
 
         {/* Live Canvas Preview */}
-        <div className="flex flex-1 items-center justify-center overflow-y-auto bg-zinc-100/80 p-4 dark:bg-zinc-950/80">
+        <div className="sheet-scroll flex flex-1 items-center justify-center overflow-y-auto bg-zinc-100/80 p-4 dark:bg-zinc-950/80">
           <canvas
             ref={canvasRef}
             className="max-h-[56vh] w-auto rounded-2xl shadow-xl ring-1 ring-black/10 dark:ring-white/10"

@@ -58,6 +58,7 @@ import {
   type UnexpectedBufferConfig,
 } from '@yuliu/shared';
 import type { CloudAuthController } from '../../hooks/useCloudAuth.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import type { ShareableLedgerBundle } from '../../lib/compress.js';
 import { ENTRY_KIND_META, FLOW_TYPE_META, fmtDelta, fmtMoney } from '../../lib/format.js';
 import type { StoredLedgerData } from '../../lib/localStore.js';
@@ -275,34 +276,17 @@ export function MobileApp({
   const lastTabTapRef = useRef<{ id: MobileTab; ts: number }>({ id: 'overview', ts: 0 });
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editingPre, setEditingPre] = useState(false);
-  const [sheetClosing, setSheetClosing] = useState(false);
-  const sheetCloseTimerRef = useRef<number | null>(null);
-  const [sheetDragY, setSheetDragY] = useState(0);
-  const sheetDragStartRef = useRef<{ y: number; ts: number } | null>(null);
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
+  const [showAllMonths, setShowAllMonths] = useState(false);
 
-  const closeEditorSheet = () => {
-    if (sheetClosing) return;
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    setSheetClosing(true);
-    sheetCloseTimerRef.current = window.setTimeout(() => {
-      sheetCloseTimerRef.current = null;
-      setSheetClosing(false);
-      setSheetDragY(0);
+  const editorSheetActive = !(isPreviewMode || strictReadOnly) && (Boolean(editingEntryId) || editingPre);
+  const editorSheet = useDismissTransition(
+    () => {
       setEditingEntryId(null);
       setEditingPre(false);
-    }, 220);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (sheetCloseTimerRef.current !== null) {
-        window.clearTimeout(sheetCloseTimerRef.current);
-      }
-    };
-  }, []);
+    },
+    { active: editorSheetActive },
+  );
   const [ledgerFilter, setLedgerFilter] = useState<'all' | Exclude<EntryKind, 'reserve'>>('all');
   const [selectedTimelineDate, setSelectedTimelineDate] = useState<string | null>(null);
   const [drilldownPeriod, setDrilldownPeriod] = useState<number | null>(null);
@@ -318,22 +302,6 @@ export function MobileApp({
   const { prefs, updatePrefs } = usePreferences();
   const infOn = prefs.inflationEnabled;
   const infRate = prefs.inflationRatePct || '2.5';
-
-  // Lock background page scroll while mobile bottom sheet or drilldown modal is open (iOS Safari rubber-band fix)
-  const isSheetOpen =
-    (!(isPreviewMode || strictReadOnly) && (Boolean(editingEntryId) || editingPre)) ||
-    drilldownPeriod !== null;
-  useEffect(() => {
-    if (!isSheetOpen) {
-      setSheetDragY(0);
-      return;
-    }
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [isSheetOpen]);
 
   // When a new entry is saved on Mobile, immediately ensure it is visible (never hidden by a stale filter!)
   useEffect(() => {
@@ -539,7 +507,7 @@ export function MobileApp({
     <div className="min-h-app-screen flex flex-col bg-[var(--canvas)] pb-[calc(6rem+env(safe-area-inset-bottom))]">
       {/* Spacious Native-Feel Mobile / Foldable / Duo Top Header (Notch & Dynamic Island safe-area aware) */}
       <header className="safe-top safe-x sticky top-0 z-30 border-b border-zinc-200/75 bg-white/92 pb-3 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/92">
-        <div className="mx-auto flex min-h-[36px] w-full max-w-[680px] items-center justify-between gap-3 md:max-w-[1040px]">
+        <div className="duo-container mx-auto flex min-h-[36px] w-full max-w-[680px] items-center justify-between gap-3 md:max-w-[1040px]">
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandMark size="md" />
             <h1 className="truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
@@ -644,7 +612,7 @@ export function MobileApp({
         ) : null}
       </header>
 
-      <main className="safe-x mx-auto w-full max-w-[680px] flex-1 space-y-4 pt-4 md:max-w-[1040px]">
+      <main className="duo-container safe-x mx-auto w-full max-w-[680px] flex-1 space-y-4 pt-4 md:max-w-[1040px]">
         {/* Mobile Change Notification Banner (opens popup bottom-sheet modal for details!) */}
         {tab !== 'profile' &&
           showDiffBanner &&
@@ -695,11 +663,12 @@ export function MobileApp({
           )}
         {/* Smooth Crossfade Tab Body */}
         <div key={tab} className="animate-view-enter">
-        {/* ==================== TAB 1: OVERVIEW (1-col phone / 2-col hinge-aware Duo & Foldable) ==================== */}
+        {/* ==================== TAB 1: OVERVIEW (Balanced 2-col Duo Bento + Full-Width Collapsible Monthly Grid) ==================== */}
         {tab === 'overview' && (
-          <div className="duo-split-grid grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start md:gap-5">
-            {/* Left Pane (Left Screen on Duo): Hero KPI + Quick Actions + Branch Controls */}
-            <div className="min-w-0 space-y-4">
+          <div className="space-y-4 md:space-y-5">
+            <div className="duo-split-grid grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start md:gap-5">
+              {/* Left Pane (Left Screen on Duo): Hero KPI + Quick Actions + Power Strip */}
+              <div className="min-w-0 space-y-4">
             {/* Generous Dark Fintech Hero Card */}
             <div className="rounded-3xl bg-zinc-900 p-5 text-white shadow-lg dark:ring-1 dark:ring-zinc-800">
               <div className="flex items-center justify-between text-sm text-zinc-400">
@@ -1405,12 +1374,21 @@ export function MobileApp({
               </div>
             )}
 
-            {/* Expandable Monthly Cards */}
+            {/* Expandable Monthly Cards — Full-width balanced 2-col grid below Bento, capped to 6 periods initially */}
+            </div>
+            </div>
+
             <div className="space-y-2.5">
-              <div className="px-1 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
-                各月结余明细
+              <div className="flex items-center justify-between px-1">
+                <span className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">
+                  各月结余明细
+                </span>
+                <span className="text-[11px] text-zinc-400 tabular-nums">
+                  {`共 ${monthlyViews.length} 期`}
+                </span>
               </div>
-              {monthlyViews.map((mv) => {
+              <div className="duo-split-grid grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {(showAllMonths ? monthlyViews : monthlyViews.slice(0, 6)).map((mv) => {
                 const isOpen = expandedMonth === mv.monthKey;
                 const isMin = mv.periodIndex === summary.globalMinPeriodIndex;
                 return (
@@ -1489,7 +1467,16 @@ export function MobileApp({
                   </div>
                 );
               })}
-            </div>
+              </div>
+              {monthlyViews.length > 6 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllMonths((v) => !v)}
+                  className="btn-press flex w-full items-center justify-center rounded-2xl border border-zinc-200/80 bg-white/80 py-2.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300"
+                >
+                  {showAllMonths ? '收起明细' : `展开全部 ${monthlyViews.length} 期`}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1892,48 +1879,25 @@ export function MobileApp({
         />
       )}
 
-      {/* Spacious Mobile Bottom Sheet Editor with smooth backdrop fade-out & swipe-down-to-dismiss */}
+      {/* Spacious Mobile Bottom Sheet Editor — capped at 78dvh with generous tap-to-close backdrop & conflict-free swipe-down */}
       {!isReadOnly && (editingEntry || editingPre) && (
         <div
-          onClick={closeEditorSheet}
-          className={`${sheetClosing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex flex-col justify-end bg-zinc-950/45 backdrop-blur-xs`}
+          ref={editorSheet.backdropRef}
+          style={editorSheet.backdropStyle}
+          onClick={editorSheet.requestClose}
+          className={`${editorSheet.closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex flex-col justify-end bg-zinc-950/45 backdrop-blur-xs`}
         >
           <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              transform: !sheetClosing && sheetDragY > 0 ? `translate3d(0, ${sheetDragY}px, 0)` : undefined,
-              transition: sheetDragStartRef.current
-                ? 'none'
-                : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            ref={(el) => {
+              editorSheet.panelRef.current = el;
             }}
-            className={`${sheetClosing ? 'animate-slide-down-sheet' : 'animate-slide-up-sheet'} mobile-sheet-panel safe-bottom mx-auto flex h-[88dvh] max-h-[var(--app-vh,88dvh)] w-full max-w-[680px] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl`}
+            onClick={(e) => e.stopPropagation()}
+            style={editorSheet.panelStyle}
+            className={`${editorSheet.closing ? 'animate-slide-down-sheet' : 'animate-slide-up-sheet'} mobile-sheet-panel safe-bottom mx-auto flex h-[78dvh] max-h-[78dvh] w-full max-w-[680px] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl`}
           >
             <div
-              onTouchStart={(e) => {
-                const t = e.touches[0];
-                if (t) sheetDragStartRef.current = { y: t.clientY, ts: Date.now() };
-              }}
-              onTouchMove={(e) => {
-                const start = sheetDragStartRef.current;
-                const t = e.touches[0];
-                if (!start || !t) return;
-                const dy = Math.max(0, t.clientY - start.y);
-                setSheetDragY(dy);
-              }}
-              onTouchEnd={() => {
-                const start = sheetDragStartRef.current;
-                sheetDragStartRef.current = null;
-                if (!start) return;
-                const elapsed = Math.max(1, Date.now() - start.ts);
-                const velocity = sheetDragY / elapsed;
-                if (sheetDragY >= 90 || (sheetDragY >= 40 && velocity > 0.45)) {
-                  closeEditorSheet();
-                } else {
-                  setSheetDragY(0);
-                }
-              }}
-              style={{ touchAction: 'none' }}
-              className="flex cursor-grab justify-center pt-3 pb-2 active:cursor-grabbing"
+              data-sheet-handle
+              className="flex shrink-0 cursor-grab justify-center pt-3 pb-2 active:cursor-grabbing"
             >
               <span className="h-1.5 w-11 rounded-full bg-zinc-300 dark:bg-zinc-700" />
             </div>
@@ -1947,7 +1911,7 @@ export function MobileApp({
                   onUpdateLedger={onUpdateLedger}
                   onUpdatePrePeriod={onUpdatePrePeriod}
                   onUpdateReserve={onUpdateReserve}
-                  onClose={closeEditorSheet}
+                  onClose={editorSheet.requestClose}
                 />
               ) : (
                 editingEntry && (
@@ -1962,9 +1926,9 @@ export function MobileApp({
                     onCloneEntry={onCloneEntry}
                     onDeleteEntry={(e) => {
                       onDeleteEntry(e);
-                      closeEditorSheet();
+                      editorSheet.requestClose();
                     }}
-                    onClose={closeEditorSheet}
+                    onClose={editorSheet.requestClose}
                   />
                 )
               )}

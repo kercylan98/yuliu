@@ -448,7 +448,8 @@ export function LegalDocsModal({
 }) {
   const { prefs } = usePreferences();
   const [tab, setTab] = useState<LegalDocTab>(initialTab);
-  const { closing, requestClose } = useDismissTransition(onClose);
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const bundle = LEGAL_CONTENT[prefs.lang] ?? LEGAL_CONTENT['zh-CN'];
 
   useEffect(() => {
@@ -464,15 +465,25 @@ export function LegalDocsModal({
 
   return (
     <div
+      ref={backdropRef}
+      style={backdropStyle}
       className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
       onClick={requestClose}
     >
       <div
-        className={`${closing ? 'animate-modal-pop-out' : 'animate-modal-pop'} mobile-sheet-panel safe-bottom flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-2xl dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800`}
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
+        className={`${closing ? 'animate-modal-pop-out' : 'animate-modal-pop'} mobile-sheet-panel safe-bottom flex max-h-[78dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[86dvh] sm:rounded-2xl dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+          </div>
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -506,6 +517,7 @@ export function LegalDocsModal({
           >
             <X className="h-4 w-4" />
           </button>
+          </div>
         </div>
 
         {/* Scrollable Legal Body */}

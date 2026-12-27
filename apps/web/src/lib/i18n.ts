@@ -2096,9 +2096,10 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '同步合并副本': ['同步合併副本', 'Sync Copy', '同期マージコピー', '동기화 병합 사본'],
   '已登录云端账号': ['已登入雲端帳號', 'Signed in to cloud account', 'クラウドアカウントにログインしました', '클라우드 계정에 로그인되었습니다'],
   '解剖': ['解剖', 'Details', '詳細', '상세'],
-  '收起': ['收起', 'Dismiss', '閉じる', '닫기'],
   '含意外': ['含意外', 'w/ Buffer', '予備込', '예비포함'],
   '含缓冲': ['含緩衝', 'w/ Pool', '資産込', '풀포함'],
+  '再点或点此查看解剖': ['再點或點此查看解剖', 'Tap again or here for details', '再タップまたはここを押して詳細', '다시 탭하거나 여기를 눌러 상세'],
+  '收起明细': ['收起明細', 'Collapse months', '内訳を折りたたむ', '상세 접기'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -3858,6 +3859,11 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
   if ((m = trimmed.match(/^已固化为账本条目：(.+)$/))) {
     const inner = translateText(m[1], lang);
     const out: Quad = [`已固化為帳本項目：${inner}`, `Solidified into ledger: ${inner}`, `帳簿項目として確定：${inner}`, `원장 항목으로 고정됨: ${inner}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^展开全部\s*(\d+)\s*期$/))) {
+    const [, n] = m;
+    const out: Quad = [`展開全部 ${n} 期`, `Show all ${n} periods`, `全 ${n} 期間を表示`, `전체 ${n}개월 펼치기`];
     return out[idx];
   }
   if ((m = trimmed.match(/^当前本机已有\s*(\d+)\s*个账本，登录后会自动上传云端并与你其他设备的账本无损合并。$/))) {

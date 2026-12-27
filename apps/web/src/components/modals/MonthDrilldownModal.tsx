@@ -42,24 +42,32 @@ export function MonthDrilldownModal({
   const canNext = mv.periodIndex < monthlyViews.length - 1;
   const hasInv = D(mv.endingInvestmentBalance ?? '0').gt(0);
   const isAvailNeg = D(mv.availableBuffer).lt(0);
-  const { closing, requestClose } = useDismissTransition(onClose);
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
 
   return (
     <div
+      ref={backdropRef}
+      style={backdropStyle}
       onClick={requestClose}
       className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[600px] sm:rounded-2xl`}
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-[600px] sm:rounded-2xl`}
       >
-        {/* Mobile grab bar */}
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
-        </div>
+        <div data-sheet-handle className="shrink-0">
+          {/* Mobile grab bar */}
+          <div className="flex justify-center pt-2.5 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+          </div>
 
-        {/* Header with Prev / Next Month Stepping */}
-        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+          {/* Header with Prev / Next Month Stepping */}
+          <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
           <div className="flex items-center gap-2 min-w-0">
             <div className="flex items-center rounded-lg border border-zinc-200/80 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
               <button
@@ -98,6 +106,7 @@ export function MonthDrilldownModal({
           >
             <X className="h-4 w-4" />
           </button>
+          </div>
         </div>
 
         {/* Summary KPI Strip */}

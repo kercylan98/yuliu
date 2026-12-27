@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ChevronRight, X } from 'lucide-react';
 import {
   Area,
   Bar,
@@ -78,70 +77,27 @@ export function NetWorthWealthChart({
 
   const pinnedPt =
     pinnedPeriod !== null ? data.find((d) => d.raw.periodIndex === pinnedPeriod) ?? null : null;
-  const isPercentHeight = typeof height === 'string' && height.endsWith('%');
 
   return (
-    <div className={isPercentHeight ? 'flex h-full w-full flex-col gap-2' : 'w-full space-y-2'}>
-      {pinnedPt && (
-        <div className="animate-pop-in flex shrink-0 items-center justify-between gap-2 rounded-xl border border-zinc-200/85 bg-zinc-50/90 px-3 py-2 text-[11px] tabular-nums dark:border-zinc-800 dark:bg-zinc-900/85">
-          <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="font-bold text-zinc-900 dark:text-zinc-100">{pinnedPt.label}</span>
-            <span className="font-bold text-zinc-900 dark:text-zinc-50">
-              {`净资产 ${fmtMoney(pinnedPt.netWorth)}`}
-            </span>
-            <span className="text-teal-700 dark:text-teal-400">
-              {`现金 ${fmtMoney(pinnedPt.rawCash)}`}
-            </span>
-            {hasInv && (
-              <span className="text-violet-600 dark:text-violet-400">
-                {`投资 ${fmtMoney(pinnedPt.invBal)}`}
-              </span>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {onSelectPeriod && (
-              <button
-                type="button"
-                onClick={() => onSelectPeriod(pinnedPt.raw)}
-                className="btn-press inline-flex items-center gap-0.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
-              >
-                <span>解剖</span>
-                <ChevronRight className="h-3 w-3" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setPinnedPeriod(null)}
-              className="btn-icon rounded-md p-1 text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
-              aria-label="收起"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-      <div
-        className={isPercentHeight ? 'min-h-0 w-full flex-1' : 'w-full'}
-        style={isPercentHeight ? undefined : { width: '100%', height }}
-      >
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={data}
-            margin={{ top: 20, right: 18, left: 0, bottom: 8 }}
-            onClick={(state) => {
-              const pt = state?.activePayload?.[0]?.payload as (typeof data)[number] | undefined;
-              if (!pt) return;
-              if (isTouchLikeViewport()) {
-                if (pinnedPeriod === pt.raw.periodIndex && onSelectPeriod) {
-                  onSelectPeriod(pt.raw);
-                } else {
-                  setPinnedPeriod(pt.raw.periodIndex);
-                }
-                return;
+    <div style={{ width: '100%', height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart
+          data={data}
+          margin={{ top: 20, right: 18, left: 0, bottom: 8 }}
+          onClick={(state) => {
+            const pt = state?.activePayload?.[0]?.payload as (typeof data)[number] | undefined;
+            if (!pt) return;
+            if (isTouchLikeViewport()) {
+              if (pinnedPeriod === pt.raw.periodIndex && onSelectPeriod) {
+                onSelectPeriod(pt.raw);
+              } else {
+                setPinnedPeriod(pt.raw.periodIndex);
               }
-              onSelectPeriod?.(pt.raw);
-            }}
-          >
+              return;
+            }
+            onSelectPeriod?.(pt.raw);
+          }}
+        >
           <defs>
             <linearGradient id="nwCashGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={cashColor} stopOpacity={isDark ? 0.3 : 0.25} />
@@ -172,6 +128,7 @@ export function NetWorthWealthChart({
           />
 
           <Tooltip
+            wrapperStyle={{ pointerEvents: 'auto', zIndex: 30 }}
             cursor={{
               stroke: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(24,24,27,0.18)',
               strokeWidth: 1,
@@ -225,6 +182,19 @@ export function NetWorthWealthChart({
                         <span className="text-rose-500">融资欠款</span>
                         <span className="font-medium text-rose-500">-{fmtMoney(pt.debt)}</span>
                       </div>
+                    )}
+                    {onSelectPeriod && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectPeriod(pt.raw);
+                        }}
+                        className="mt-1.5 flex w-full items-center justify-between border-t border-zinc-100 pt-1.5 text-[10px] font-semibold text-teal-700 dark:border-zinc-800 dark:text-teal-400"
+                      >
+                        <span>{isTouchLikeViewport() ? '再点或点此查看解剖' : '点击查看当月收支解剖'}</span>
+                        <span>→</span>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -290,7 +260,6 @@ export function NetWorthWealthChart({
           )}
         </ComposedChart>
       </ResponsiveContainer>
-      </div>
     </div>
   );
 }
@@ -330,69 +299,28 @@ export function MonthlyCashflowBarChart({
 
   const pinnedBar =
     pinnedPeriod !== null ? data.find((d) => d.raw.periodIndex === pinnedPeriod) ?? null : null;
-  const isPercentHeight = typeof height === 'string' && height.endsWith('%');
 
   return (
-    <div className={isPercentHeight ? 'flex h-full w-full flex-col gap-2' : 'w-full space-y-2'}>
-      {pinnedBar && (
-        <div className="animate-pop-in flex shrink-0 items-center justify-between gap-2 rounded-xl border border-zinc-200/85 bg-zinc-50/90 px-3 py-2 text-[11px] tabular-nums dark:border-zinc-800 dark:bg-zinc-900/85">
-          <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="font-bold text-zinc-900 dark:text-zinc-100">{pinnedBar.label}</span>
-            <span className="text-teal-700 dark:text-teal-400">
-              {`进 +${fmtMoney(pinnedBar.ownIn)}`}
-            </span>
-            <span className="text-rose-600 dark:text-rose-400">
-              {`出 -${fmtMoney(pinnedBar.outflow)}`}
-            </span>
-            <span className="font-bold text-zinc-900 dark:text-zinc-50">
-              {`净 ${fmtDelta(pinnedBar.net)}`}
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {onSelectPeriod && (
-              <button
-                type="button"
-                onClick={() => onSelectPeriod(pinnedBar.raw)}
-                className="btn-press inline-flex items-center gap-0.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
-              >
-                <span>解剖</span>
-                <ChevronRight className="h-3 w-3" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setPinnedPeriod(null)}
-              className="btn-icon rounded-md p-1 text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
-              aria-label="收起"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-      <div
-        className={isPercentHeight ? 'min-h-0 w-full flex-1' : 'w-full'}
-        style={isPercentHeight ? undefined : { width: '100%', height }}
-      >
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={data}
-            margin={{ top: 20, right: 18, left: 0, bottom: 8 }}
-            barGap={2}
-            onClick={(state) => {
-              const pt = state?.activePayload?.[0]?.payload as (typeof data)[number] | undefined;
-              if (!pt) return;
-              if (isTouchLikeViewport()) {
-                if (pinnedPeriod === pt.raw.periodIndex && onSelectPeriod) {
-                  onSelectPeriod(pt.raw);
-                } else {
-                  setPinnedPeriod(pt.raw.periodIndex);
-                }
-                return;
+    <div style={{ width: '100%', height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart
+          data={data}
+          margin={{ top: 20, right: 18, left: 0, bottom: 8 }}
+          barGap={2}
+          onClick={(state) => {
+            const pt = state?.activePayload?.[0]?.payload as (typeof data)[number] | undefined;
+            if (!pt) return;
+            if (isTouchLikeViewport()) {
+              if (pinnedPeriod === pt.raw.periodIndex && onSelectPeriod) {
+                onSelectPeriod(pt.raw);
+              } else {
+                setPinnedPeriod(pt.raw.periodIndex);
               }
-              onSelectPeriod?.(pt.raw);
-            }}
-          >
+              return;
+            }
+            onSelectPeriod?.(pt.raw);
+          }}
+        >
           <CartesianGrid strokeDasharray="2 4" stroke={gridStroke} vertical={false} />
           <XAxis
             dataKey="shortLabel"
@@ -413,6 +341,7 @@ export function MonthlyCashflowBarChart({
           <ReferenceLine y={0} stroke={gridStroke} strokeWidth={1.2} />
 
           <Tooltip
+            wrapperStyle={{ pointerEvents: 'auto', zIndex: 30 }}
             cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(24,24,27,0.04)' }}
             content={({ active, payload }) => {
               if (!active || !payload || payload.length === 0) return null;
@@ -455,6 +384,19 @@ export function MonthlyCashflowBarChart({
                         {fmtDelta(pt.net)}
                       </span>
                     </div>
+                    {onSelectPeriod && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectPeriod(pt.raw);
+                        }}
+                        className="mt-1.5 flex w-full items-center justify-between border-t border-zinc-100 pt-1.5 text-[10px] font-semibold text-teal-700 dark:border-zinc-800 dark:text-teal-400"
+                      >
+                        <span>{isTouchLikeViewport() ? '再点或点此查看解剖' : '点击查看当月收支解剖'}</span>
+                        <span>→</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -506,7 +448,6 @@ export function MonthlyCashflowBarChart({
           )}
         </ComposedChart>
       </ResponsiveContainer>
-      </div>
     </div>
   );
 }

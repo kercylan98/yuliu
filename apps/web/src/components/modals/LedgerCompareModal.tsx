@@ -14,6 +14,7 @@ import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
 import type { StoredLedgerData } from '../../lib/localStore.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { Select } from '../common/Select.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 
 interface LedgerCompareModalProps {
   allLedgerData: StoredLedgerData[];
@@ -27,6 +28,8 @@ export function LedgerCompareModal({
   onClose,
 }: LedgerCompareModalProps) {
   const { resolvedTheme } = usePreferences();
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const isDark = resolvedTheme === 'dark';
 
   const defaultRight =
@@ -138,34 +141,42 @@ export function LedgerCompareModal({
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-2xl sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-2xl sm:rounded-2xl`}
       >
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
-        </div>
-
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
-          <div className="flex items-center gap-2">
-            <ArrowLeftRight className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-            <h3 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-50">
-              多账本横向对比
-            </h3>
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-5 w-5 sm:h-4 sm:w-4" />
-          </button>
+
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+            <div className="flex items-center gap-2">
+              <ArrowLeftRight className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              <h3 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-50">
+                多账本横向对比
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <X className="h-5 w-5 sm:h-4 sm:w-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
+        <div className="sheet-scroll flex-1 space-y-5 overflow-y-auto p-5 text-xs">
           {/* Ledger Pickers */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">

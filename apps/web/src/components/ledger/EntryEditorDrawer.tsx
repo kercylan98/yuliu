@@ -2292,36 +2292,45 @@ export function NewEntryModal({
             ? '每月金额 (¥)'
             : '金额 (¥)';
 
-  const { closing, requestClose } = useDismissTransition(onCancel);
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onCancel);
   const isDesktopFocus = typeof window !== 'undefined' && window.innerWidth >= 768;
 
   return (
     <div
+      ref={backdropRef}
+      style={backdropStyle}
       onClick={requestClose}
       className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <form
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[460px] sm:rounded-2xl`}
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-[460px] sm:rounded-2xl`}
       >
-        {/* Mobile grab bar */}
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
-        </div>
+        {/* Mobile grab bar & header (pull down anytime to dismiss) */}
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+          </div>
 
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-3.5 pb-3 sm:pt-4">
-          <h3 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
-            记一笔
-          </h3>
-          <button
-            type="button"
-            onClick={requestClose}
-            className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-5 w-5 sm:h-4 sm:w-4" />
-          </button>
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 pt-3.5 pb-3 sm:pt-4">
+            <h3 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
+              记一笔
+            </h3>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <X className="h-5 w-5 sm:h-4 sm:w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto px-5 pb-4 text-sm sm:text-xs">

@@ -7,6 +7,7 @@ import {
   type ThemeMode,
 } from '../../lib/preferences.js';
 import { Select } from '../common/Select.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 
 interface SettingsModalProps {
   ledgerCount: number;
@@ -22,6 +23,8 @@ export function SettingsModal({
   onClose,
 }: SettingsModalProps) {
   const { prefs, updatePrefs } = usePreferences();
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const storageKb = (() => {
@@ -35,27 +38,38 @@ export function SettingsModal({
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-4 backdrop-blur-xs"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-pop-in surface-elevated w-full max-w-lg overflow-hidden rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-lg sm:rounded-2xl`}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            偏好设置
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-icon rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+          </div>
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              偏好设置
+            </h3>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="space-y-5 p-5 text-[13px]">
+        <div className="sheet-scroll flex-1 space-y-5 overflow-y-auto p-5 text-[13px]">
           {/* Appearance Theme */}
           <div>
             <div className="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">

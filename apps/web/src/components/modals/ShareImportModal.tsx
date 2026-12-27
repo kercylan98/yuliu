@@ -24,6 +24,7 @@ import {
   type ShareableLedgerBundle,
 } from '../../lib/compress.js';
 import { fmtMoney } from '../../lib/format.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 
 interface ShareImportModalProps {
   initialTab?: 'share' | 'import';
@@ -54,6 +55,8 @@ export function ShareImportModal({
   onPreview,
   onClose,
 }: ShareImportModalProps) {
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const [tab, setTab] = useState<'share' | 'import'>(
     incomingBundle ? 'import' : bundle ? initialTab : 'import',
   );
@@ -142,53 +145,64 @@ export function ShareImportModal({
 
   return (
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-4 backdrop-blur-xs"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-pop-in surface-elevated w-full max-w-lg overflow-hidden rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-lg sm:rounded-2xl`}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <div className="flex items-center gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800/90">
-            {bundle && (
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+          </div>
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+            <div className="flex items-center gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800/90">
+              {bundle && (
+                <button
+                  type="button"
+                  onClick={() => setTab('share')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition ${
+                    tab === 'share'
+                      ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-950 dark:text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                  }`}
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>分享与导出</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setTab('share')}
+                onClick={() => setTab('import')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition ${
-                  tab === 'share'
+                  tab === 'import'
                     ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-950 dark:text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
                 }`}
               >
-                <Share2 className="h-3.5 w-3.5" />
-                <span>分享与导出</span>
+                <Upload className="h-3.5 w-3.5" />
+                <span>导入数据</span>
               </button>
-            )}
+            </div>
+
             <button
               type="button"
-              onClick={() => setTab('import')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition ${
-                tab === 'import'
-                  ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-950 dark:text-zinc-100'
-                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
-              }`}
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             >
-              <Upload className="h-3.5 w-3.5" />
-              <span>导入数据</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
 
-        <div className="p-5 text-xs space-y-4">
+        <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           {tab === 'share' && bundle && (
             <>
               <div className="rounded-xl bg-zinc-50 p-3.5 dark:bg-zinc-900/70">

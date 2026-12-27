@@ -15,6 +15,7 @@ import {
   type ParsedCommandItem,
 } from '@yuliu/shared';
 import { ENTRY_KIND_META, fmtMoney } from '../../lib/format.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { usePreferences, type LangMode } from '../../lib/preferences.js';
 
 interface QuickCommandModalProps {
@@ -199,43 +200,57 @@ export function QuickCommandModal({
     }
   };
 
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
+
   const handleApply = () => {
     if (selectedItems.length === 0) return;
     onExecuteItems(selectedItems);
-    onClose();
+    requestClose();
   };
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[660px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-[660px] sm:rounded-2xl`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-              <Zap className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                极速建模 · 一句话快记 & 账单本地导入
-              </h3>
-              <p className="text-[11px] text-zinc-400">
-                快捷键 Ctrl/⌘+K 随时唤起 · 全程本地解析，零延迟生成现金流条目
-              </p>
-            </div>
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                <Zap className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  极速建模 · 一句话快记 & 账单本地导入
+                </h3>
+                <p className="text-[11px] text-zinc-400">
+                  快捷键 Ctrl/⌘+K 随时唤起 · 全程本地解析，零延迟生成现金流条目
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Mode Switch */}
@@ -267,7 +282,7 @@ export function QuickCommandModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           {tab === 'nlp' ? (
             <>
               <div className="space-y-2">

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { D, type ChangeSummary, type IdentityCheckReport } from '@yuliu/shared';
 import { fmtDelta, fmtMoney } from '../../lib/format.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 
 function cleanMetricLabel(raw: string): string {
   return raw
@@ -87,6 +88,9 @@ function ChangeDiffModal({
   onRollback?: (prevRunId: string) => void;
   onClose: () => void;
 }) {
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
+
   // Prioritize key headline cards (lowest spendable + final balance if present)
   const priorityKeys = ['globalMinAvailableBuffer', 'finalBalance', 'globalMinBalance', 'prePeriodEnd'];
   const sortedChanges = [...changeSummary.changedItems].sort((a, b) => {
@@ -103,49 +107,57 @@ function ChangeDiffModal({
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[540px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[86dvh] sm:max-w-[540px] sm:rounded-2xl`}
       >
-        {/* Mobile drag handle */}
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
-        </div>
-
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-zinc-100 px-5 py-4 dark:border-zinc-800/90">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-                <Sparkles className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="truncate text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-50">
-                {triggerNote || '改动影响明细'}
-              </h3>
-            </div>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              {`共影响 ${changeSummary.changedItems.length} 项指标${
-                changeSummary.unchangedMonthRangeLabel
-                  ? ` · ${changeSummary.unchangedMonthRangeLabel}`
-                  : ''
-              }`}
-            </p>
+        <div data-sheet-handle className="shrink-0">
+          {/* Mobile drag handle */}
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-            aria-label="关闭"
-          >
-            <X className="h-5 w-5 sm:h-4 sm:w-4" />
-          </button>
+
+          {/* Header */}
+          <div className="flex items-start justify-between gap-3 border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800/90">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
+                <h3 className="truncate text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-50">
+                  {triggerNote || '改动影响明细'}
+                </h3>
+              </div>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                {`共影响 ${changeSummary.changedItems.length} 项指标${
+                  changeSummary.unchangedMonthRangeLabel
+                    ? ` · ${changeSummary.unchangedMonthRangeLabel}`
+                    : ''
+                }`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              aria-label="关闭"
+            >
+              <X className="h-5 w-5 sm:h-4 sm:w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+        <div className="sheet-scroll flex-1 space-y-5 overflow-y-auto px-5 py-4">
           {/* Spotlight KPI Cards */}
           {spotlight.length > 0 && (
             <div className={`grid gap-3 ${spotlight.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>

@@ -41,7 +41,8 @@ export function AuthModal({
   const [acceptPolicies, setAcceptPolicies] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const { closing, requestClose } = useDismissTransition(onClose);
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const isDesktopFocus = typeof window !== 'undefined' && window.innerWidth >= 768;
 
   useEffect(() => {
@@ -103,15 +104,26 @@ export function AuthModal({
 
   return (
     <div
+      ref={backdropRef}
+      style={backdropStyle}
       className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
       onClick={requestClose}
     >
       <div
-        className={`${closing ? 'animate-modal-pop-out' : 'animate-modal-pop'} mobile-sheet-panel safe-bottom flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-2xl dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800`}
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
+        className={`${closing ? 'animate-modal-pop-out' : 'animate-modal-pop'} mobile-sheet-panel safe-bottom flex max-h-[78dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-2xl dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        {/* Mobile grab bar */}
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+          </div>
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400">
               <Cloud className="h-4 w-4" />
@@ -132,6 +144,7 @@ export function AuthModal({
           >
             <X className="h-4 w-4" />
           </button>
+          </div>
         </div>
 
         {/* Mode Switcher */}

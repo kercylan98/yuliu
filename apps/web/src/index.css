@@ -544,13 +544,11 @@ input[type="range"].prob-slider:active::-webkit-slider-thumb {
 .h-app-screen {
   height: 100vh;
   height: 100dvh;
-  height: var(--app-vh, 100dvh);
 }
 
 .min-h-app-screen {
   min-height: 100vh;
   min-height: 100dvh;
-  min-height: var(--app-vh, 100dvh);
 }
 
 .safe-top {
@@ -584,25 +582,31 @@ input[type="range"].prob-slider:active::-webkit-slider-thumb {
   touch-action: pan-y;
 }
 
+[data-sheet-handle] {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .fixed.inset-0 {
   overscroll-behavior: contain;
 }
 
-/* Pin mobile modal/drawer backdrops to the EXACT live visualViewport above the iOS/Android soft keyboard! */
-@media (max-width: 767px) {
-  .fixed.inset-0.z-50,
-  .fixed.inset-0.z-\[70\],
-  .mobile-sheet-backdrop {
+/* Pin mobile modal/drawer backdrops to the EXACT live visualViewport ONLY while the soft keyboard is actually open! */
+@media (max-width: 1180px) {
+  html[data-keyboard-open="true"] .fixed.inset-0.z-50,
+  html[data-keyboard-open="true"] .fixed.inset-0.z-\[70\],
+  html[data-keyboard-open="true"] .mobile-sheet-backdrop {
     top: var(--vv-top, 0px) !important;
     height: var(--app-vh, 100dvh) !important;
     bottom: auto !important;
     transition: height 140ms ease-out, top 140ms ease-out;
   }
 
-  /* Cap any sheet/modal (div or form!) inside the visualViewport so headers & bottom CTAs NEVER get hidden behind the keyboard */
-  .fixed.inset-0.z-50 > *,
-  .fixed.inset-0.z-\[70\] > *,
-  .mobile-sheet-panel {
+  /* Cap any sheet/modal inside the visualViewport while keyboard is up so headers & bottom CTAs NEVER get hidden behind the keyboard */
+  html[data-keyboard-open="true"] .fixed.inset-0.z-50 > *,
+  html[data-keyboard-open="true"] .fixed.inset-0.z-\[70\] > *,
+  html[data-keyboard-open="true"] .mobile-sheet-panel {
     max-height: calc(var(--app-vh, 100dvh) - 10px) !important;
   }
 
@@ -641,19 +645,20 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
 
 /* Dual-Screen & Foldable Book Posture (Surface Duo / Duo 2 / iPhone Duo / Galaxy Z Fold / Pixel Fold) */
 @media (horizontal-viewport-segments: 2) {
+  .duo-container {
+    max-width: none !important;
+  }
+
   .duo-split-grid {
     display: grid !important;
-    grid-template-columns: env(viewport-segment-width 0 0) env(viewport-segment-width 1 0) !important;
-    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0)) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0) + 2rem) !important;
     max-width: 100% !important;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
   }
 
   .duo-split-grid > * {
     grid-column: span 1 / span 1 !important;
-    padding-left: 1rem;
-    padding-right: 1rem;
+    min-width: 0;
   }
 
   /* Keep ALL modals cleanly inside the right screen segment so they NEVER straddle the physical hinge */
@@ -666,7 +671,7 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
 
   /* Split 4-tab bottom nav cleanly across the physical Duo hinge (2 left tabs | hinge | 2 right tabs) */
   .duo-bottom-nav {
-    max-width: 100% !important;
+    max-width: none !important;
     padding-left: 0.5rem !important;
     padding-right: 0.5rem !important;
   }

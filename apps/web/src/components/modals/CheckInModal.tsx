@@ -9,6 +9,7 @@ import {
   type PrePeriod,
 } from '@yuliu/shared';
 import { fmtDelta, fmtMoney } from '../../lib/format.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { DatePicker } from '../common/DatePicker.js';
 import { todayIso } from '../../lib/localStore.js';
 
@@ -35,6 +36,8 @@ export function CheckInModal({
   onCommitCheckIn,
   onClose,
 }: CheckInModalProps) {
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const [date, setDate] = useState(todayIso() >= ledger.startDate ? todayIso() : ledger.startDate);
   const [actualCash, setActualCash] = useState('');
   const [note, setNote] = useState('');
@@ -50,39 +53,50 @@ export function CheckInModal({
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      ref={backdropRef}
+      style={backdropStyle}
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[540px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[88dvh] sm:max-w-[540px] sm:rounded-2xl`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-              <RefreshCw className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                每月 1 分钟现实校准（预期 vs 现实）
-              </h3>
-              <p className="text-[11px] text-zinc-400">
-                只需填今天账户实际余额，即刻看见偏差与对未来目标的蝴蝶效应
-              </p>
-            </div>
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                <RefreshCw className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  每月 1 分钟现实校准（预期 vs 现实）
+                </h3>
+                <p className="text-[11px] text-zinc-400">
+                  只需填今天账户实际余额，即刻看见偏差与对未来目标的蝴蝶效应
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 space-y-3 dark:border-zinc-800 dark:bg-zinc-900/50">
             <div className="grid grid-cols-2 gap-3">
               <div className="block">

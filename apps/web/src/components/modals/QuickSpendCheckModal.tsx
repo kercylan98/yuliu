@@ -260,40 +260,52 @@ export function QuickSpendCheckModal({
     onClose();
   };
 
-  const { closing, requestClose } = useDismissTransition(onClose);
+  const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
+    useDismissTransition(onClose);
   const isDesktopFocus = typeof window !== 'undefined' && window.innerWidth >= 768;
 
   return (
     <div
+      ref={backdropRef}
+      style={backdropStyle}
       onClick={requestClose}
       className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
+        ref={(el) => {
+          panelRef.current = el;
+        }}
+        style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[880px] sm:rounded-2xl`}
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-h-[90dvh] sm:max-w-[880px] sm:rounded-2xl`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                能花吗 · 快捷安全判断
-              </h3>
-              <p className="truncate text-[11px] text-zinc-400">
-                输入日期与金额，立即用当前账本日级流水精算是否安全与风险在哪
-              </p>
-            </div>
+        <div data-sheet-handle className="shrink-0">
+          <div className="flex justify-center pt-2.5 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
-          <button
-            type="button"
-            onClick={requestClose}
-            className="btn-icon shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  能花吗 · 快捷安全判断
+                </h3>
+                <p className="truncate text-[11px] text-zinc-400">
+                  输入日期与金额，立即用当前账本日级流水精算是否安全与风险在哪
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="btn-icon shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Body: 2-Column Responsive Split */}
