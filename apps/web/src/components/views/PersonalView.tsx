@@ -263,7 +263,7 @@ export function PersonalView({
   ];
 
   return (
-    <div className="grid gap-5 lg:grid-cols-12 text-sm sm:text-xs">
+    <div className="duo-split-grid grid gap-5 lg:grid-cols-12 text-sm sm:text-xs">
       {/* ==================== Left Column (7 cols): Ledgers + Share/Backup ==================== */}
       <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
         {/* 1. Ledgers Management */}
@@ -1169,7 +1169,7 @@ export function PersonalView({
                     max={15}
                     value={prefs.inflationRatePct}
                     onChange={(e) => updatePrefs({ inflationRatePct: e.target.value || '2.5' })}
-                    className="w-11 bg-transparent text-right font-semibold tabular-nums focus:outline-none"
+                    className="w-14 bg-transparent text-right font-semibold tabular-nums focus:outline-none"
                   />
                   <span className="ml-0.5 text-[11px] text-zinc-400">%/年</span>
                 </label>

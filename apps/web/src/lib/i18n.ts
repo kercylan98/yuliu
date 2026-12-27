@@ -2095,6 +2095,10 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '操作失败，请稍后再试': ['操作失敗，請稍後再試', 'Action failed — please try again', '処理に失敗しました。再試行してください', '작업 실패. 다시 시도해 주세요'],
   '同步合并副本': ['同步合併副本', 'Sync Copy', '同期マージコピー', '동기화 병합 사본'],
   '已登录云端账号': ['已登入雲端帳號', 'Signed in to cloud account', 'クラウドアカウントにログインしました', '클라우드 계정에 로그인되었습니다'],
+  '解剖': ['解剖', 'Details', '詳細', '상세'],
+  '收起': ['收起', 'Dismiss', '閉じる', '닫기'],
+  '含意外': ['含意外', 'w/ Buffer', '予備込', '예비포함'],
+  '含缓冲': ['含緩衝', 'w/ Pool', '資産込', '풀포함'],
 };
 
 // Compact Simplified -> Traditional character pair table

@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { D, type CashEvent, type MonthlyView } from '@yuliu/shared';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { FLOW_TYPE_META, fmtDelta, fmtMoney } from '../../lib/format.js';
 
 interface MonthDrilldownModalProps {
@@ -41,15 +42,16 @@ export function MonthDrilldownModal({
   const canNext = mv.periodIndex < monthlyViews.length - 1;
   const hasInv = D(mv.endingInvestmentBalance ?? '0').gt(0);
   const isAvailNeg = D(mv.availableBuffer).lt(0);
+  const { closing, requestClose } = useDismissTransition(onClose);
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[600px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[600px] sm:rounded-2xl`}
       >
         {/* Mobile grab bar */}
         <div className="flex justify-center pt-2.5 sm:hidden">
@@ -91,7 +93,7 @@ export function MonthDrilldownModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <X className="h-4 w-4" />

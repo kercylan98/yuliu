@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FileText, ShieldCheck, X } from 'lucide-react';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import type { LangMode } from '../../lib/i18n.js';
 import { usePreferences } from '../../lib/preferences.js';
 
@@ -447,26 +448,27 @@ export function LegalDocsModal({
 }) {
   const { prefs } = usePreferences();
   const [tab, setTab] = useState<LegalDocTab>(initialTab);
+  const { closing, requestClose } = useDismissTransition(onClose);
   const bundle = LEGAL_CONTENT[prefs.lang] ?? LEGAL_CONTENT['zh-CN'];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [requestClose]);
 
   const sections = tab === 'terms' ? bundle.termsSections : bundle.privacySections;
   const intro = tab === 'terms' ? bundle.termsIntro : bundle.privacyIntro;
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-      onClick={onClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
+      onClick={requestClose}
     >
       <div
-        className="animate-modal-pop flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-2xl dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800"
+        className={`${closing ? 'animate-modal-pop-out' : 'animate-modal-pop'} mobile-sheet-panel safe-bottom flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-2xl dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -499,7 +501,7 @@ export function LegalDocsModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-4 w-4" />
@@ -507,7 +509,7 @@ export function LegalDocsModal({
         </div>
 
         {/* Scrollable Legal Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+        <div className="sheet-scroll flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
           <div className="rounded-xl bg-zinc-50 px-3.5 py-2.5 text-[11px] text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
             {bundle.versionLabel}
           </div>
@@ -531,7 +533,7 @@ export function LegalDocsModal({
         <div className="flex items-center justify-end border-t border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="btn-press rounded-xl bg-zinc-900 px-5 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
           >
             {bundle.closeLabel}

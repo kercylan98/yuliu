@@ -59,7 +59,7 @@ export function ProbabilitySlider({
                 if (Number.isFinite(n)) onChange(Math.max(0, Math.min(100, Math.round(n))));
               }}
               aria-label="发生概率"
-              className="w-9 bg-transparent text-right text-xs font-bold text-zinc-800 focus:outline-none dark:text-zinc-100"
+              className="w-11 bg-transparent text-right text-xs font-bold text-zinc-800 focus:outline-none dark:text-zinc-100"
             />
             <span className="text-[10px] font-semibold text-zinc-400">%</span>
           </div>

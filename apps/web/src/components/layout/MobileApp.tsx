@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BookOpen,
@@ -271,9 +271,38 @@ export function MobileApp({
   onClearAllData,
 }: MobileAppProps) {
   const [tab, setTab] = useState<MobileTab>('overview');
+  const [bouncingTab, setBouncingTab] = useState<MobileTab | null>(null);
+  const lastTabTapRef = useRef<{ id: MobileTab; ts: number }>({ id: 'overview', ts: 0 });
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editingPre, setEditingPre] = useState(false);
+  const [sheetClosing, setSheetClosing] = useState(false);
+  const sheetCloseTimerRef = useRef<number | null>(null);
+  const [sheetDragY, setSheetDragY] = useState(0);
+  const sheetDragStartRef = useRef<{ y: number; ts: number } | null>(null);
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
+
+  const closeEditorSheet = () => {
+    if (sheetClosing) return;
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setSheetClosing(true);
+    sheetCloseTimerRef.current = window.setTimeout(() => {
+      sheetCloseTimerRef.current = null;
+      setSheetClosing(false);
+      setSheetDragY(0);
+      setEditingEntryId(null);
+      setEditingPre(false);
+    }, 220);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (sheetCloseTimerRef.current !== null) {
+        window.clearTimeout(sheetCloseTimerRef.current);
+      }
+    };
+  }, []);
   const [ledgerFilter, setLedgerFilter] = useState<'all' | Exclude<EntryKind, 'reserve'>>('all');
   const [selectedTimelineDate, setSelectedTimelineDate] = useState<string | null>(null);
   const [drilldownPeriod, setDrilldownPeriod] = useState<number | null>(null);
@@ -289,6 +318,22 @@ export function MobileApp({
   const { prefs, updatePrefs } = usePreferences();
   const infOn = prefs.inflationEnabled;
   const infRate = prefs.inflationRatePct || '2.5';
+
+  // Lock background page scroll while mobile bottom sheet or drilldown modal is open (iOS Safari rubber-band fix)
+  const isSheetOpen =
+    (!(isPreviewMode || strictReadOnly) && (Boolean(editingEntryId) || editingPre)) ||
+    drilldownPeriod !== null;
+  useEffect(() => {
+    if (!isSheetOpen) {
+      setSheetDragY(0);
+      return;
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isSheetOpen]);
 
   // When a new entry is saved on Mobile, immediately ensure it is visible (never hidden by a stale filter!)
   useEffect(() => {
@@ -491,10 +536,10 @@ export function MobileApp({
           : '我的与设置';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--canvas)] pb-24">
-      {/* Spacious Native-Feel Mobile Top Header */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200/75 bg-white/92 px-4 py-3 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/92">
-        <div className="flex min-h-[36px] items-center justify-between gap-3">
+    <div className="min-h-app-screen flex flex-col bg-[var(--canvas)] pb-[calc(6rem+env(safe-area-inset-bottom))]">
+      {/* Spacious Native-Feel Mobile Top Header (Notch & Dynamic Island safe-area aware) */}
+      <header className="safe-top safe-x sticky top-0 z-30 border-b border-zinc-200/75 bg-white/92 pb-3 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/92">
+        <div className="mx-auto flex min-h-[36px] w-full max-w-[680px] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandMark size="md" />
             <h1 className="truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
@@ -599,7 +644,7 @@ export function MobileApp({
         ) : null}
       </header>
 
-      <main className="flex-1 space-y-4 px-4 pt-4">
+      <main className="safe-x mx-auto w-full max-w-[680px] flex-1 space-y-4 pt-4">
         {/* Mobile Change Notification Banner (opens popup bottom-sheet modal for details!) */}
         {tab !== 'profile' &&
           showDiffBanner &&
@@ -1245,6 +1290,7 @@ export function MobileApp({
                     unexpectedOverlayViews={mobileUnexpected.views}
                     ownPoolOverlayViews={mobileOwnPoolViews}
                     height={204}
+                    onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
                   />
                 )}
                 {mobileChartMode === 'networth' && (
@@ -1476,7 +1522,7 @@ export function MobileApp({
             )}
 
             {/* Touch-Sized Category Filter Pills with Live Counts */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <div className="scroll-rail flex items-center gap-2 overflow-x-auto pb-1">
               {(
                 [
                   { key: 'all', label: '全部' },
@@ -1727,10 +1773,10 @@ export function MobileApp({
         </div>
       </main>
 
-      {/* Generous Thumb-Friendly Mobile Bottom Tab Bar (68px + safe area) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95">
-        <div className={`grid h-[68px] px-2 ${strictReadOnly ? 'grid-cols-3' : 'grid-cols-4'}`}>
-          {(strictReadOnly
+      {/* Generous Thumb-Friendly Mobile Bottom Tab Bar with Sliding Indicator & Double-Tap Scroll-to-Top */}
+      <nav className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/80 bg-white/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95">
+        {(() => {
+          const navItems = strictReadOnly
             ? ([
                 { id: 'overview', label: '概览', icon: Activity },
                 { id: 'ledger', label: '条目', icon: BookOpen },
@@ -1741,41 +1787,88 @@ export function MobileApp({
                 { id: 'ledger', label: '账本', icon: BookOpen },
                 { id: 'timeline', label: '日历', icon: CalendarDays },
                 { id: 'profile', label: '我的', icon: User },
-              ] as const)
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`btn-press flex flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium transition-colors duration-150 ${
-                  active
-                    ? 'text-zinc-900 dark:text-zinc-50'
-                    : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
-                }`}
+              ] as const);
+          const activeIdx = Math.max(0, navItems.findIndex((x) => x.id === tab));
+          const handleTabTap = (id: MobileTab) => {
+            const now = Date.now();
+            const prev = lastTabTapRef.current;
+            if (tab === id) {
+              if (prev.id === id && now - prev.ts <= 450) {
+                // Double-tap active tab -> smooth scroll back to top with spring icon feedback!
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+                  try {
+                    navigator.vibrate(10);
+                  } catch {
+                    // ignore unsupported haptic
+                  }
+                }
+                setBouncingTab(id);
+                window.setTimeout(() => setBouncingTab((cur) => (cur === id ? null : cur)), 400);
+                lastTabTapRef.current = { id, ts: 0 };
+                return;
+              }
+              lastTabTapRef.current = { id, ts: now };
+              return;
+            }
+            lastTabTapRef.current = { id, ts: now };
+            setTab(id);
+            setBouncingTab(id);
+            window.setTimeout(() => setBouncingTab((cur) => (cur === id ? null : cur)), 400);
+            window.scrollTo({ top: 0 });
+          };
+
+          return (
+            <div className="relative mx-auto max-w-[680px] px-2">
+              {/* Hardware-accelerated sliding pill indicator */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-[10px] left-2 h-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)]"
+                style={{
+                  width: `calc((100% - 1rem) / ${navItems.length})`,
+                  transform: `translate3d(${activeIdx * 100}%, 0, 0)`,
+                }}
               >
-                <span
-                  className={`relative inline-flex h-7 w-12 items-center justify-center rounded-full transition-all duration-200 ease-out ${
-                    active ? 'bg-zinc-900/8 dark:bg-zinc-100/12' : 'bg-transparent'
-                  }`}
-                >
-                  <Icon
-                    className={`h-5 w-5 transition-transform duration-200 ease-out ${
-                      active ? 'scale-105' : 'scale-100'
-                    }`}
-                    strokeWidth={active ? 2.2 : 1.8}
-                  />
-                  {item.id === 'profile' && backupStatus?.overdue && (
-                    <span className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-amber-500" />
-                  )}
-                </span>
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+                <div className="mx-auto h-full w-12 rounded-full bg-zinc-900/9 dark:bg-zinc-100/14" />
+              </div>
+
+              <div className={`relative grid h-[68px] ${strictReadOnly ? 'grid-cols-3' : 'grid-cols-4'}`}>
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  const bouncing = bouncingTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleTabTap(item.id)}
+                      className={`btn-press flex flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium transition-colors duration-150 ${
+                        active
+                          ? 'text-zinc-900 dark:text-zinc-50'
+                          : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
+                      }`}
+                    >
+                      <span className="relative inline-flex h-7 w-12 items-center justify-center rounded-full">
+                        <Icon
+                          className={`h-5 w-5 transition-transform duration-200 ease-out ${
+                            bouncing ? 'animate-tab-bounce' : active ? 'scale-105' : 'scale-100'
+                          }`}
+                          strokeWidth={active ? 2.25 : 1.8}
+                        />
+                        {item.id === 'profile' && backupStatus?.overdue && (
+                          <span className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-amber-500" />
+                        )}
+                      </span>
+                      <span className={`transition-transform duration-150 ${active ? 'font-semibold' : ''}`}>
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </nav>
 
       {/* Mobile Month Drill-Down Anatomy Sheet */}
@@ -1793,23 +1886,52 @@ export function MobileApp({
         />
       )}
 
-      {/* Spacious Mobile Bottom Sheet Editor (disabled in read-only mode) */}
+      {/* Spacious Mobile Bottom Sheet Editor with smooth backdrop fade-out & swipe-down-to-dismiss */}
       {!isReadOnly && (editingEntry || editingPre) && (
         <div
-          onClick={() => {
-            setEditingEntryId(null);
-            setEditingPre(false);
-          }}
-          className="animate-backdrop-in fixed inset-0 z-50 flex flex-col justify-end bg-zinc-950/45 backdrop-blur-xs"
+          onClick={closeEditorSheet}
+          className={`${sheetClosing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex flex-col justify-end bg-zinc-950/45 backdrop-blur-xs`}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-slide-up-sheet flex h-[88vh] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl"
+            style={{
+              transform: !sheetClosing && sheetDragY > 0 ? `translate3d(0, ${sheetDragY}px, 0)` : undefined,
+              transition: sheetDragStartRef.current
+                ? 'none'
+                : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            className={`${sheetClosing ? 'animate-slide-down-sheet' : 'animate-slide-up-sheet'} mobile-sheet-panel safe-bottom mx-auto flex h-[88dvh] max-h-[var(--app-vh,88dvh)] w-full max-w-[680px] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl`}
           >
-            <div className="flex justify-center pt-2.5 pb-0.5">
-              <span className="h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+            <div
+              onTouchStart={(e) => {
+                const t = e.touches[0];
+                if (t) sheetDragStartRef.current = { y: t.clientY, ts: Date.now() };
+              }}
+              onTouchMove={(e) => {
+                const start = sheetDragStartRef.current;
+                const t = e.touches[0];
+                if (!start || !t) return;
+                const dy = Math.max(0, t.clientY - start.y);
+                setSheetDragY(dy);
+              }}
+              onTouchEnd={() => {
+                const start = sheetDragStartRef.current;
+                sheetDragStartRef.current = null;
+                if (!start) return;
+                const elapsed = Math.max(1, Date.now() - start.ts);
+                const velocity = sheetDragY / elapsed;
+                if (sheetDragY >= 90 || (sheetDragY >= 40 && velocity > 0.45)) {
+                  closeEditorSheet();
+                } else {
+                  setSheetDragY(0);
+                }
+              }}
+              style={{ touchAction: 'none' }}
+              className="flex cursor-grab justify-center pt-3 pb-2 active:cursor-grabbing"
+            >
+              <span className="h-1.5 w-11 rounded-full bg-zinc-300 dark:bg-zinc-700" />
             </div>
-            <div className="flex-1 overflow-hidden">
+            <div className="sheet-scroll flex-1 overflow-hidden">
               {editingPre ? (
                 <PrePeriodEditor
                   ledger={ledger}
@@ -1819,7 +1941,7 @@ export function MobileApp({
                   onUpdateLedger={onUpdateLedger}
                   onUpdatePrePeriod={onUpdatePrePeriod}
                   onUpdateReserve={onUpdateReserve}
-                  onClose={() => setEditingPre(false)}
+                  onClose={closeEditorSheet}
                 />
               ) : (
                 editingEntry && (
@@ -1834,9 +1956,9 @@ export function MobileApp({
                     onCloneEntry={onCloneEntry}
                     onDeleteEntry={(e) => {
                       onDeleteEntry(e);
-                      setEditingEntryId(null);
+                      closeEditorSheet();
                     }}
-                    onClose={() => setEditingEntryId(null)}
+                    onClose={closeEditorSheet}
                   />
                 )
               )}

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { CloudSyncSummary } from '../../lib/cloudSync.js';
 import type { CloudAuthController } from '../../hooks/useCloudAuth.js';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import type { LegalDocTab } from './LegalDocsModal.js';
 
 interface AuthModalProps {
@@ -40,14 +41,16 @@ export function AuthModal({
   const [acceptPolicies, setAcceptPolicies] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const { closing, requestClose } = useDismissTransition(onClose);
+  const isDesktopFocus = typeof window !== 'undefined' && window.innerWidth >= 768;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [requestClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,11 +103,11 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-      onClick={onClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
+      onClick={requestClose}
     >
       <div
-        className="animate-modal-pop w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-2xl dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800"
+        className={`${closing ? 'animate-modal-pop-out' : 'animate-modal-pop'} mobile-sheet-panel safe-bottom flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-2xl dark:bg-zinc-950 dark:ring-1 dark:ring-zinc-800`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -124,7 +127,7 @@ export function AuthModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-4 w-4" />
@@ -178,7 +181,7 @@ export function AuthModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 px-5 py-4 text-xs">
+        <form onSubmit={(e) => void handleSubmit(e)} className="sheet-scroll space-y-3 overflow-y-auto px-5 py-4 text-xs">
           {mode === 'register' && (
             <label className="block space-y-1">
               <span className="font-medium text-zinc-600 dark:text-zinc-400">昵称（选填）</span>
@@ -203,7 +206,7 @@ export function AuthModal({
               <input
                 type="email"
                 required
-                autoFocus
+                autoFocus={isDesktopFocus}
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

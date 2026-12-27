@@ -161,8 +161,8 @@ export function OnboardingEmptyView({
           </div>
         </div>
 
-        {/* Main Asymmetric 12-Column Grid on PC (single screen, balanced visual weight) */}
-        <div className="grid items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
+        {/* Main Asymmetric 12-Column Grid on PC / Dual-Screen Hinge-Aware Split on Surface Duo & Foldables */}
+        <div className="duo-split-grid grid items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
           {/* LEFT COLUMN (5 cols): Brand Pitch + Streamlined Create Form */}
           <div
             className={`flex flex-col justify-between lg:col-span-5 ${

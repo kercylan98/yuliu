@@ -1,9 +1,12 @@
+import { useState } from 'react';
+import { ChevronRight, X } from 'lucide-react';
 import {
   Area,
   CartesianGrid,
   ComposedChart,
   Line,
   ReferenceArea,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -12,6 +15,7 @@ import {
 } from 'recharts';
 import { toChartNumber, type MonthlyView } from '@yuliu/shared';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
+import { isTouchLikeViewport } from '../../lib/mobileCompat.js';
 import { usePreferences } from '../../lib/preferences.js';
 
 export function MiniSparkline({
@@ -21,6 +25,7 @@ export function MiniSparkline({
   unexpectedOverlayViews = null,
   ownPoolOverlayViews = null,
   height = 196,
+  onSelectPeriod,
 }: {
   monthlyViews: MonthlyView[];
   reserveAmount: string;
@@ -28,11 +33,14 @@ export function MiniSparkline({
   unexpectedOverlayViews?: MonthlyView[] | null;
   ownPoolOverlayViews?: MonthlyView[] | null;
   height?: number;
+  onSelectPeriod?: (mv: MonthlyView) => void;
 }) {
   const { resolvedTheme } = usePreferences();
   const isDark = resolvedTheme === 'dark';
+  const [pinnedPeriod, setPinnedPeriod] = useState<number | null>(null);
 
   const data = monthlyViews.map((mv, idx) => ({
+    periodIndex: mv.periodIndex,
     shortLabel: mv.periodIndex === 0 ? '过渡' : `${mv.periodIndex}月`,
     label: mv.label,
     closing: toChartNumber(mv.closingBalance),
@@ -43,7 +51,10 @@ export function MiniSparkline({
     ownPool: ownPoolOverlayViews?.[idx]
       ? toChartNumber(ownPoolOverlayViews[idx].closingBalance)
       : null,
+    raw: mv,
   }));
+
+  const pinnedRow = pinnedPeriod !== null ? data.find((d) => d.periodIndex === pinnedPeriod) ?? null : null;
 
   const reserve = Math.max(0, toChartNumber(reserveAmount));
   const killVal = Math.max(0, toChartNumber(killLineFloor));
@@ -70,10 +81,86 @@ export function MiniSparkline({
   const axisColor = isDark ? '#71717A' : '#A1A1AA';
   const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';
 
+  const handleChartPointClick = (state: { activePayload?: Array<{ payload?: unknown }> } | null) => {
+    const pt = state?.activePayload?.[0]?.payload as (typeof data)[number] | undefined;
+    if (!pt) return;
+    if (isTouchLikeViewport()) {
+      if (pinnedPeriod === pt.periodIndex && onSelectPeriod) {
+        onSelectPeriod(pt.raw);
+      } else {
+        setPinnedPeriod(pt.periodIndex);
+      }
+      return;
+    }
+    onSelectPeriod?.(pt.raw);
+  };
+
+  const pinnedVsKill = pinnedRow ? pinnedRow.closing - killVal : 0;
+
   return (
-    <div style={{ width: '100%', height }}>
-      <ResponsiveContainer>
-        <ComposedChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 2 }}>
+    <div className="space-y-2">
+      {pinnedRow && (
+        <div className="animate-pop-in flex items-center justify-between gap-2 rounded-xl border border-zinc-200/85 bg-zinc-50/90 px-3 py-2 text-[11px] tabular-nums dark:border-zinc-800 dark:bg-zinc-900/85">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-bold text-zinc-900 dark:text-zinc-100">{pinnedRow.label}</span>
+              <span className="font-bold text-zinc-900 dark:text-zinc-50">
+                {`余额 ${fmtMoney(pinnedRow.closing)}`}
+              </span>
+              <span
+                className={
+                  pinnedVsKill < 0
+                    ? 'font-semibold text-rose-600 dark:text-rose-400'
+                    : 'font-semibold text-teal-700 dark:text-teal-400'
+                }
+              >
+                {`距斩杀线 ${pinnedVsKill >= 0 ? '+' : ''}${fmtMoney(pinnedVsKill)}`}
+              </span>
+            </div>
+            {(pinnedRow.unexpected !== null || pinnedRow.ownPool !== null) && (
+              <div className="flex flex-wrap items-center gap-x-2.5 text-[10px]">
+                {pinnedRow.unexpected !== null && (
+                  <span className="text-amber-700 dark:text-amber-300">
+                    {`含意外 ${fmtMoney(pinnedRow.unexpected)}`}
+                  </span>
+                )}
+                {pinnedRow.ownPool !== null && (
+                  <span className="text-violet-700 dark:text-violet-300">
+                    {`含缓冲 ${fmtMoney(pinnedRow.ownPool)}`}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {onSelectPeriod && (
+              <button
+                type="button"
+                onClick={() => onSelectPeriod(pinnedRow.raw)}
+                className="btn-press inline-flex items-center gap-0.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                <span>解剖</span>
+                <ChevronRight className="h-3 w-3" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPinnedPeriod(null)}
+              className="btn-icon rounded-md p-1 text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+              aria-label="收起"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+      <div style={{ width: '100%', height }}>
+        <ResponsiveContainer>
+          <ComposedChart
+            data={data}
+            margin={{ top: 10, right: 8, left: 0, bottom: 2 }}
+            onClick={handleChartPointClick}
+          >
           <defs>
             <linearGradient id="miniPineGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor={tealStroke} stopOpacity={isDark ? 0.28 : 0.22} />
@@ -225,8 +312,27 @@ export function MiniSparkline({
               isAnimationActive={false}
             />
           )}
+          {pinnedRow && (
+            <ReferenceLine
+              x={pinnedRow.shortLabel}
+              stroke={tealStroke}
+              strokeDasharray="3 3"
+              strokeWidth={1.2}
+            />
+          )}
+          {pinnedRow && (
+            <ReferenceDot
+              x={pinnedRow.shortLabel}
+              y={pinnedRow.closing}
+              r={5}
+              fill={tealStroke}
+              stroke={isDark ? '#141418' : '#FFFFFF'}
+              strokeWidth={2}
+            />
+          )}
         </ComposedChart>
       </ResponsiveContainer>
+      </div>
     </div>
   );
 }

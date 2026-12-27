@@ -36,6 +36,7 @@ import {
   type QuickSpendPayMethod,
   type UnexpectedBufferConfig,
 } from '@yuliu/shared';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
 import { todayIso } from '../../lib/localStore.js';
 import { usePreferences } from '../../lib/preferences.js';
@@ -259,14 +260,17 @@ export function QuickSpendCheckModal({
     onClose();
   };
 
+  const { closing, requestClose } = useDismissTransition(onClose);
+  const isDesktopFocus = typeof window !== 'undefined' && window.innerWidth >= 768;
+
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[880px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[880px] sm:rounded-2xl`}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
@@ -285,7 +289,7 @@ export function QuickSpendCheckModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="btn-icon shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <X className="h-4 w-4" />
@@ -293,7 +297,7 @@ export function QuickSpendCheckModal({
         </div>
 
         {/* Body: 2-Column Responsive Split */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="sheet-scroll flex-1 overflow-y-auto p-4 sm:p-5">
           <div className="grid gap-5 lg:grid-cols-12">
             {/* Left 5 cols: Minimal Fast Input Form */}
             <div className="space-y-4 lg:col-span-5">
@@ -312,7 +316,7 @@ export function QuickSpendCheckModal({
                       inputMode="decimal"
                       step="0.01"
                       min="0"
-                      autoFocus
+                      autoFocus={isDesktopFocus}
                       placeholder="输入计划花费金额"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}

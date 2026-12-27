@@ -1,8 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.js';
+import { initMobileBrowserCompat } from './lib/mobileCompat.js';
 import { PreferencesProvider } from './lib/preferences.js';
 import './index.css';
+
+initMobileBrowserCompat();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

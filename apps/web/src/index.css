@@ -34,6 +34,11 @@
 
   html {
     scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    overflow-x: clip;
   }
 
   html,
@@ -48,6 +53,29 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    overflow-x: clip;
+  }
+
+  /* Prevent iOS Safari accidental callout / text-selection loupe on interactive controls */
+  button,
+  [role="button"],
+  [role="tab"],
+  nav {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  /* Prevent iOS Safari auto-zoom on input focus (triggers whenever font-size < 16px on touch devices!) */
+  @media (max-width: 767px), (hover: none) and (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+      line-height: 1.4;
+    }
   }
 
   /* Clean keyboard-only focus ring — zero jarring focus outline flash on mouse click, zero layout shift */
@@ -114,7 +142,7 @@
 .surface-card-interactive {
   background: var(--surface);
   box-shadow: var(--shadow-card);
-  transition: transform 160ms var(--ease-out-quint), box-shadow 200ms var(--ease-out-quint), background-color 150ms ease;
+  transition: transform 220ms cubic-bezier(0.34, 1.45, 0.64, 1), box-shadow 200ms var(--ease-out-quint), background-color 150ms ease;
 }
 
 .surface-card-interactive:hover {
@@ -122,7 +150,7 @@
 }
 
 .surface-card-interactive:active {
-  transform: scale(0.99);
+  transform: scale(0.972);
 }
 
 .surface-elevated {
@@ -130,31 +158,69 @@
   box-shadow: var(--shadow-elevated);
 }
 
-/* Tactile button & icon micro-interaction physics */
+/* Tactile button & icon micro-interaction physics (springy bounce-back + unmistakable touch press) */
 .btn-press {
   transition:
-    transform 130ms var(--ease-out-quint),
-    background-color 150ms ease,
-    color 150ms ease,
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 140ms ease,
+    color 140ms ease,
     box-shadow 180ms ease,
-    border-color 150ms ease,
-    opacity 150ms ease;
+    border-color 140ms ease,
+    filter 120ms ease,
+    opacity 140ms ease;
+  will-change: transform;
 }
 
 .btn-press:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.945);
+  filter: brightness(0.95);
+  transition-duration: 75ms;
+}
+
+.dark .btn-press:active:not(:disabled) {
+  filter: brightness(1.12);
 }
 
 .btn-icon {
   transition:
-    transform 130ms var(--ease-out-quint),
-    background-color 150ms ease,
-    color 150ms ease,
-    opacity 150ms ease;
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+  will-change: transform;
 }
 
 .btn-icon:active:not(:disabled) {
-  transform: scale(0.9);
+  transform: scale(0.84);
+  transition-duration: 75ms;
+}
+
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .btn-press:active:not(:disabled) {
+    transform: scale(0.93);
+  }
+  .btn-icon:active:not(:disabled) {
+    transform: scale(0.82);
+  }
+}
+
+@keyframes tabBounce {
+  0% {
+    transform: scale(1) translateY(0);
+  }
+  35% {
+    transform: scale(1.22) translateY(-3px);
+  }
+  68% {
+    transform: scale(0.94) translateY(1px);
+  }
+  100% {
+    transform: scale(1.05) translateY(0);
+  }
+}
+
+.animate-tab-bounce {
+  animation: tabBounce 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* Smooth CSS Grid Accordion (zero snapping on expand/collapse!) */
@@ -222,22 +288,51 @@
 }
 
 .animate-backdrop-in {
-  animation: backdropIn 180ms ease-out;
+  animation: backdropIn 180ms ease-out forwards;
+}
+
+@keyframes backdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.animate-backdrop-out {
+  animation: backdropOut 210ms ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes modalPopOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+}
+
+.animate-modal-pop-out {
+  animation: modalPopOut 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
 @keyframes viewEnter {
   from {
     opacity: 0;
-    transform: translate3d(0, 5px, 0);
+    transform: translate3d(0, 10px, 0) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .animate-view-enter {
-  animation: viewEnter 200ms var(--ease-out-quint);
+  animation: viewEnter 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes popIn {
@@ -302,8 +397,8 @@
 
 @keyframes slideUpSheet {
   from {
-    opacity: 0;
-    transform: translate3d(0, 28px, 0);
+    opacity: 0.4;
+    transform: translate3d(0, 100%, 0);
   }
   to {
     opacity: 1;
@@ -312,7 +407,46 @@
 }
 
 .animate-slide-up-sheet {
-  animation: slideUpSheet 260ms var(--ease-out-quint);
+  animation: slideUpSheet 280ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+@keyframes slideDownSheet {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0.25;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+.animate-slide-down-sheet {
+  animation: slideDownSheet 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-modal-pop {
+  animation: modalPop 230ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (max-width: 639px) {
+  .animate-modal-pop {
+    animation: slideUpSheet 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+  .animate-modal-pop-out {
+    animation: slideDownSheet 210ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
 }
 
 @keyframes subtleFlash {
@@ -328,12 +462,33 @@
   animation: subtleFlash 650ms var(--ease-out-expo);
 }
 
-/* Tactile Probability Range Slider */
+/* Tactile Probability Range Slider — lock touch gesture so thumb drag never fights page scroll */
 input[type="range"].prob-slider {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
   cursor: pointer;
+  touch-action: none;
+}
+
+input[type="range"].prob-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+input[type="range"].prob-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2.5px solid #0F766E;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.dark input[type="range"].prob-slider::-moz-range-thumb {
+  background: #18181B;
+  border-color: #2DD4BF;
 }
 
 input[type="range"].prob-slider::-webkit-slider-runnable-track {
@@ -380,6 +535,152 @@ input[type="range"].prob-slider::-webkit-slider-thumb:hover {
 input[type="range"].prob-slider:active::-webkit-slider-thumb {
   transform: scale(1.24);
   box-shadow: 0 0 0 7px rgba(15, 118, 110, 0.24);
+}
+
+/* ==========================================================================
+ * Cross-Device Mobile, Safe-Area, Touch Rail & Dual-Screen (Surface Duo / Foldable)
+ * ========================================================================== */
+
+.h-app-screen {
+  height: 100vh;
+  height: 100dvh;
+  height: var(--app-vh, 100dvh);
+}
+
+.min-h-app-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  min-height: var(--app-vh, 100dvh);
+}
+
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Smooth horizontal touch scroll rails (iOS momentum + Android overscroll containment) */
+.scroll-rail {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.scroll-rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* Modal / bottom sheet isolated vertical scroll container & backdrop scroll-chaining lock */
+.sheet-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.fixed.inset-0 {
+  overscroll-behavior: contain;
+}
+
+/* Pin mobile modal/drawer backdrops to the EXACT live visualViewport above the iOS/Android soft keyboard! */
+@media (max-width: 767px) {
+  .fixed.inset-0.z-50,
+  .fixed.inset-0.z-\[70\],
+  .mobile-sheet-backdrop {
+    top: var(--vv-top, 0px) !important;
+    height: var(--app-vh, 100dvh) !important;
+    bottom: auto !important;
+    transition: height 140ms ease-out, top 140ms ease-out;
+  }
+
+  /* Cap any sheet/modal (div or form!) inside the visualViewport so headers & bottom CTAs NEVER get hidden behind the keyboard */
+  .fixed.inset-0.z-50 > *,
+  .fixed.inset-0.z-\[70\] > *,
+  .mobile-sheet-panel {
+    max-height: calc(var(--app-vh, 100dvh) - 10px) !important;
+  }
+
+  /* Ensure scrollable sheet forms have extra bottom room when keyboard is up */
+  html[data-keyboard-open="true"] .sheet-scroll {
+    padding-bottom: 1.5rem;
+  }
+
+  /* While soft keyboard is open, drop redundant Home Indicator padding so bottom action buttons sit flush above keyboard */
+  html[data-keyboard-open="true"] .safe-bottom {
+    padding-bottom: 0.25rem !important;
+  }
+}
+
+/* Charts: allow vertical page scrolling while handling touch inspection cleanly */
+.recharts-wrapper,
+.recharts-surface {
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Hide fixed mobile bottom TabBar smoothly while Android/iOS virtual keyboard is open */
+html[data-keyboard-open="true"] .mobile-bottom-nav {
+  transform: translate3d(0, 120%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mobile-bottom-nav {
+  transition: transform 200ms var(--ease-out-quint), opacity 160ms ease;
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Dual-Screen & Foldable Book Posture (Surface Duo / Duo 2 / iPhone Duo / Galaxy Z Fold / Pixel Fold) */
+@media (horizontal-viewport-segments: 2) {
+  .duo-split-grid {
+    display: grid !important;
+    grid-template-columns: env(viewport-segment-width 0 0) env(viewport-segment-width 1 0) !important;
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0)) !important;
+    max-width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .duo-split-grid > * {
+    grid-column: span 1 / span 1 !important;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  /* Keep ALL modals cleanly inside the right screen segment so they NEVER straddle the physical hinge */
+  .duo-modal-backdrop,
+  .animate-backdrop-in.fixed.inset-0 {
+    padding-left: env(viewport-segment-left 1 0) !important;
+    padding-right: 0.75rem !important;
+    justify-content: center !important;
+  }
+}
+
+/* JS fallback when window.viewport.segments detects horizontal dual-screen */
+html[data-posture="dual-horizontal"] .duo-modal-backdrop,
+html[data-posture="dual-horizontal"] .animate-backdrop-in.fixed.inset-0 {
+  padding-left: var(--seg-right-left, 50vw);
+}
+
+/* Vertical Dual-Screen / Tabletop Posture (Surface Duo / Fold rotated horizontally) */
+@media (vertical-viewport-segments: 2) {
+  .duo-vertical-top {
+    max-height: env(viewport-segment-height 0 0);
+    overflow-y: auto;
+  }
+
+  .duo-vertical-bottom {
+    margin-top: calc(env(viewport-segment-top 0 1) - env(viewport-segment-bottom 0 0));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

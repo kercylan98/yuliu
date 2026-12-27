@@ -42,6 +42,7 @@ import {
   type ReservePayload,
   type RunSummary,
 } from '@yuliu/shared';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import {
   ENTRY_KIND_META,
   INCOME_SUBKIND_OPTIONS,
@@ -175,7 +176,7 @@ export function PrePeriodEditor({
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:text-xs">
+      <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 pb-12 text-sm sm:pb-5 sm:text-xs">
         <div className="grid grid-cols-2 gap-3">
           <div className="block">
             <span className="text-zinc-500">起算日期</span>
@@ -486,7 +487,7 @@ export function EntryEditor({
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-5 text-sm sm:text-xs">
+      <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 pb-12 text-sm sm:pb-5 sm:text-xs">
         {/* Quick Actions */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
@@ -2291,15 +2292,18 @@ export function NewEntryModal({
             ? '每月金额 (¥)'
             : '金额 (¥)';
 
+  const { closing, requestClose } = useDismissTransition(onCancel);
+  const isDesktopFocus = typeof window !== 'undefined' && window.innerWidth >= 768;
+
   return (
     <div
-      onClick={onCancel}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[460px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[460px] sm:rounded-2xl`}
       >
         {/* Mobile grab bar */}
         <div className="flex justify-center pt-2.5 sm:hidden">
@@ -2313,14 +2317,14 @@ export function NewEntryModal({
           </h3>
           <button
             type="button"
-            onClick={onCancel}
+            onClick={requestClose}
             className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <X className="h-5 w-5 sm:h-4 sm:w-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-4 text-sm sm:text-xs">
+        <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto px-5 pb-4 text-sm sm:text-xs">
           {/* Smooth Sliding 5-Category Segmented Selector */}
           <div className="space-y-1.5">
             <SegmentedTabs
@@ -2349,7 +2353,7 @@ export function NewEntryModal({
               <input
                 type="text"
                 required
-                autoFocus
+                autoFocus={isDesktopFocus}
                 placeholder={namePlaceholder}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -2360,6 +2364,7 @@ export function NewEntryModal({
               <span className="text-zinc-500">{amountLabel}</span>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 placeholder="输入金额"
                 value={amount}
@@ -3097,10 +3102,10 @@ export function NewEntryModal({
         </div>
 
         {/* Sticky Footer CTA */}
-        <div className="flex items-center justify-end gap-2.5 border-t border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
           <button
             type="button"
-            onClick={onCancel}
+            onClick={requestClose}
             className="btn-press rounded-xl px-4 py-2.5 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-xs dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             取消

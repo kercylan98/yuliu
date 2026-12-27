@@ -783,23 +783,23 @@ export function App() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--canvas)]">
-      {/* ==================== Clean Aligned Desktop Header ==================== */}
-      <header className="z-20 shrink-0 border-b border-zinc-200/75 bg-white/90 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/90">
-        <div className="mx-auto flex h-14 max-w-[1480px] items-center justify-between gap-4 px-6 xl:px-10">
-          {/* Left: Brand + Fixed-Width Ledger Selector */}
-          <div className="flex items-center gap-2.5 min-w-0">
+    <div className="h-app-screen flex flex-col overflow-hidden bg-[var(--canvas)]">
+      {/* ==================== Clean Aligned Desktop / Tablet / Foldable Header ==================== */}
+      <header className="z-20 shrink-0 border-b border-zinc-200/75 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/90">
+        <div className="mx-auto flex h-14 max-w-[1480px] items-center justify-between gap-2 px-3 md:px-4 lg:gap-3 lg:px-6 xl:gap-4 xl:px-10">
+          {/* Left: Brand + Responsive Ledger Selector */}
+          <div className="flex items-center gap-2 min-w-0">
             <div className="flex items-center gap-2 shrink-0">
               <BrandMark size="sm" />
-              <span className="text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+              <span className="hidden text-sm font-bold tracking-tight text-zinc-900 lg:inline dark:text-zinc-100">
                 {t('brand')}
               </span>
             </div>
 
-            <span className="text-zinc-300 dark:text-zinc-700">/</span>
+            <span className="hidden text-zinc-300 lg:inline dark:text-zinc-700">/</span>
 
             {isPreviewMode ? (
-              <span className="inline-flex h-8 max-w-[210px] items-center gap-1.5 rounded-lg bg-teal-50 px-2.5 text-xs font-medium text-teal-800 dark:bg-teal-500/15 dark:text-teal-300">
+              <span className="inline-flex h-8 max-w-[150px] lg:max-w-[210px] items-center gap-1.5 rounded-lg bg-teal-50 px-2.5 text-xs font-medium text-teal-800 dark:bg-teal-500/15 dark:text-teal-300">
                 <Eye className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{ledger.name}</span>
               </span>
@@ -807,7 +807,7 @@ export function App() {
               <Select
                 size="sm"
                 variant="subtle"
-                className="w-[196px]"
+                className="w-[126px] md:w-[140px] lg:w-[168px] xl:w-[196px]"
                 value={ws.activeLedgerId ?? ''}
                 onChange={(id) => ws.switchLedger(id)}
                 options={ws.ledgers.map((l) => ({
@@ -892,7 +892,7 @@ export function App() {
                     }`}
                   />
                 )}
-                <span className="max-w-[92px] truncate">
+                <span className="hidden max-w-[76px] truncate xl:inline xl:max-w-[92px]">
                   {cloudAuth.isSignedIn
                     ? cloudAuth.user?.displayName || '云同步'
                     : '登录 / 云同步'}
@@ -934,17 +934,19 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setDesktopTab('overview')}
-                className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-teal-50 px-2.5 text-xs font-medium text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25 tabular-nums"
+                className="btn-press hidden h-8 items-center gap-1 rounded-lg bg-teal-50 px-2.5 text-xs font-medium text-teal-800 hover:bg-teal-100 lg:inline-flex dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25 tabular-nums"
               >
                 <GitBranch className="h-3.5 w-3.5" />
                 <span>{`${probabilityReport.branchCount} 分支`}</span>
               </button>
             )}
 
-            <IdentityPill
-              report={runData.run.identityCheck}
-              onClick={() => setModalTab('identity')}
-            />
+            <div className="hidden xl:inline-flex">
+              <IdentityPill
+                report={runData.run.identityCheck}
+                onClick={() => setModalTab('identity')}
+              />
+            </div>
 
             {isStrictReadOnly ? (
               <div className="flex items-center gap-1.5">
@@ -980,21 +982,21 @@ export function App() {
                     type="button"
                     onClick={() => setQuickCmdTab('nlp')}
                     title="一句话极速建模 / 微信支付宝账单 CSV 导入 (Ctrl+K)"
-                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200/90 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200/90 bg-zinc-50 px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 xl:px-2.5 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     <Zap className="h-3.5 w-3.5 text-amber-500" />
-                    <span>{t('quickCmd')}</span>
-                    <kbd className="hidden rounded bg-zinc-200/80 px-1 py-0.2 font-mono text-[10px] text-zinc-500 xl:inline dark:bg-zinc-800 dark:text-zinc-400">
+                    <span className="hidden xl:inline">{t('quickCmd')}</span>
+                    <kbd className="hidden rounded bg-zinc-200/80 px-1 py-0.2 font-mono text-[10px] text-zinc-500 2xl:inline dark:bg-zinc-800 dark:text-zinc-400">
                       ⌘K
                     </kbd>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNewEntryKind('oneoff')}
-                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-zinc-900 px-3.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-xs font-medium text-white hover:bg-zinc-800 lg:px-3.5 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>{t('addEntry')}</span>
+                    <span className="hidden md:inline">{t('addEntry')}</span>
                   </button>
                 </>
               )
@@ -1005,8 +1007,8 @@ export function App() {
 
       {/* ==================== Aligned Wide Workspace Canvas (stable scrollbar-gutter, zero shift) ==================== */}
       <div className="relative flex flex-1 overflow-hidden">
-        <main className="flex-1 overflow-y-auto [scrollbar-gutter:stable] py-6">
-          <div className="mx-auto max-w-[1480px] space-y-5 px-6 xl:px-10">
+        <main className="sheet-scroll flex-1 overflow-y-auto [scrollbar-gutter:stable] py-5 lg:py-6">
+          <div className="mx-auto max-w-[1480px] space-y-5 px-3 md:px-4 lg:px-6 xl:px-10">
             {/* Strict Read-Only Presentation Banner (Zero Edit/Import Controls!) OR Interactive Share Preview Banner */}
             {isStrictReadOnly ? (
               <div className="animate-fade-up flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200/80 bg-teal-50/75 px-4 py-2.5 text-xs text-teal-950 dark:border-teal-500/30 dark:bg-teal-500/15 dark:text-teal-200">

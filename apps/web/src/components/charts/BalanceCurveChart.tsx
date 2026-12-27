@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ChevronRight, X } from 'lucide-react';
 import {
   Area,
   CartesianGrid,
@@ -19,6 +21,7 @@ import {
   type RunSummary,
 } from '@yuliu/shared';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
+import { isTouchLikeViewport } from '../../lib/mobileCompat.js';
 import { usePreferences } from '../../lib/preferences.js';
 
 interface BalanceCurveChartProps {
@@ -193,19 +196,69 @@ export function BalanceCurveChart({
     ? (minPoint.closing - yDomainMin) / ySpan < 0.35
     : false;
 
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
+  const pinnedPoint = pinnedIdx !== null ? data.find((d) => d.idx === pinnedIdx) ?? null : null;
+
   return (
-    <div style={{ width: '100%', height }}>
-      <ResponsiveContainer>
-        <ComposedChart
-          data={data}
-          margin={{ top: 20, right: 18, left: 0, bottom: 8 }}
-          onClick={(state) => {
-            if (onSelectPeriod && state?.activePayload?.[0]?.payload) {
-              const pt = state.activePayload[0].payload as ChartPoint;
-              onSelectPeriod(pt.raw);
-            }
-          }}
-        >
+    <div className="space-y-2">
+      {pinnedPoint && (
+        <div className="animate-pop-in flex items-center justify-between gap-2 rounded-xl border border-zinc-200/85 bg-zinc-50/90 px-3 py-2 text-xs tabular-nums dark:border-zinc-800 dark:bg-zinc-900/85">
+          <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span className="font-bold text-zinc-900 dark:text-zinc-100">{pinnedPoint.label}</span>
+            <span className="font-bold text-zinc-900 dark:text-zinc-50">
+              {`余额 ${fmtMoney(pinnedPoint.closing)}`}
+            </span>
+            <span
+              className={
+                pinnedPoint.closing - killVal < 0
+                  ? 'font-semibold text-rose-600 dark:text-rose-400'
+                  : 'font-semibold text-teal-700 dark:text-teal-400'
+              }
+            >
+              {`距斩杀线 ${pinnedPoint.closing - killVal >= 0 ? '+' : ''}${fmtMoney(pinnedPoint.closing - killVal)}`}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onSelectPeriod && (
+              <button
+                type="button"
+                onClick={() => onSelectPeriod(pinnedPoint.raw)}
+                className="btn-press inline-flex items-center gap-0.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                <span>解剖</span>
+                <ChevronRight className="h-3 w-3" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPinnedIdx(null)}
+              className="btn-icon rounded-md p-1 text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+              aria-label="收起"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+      <div style={{ width: '100%', height }}>
+        <ResponsiveContainer>
+          <ComposedChart
+            data={data}
+            margin={{ top: 20, right: 18, left: 0, bottom: 8 }}
+            onClick={(state) => {
+              const pt = state?.activePayload?.[0]?.payload as ChartPoint | undefined;
+              if (!pt) return;
+              if (isTouchLikeViewport()) {
+                if (pinnedIdx === pt.idx && onSelectPeriod) {
+                  onSelectPeriod(pt.raw);
+                } else {
+                  setPinnedIdx(pt.idx);
+                }
+                return;
+              }
+              onSelectPeriod?.(pt.raw);
+            }}
+          >
           <defs>
             <linearGradient id="pineAvailGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={pineColor} stopOpacity={isDark ? 0.24 : 0.2} />
@@ -625,8 +678,17 @@ export function BalanceCurveChart({
                 }}
               />
             ))}
+          {pinnedPoint && (
+            <ReferenceLine
+              x={pinnedPoint.shortLabel}
+              stroke={pineColor}
+              strokeDasharray="3 3"
+              strokeWidth={1.2}
+            />
+          )}
         </ComposedChart>
       </ResponsiveContainer>
+      </div>
     </div>
   );
 }

@@ -43,6 +43,7 @@ import {
   type RealFinancingOffer,
   type RescueTargetLevel,
 } from '@yuliu/shared';
+import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { DatePicker, MonthPicker } from '../common/DatePicker.js';
@@ -394,15 +395,16 @@ export function KillLineRescueModal({
   })();
 
   const RealVerdictIcon = realVerdictMeta.Icon;
+  const { closing, requestClose } = useDismissTransition(onClose);
 
   return (
     <div
-      onClick={onClose}
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={requestClose}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-slide-up-sheet sm:animate-pop-in surface-elevated flex max-h-[93vh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[980px] sm:rounded-2xl"
+        className={`${closing ? 'animate-slide-down-sheet sm:animate-modal-pop-out' : 'animate-slide-up-sheet sm:animate-pop-in'} mobile-sheet-panel safe-bottom surface-elevated flex max-h-[93dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-[980px] sm:rounded-2xl`}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
@@ -429,7 +431,7 @@ export function KillLineRescueModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="btn-icon shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <X className="h-4 w-4" />
@@ -437,7 +439,7 @@ export function KillLineRescueModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           {/* 1. Auto-Computed Kill-Line Panorama Strip (4 Cards) */}
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 tabular-nums">
             {/* Card 1: Kill-Line Status */}
