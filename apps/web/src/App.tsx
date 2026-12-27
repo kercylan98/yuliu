@@ -10,6 +10,7 @@ import {
   Plus,
   Redo2,
   Settings,
+  Sparkles,
   Undo2,
   Zap,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import {
   runSensitivityAnalysis,
   type Entry,
   type EntryKind,
+  type QuizLedgerBundle,
   type SensitivityParamKey,
   type StressCheckupReport,
 } from '@yuliu/shared';
@@ -98,6 +100,11 @@ const CheckupPosterModal = lazy(() =>
     default: m.CheckupPosterModal,
   })),
 );
+const FateQuizModal = lazy(() =>
+  import('./components/modals/FateQuizModal.js').then((m) => ({
+    default: m.FateQuizModal,
+  })),
+);
 const QuickSpendCheckModal = lazy(() =>
   import('./components/modals/QuickSpendCheckModal.js').then((m) => ({
     default: m.QuickSpendCheckModal,
@@ -172,6 +179,64 @@ export function App() {
   const [showCheckIn, setShowCheckIn] = useState(false);
   const [posterStressSeed, setPosterStressSeed] = useState<StressCheckupReport | null>(null);
   const [showPoster, setShowPoster] = useState(false);
+  const [fateQuizState, setFateQuizState] = useState<{
+    mode: 'quiz' | 'ledger';
+    standalone?: boolean;
+  } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('quiz') || window.location.hash === '#quiz') {
+      return { mode: 'quiz', standalone: true };
+    }
+    return null;
+  });
+
+  // Respect `&lang=` query parameter on incoming viral quiz links so shared cards open in the sender's language
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const urlLang = params.get('lang') as LangMode | null;
+    const validLangs: LangMode[] = ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'ko-KR'];
+    if (urlLang && validLangs.includes(urlLang) && urlLang !== prefs.lang) {
+      updatePrefs({ lang: urlLang });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const clearQuizUrlParam = () => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    let dirty = false;
+    if (url.searchParams.has('quiz')) {
+      url.searchParams.delete('quiz');
+      dirty = true;
+    }
+    if (url.searchParams.has('lang')) {
+      url.searchParams.delete('lang');
+      dirty = true;
+    }
+    if (url.hash === '#quiz') {
+      url.hash = '';
+      dirty = true;
+    }
+    if (dirty) {
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+  };
+
+  const handleCloseFateQuiz = () => {
+    clearQuizUrlParam();
+    setFateQuizState(null);
+  };
+
+  const handleConvertQuizToLedger = (bundle: QuizLedgerBundle) => {
+    setPreviewBundle(null);
+    ws.createLedgerFromQuiz(bundle);
+    clearQuizUrlParam();
+    setFateQuizState(null);
+    setDesktopTab('overview');
+    setUndoToast(tr('已将命运签转为完整账本，可继续精确规划每一天'));
+  };
 
   // Read-Only Preview Workspace for `#share=YL1:...` or strict `#readonly=YL1:...` (never touches localStorage!)
   const [previewBundle, setPreviewBundle] = useState<ShareableLedgerBundle | null>(null);
@@ -298,6 +363,20 @@ export function App() {
     }
   };
 
+  // ==================== Standalone Viral Quiz Landing (`/?quiz=1` or `#quiz`) ====================
+  if (fateQuizState?.standalone) {
+    return (
+      <Suspense fallback={<div className="min-h-app-screen bg-[var(--canvas)]" />}>
+        <FateQuizModal
+          standalone
+          initialMode="quiz"
+          onConvertQuizToLedger={handleConvertQuizToLedger}
+          onClose={handleCloseFateQuiz}
+        />
+      </Suspense>
+    );
+  }
+
   // ==================== Empty State Onboarding (Zero pre-filled data!) ====================
   if (!activeLedger || !activePrePeriod || !activeEntries || !activeRunData || !activeProbReport) {
     return (
@@ -354,6 +433,7 @@ export function App() {
             ws.loadTemplateLedger(tplId);
             setDesktopTab('overview');
           }}
+          onOpenFateQuiz={() => setFateQuizState({ mode: 'quiz' })}
           onOpenAuth={(m = 'login') => setAuthModalMode(m)}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
           cloudUserEmail={cloudAuth.user?.email ?? null}
@@ -406,6 +486,14 @@ export function App() {
             <LegalDocsModal
               initialTab={legalModalTab}
               onClose={() => setLegalModalTab(null)}
+            />
+          )}
+
+          {fateQuizState && !fateQuizState.standalone && (
+            <FateQuizModal
+              initialMode="quiz"
+              onConvertQuizToLedger={handleConvertQuizToLedger}
+              onClose={handleCloseFateQuiz}
             />
           )}
         </Suspense>
@@ -602,6 +690,7 @@ export function App() {
             setPosterStressSeed(null);
             setShowPoster(true);
           }}
+          onOpenFateQuiz={(m = 'ledger') => setFateQuizState({ mode: m })}
           onOpenModal={(tab) => setModalTab(tab)}
           onRollbackRun={(runId) => !isPreviewMode && ws.rollbackToRun(runId)}
           onClearAllData={handleClearAllLocalData}
@@ -779,6 +868,15 @@ export function App() {
           <LegalDocsModal
             initialTab={legalModalTab}
             onClose={() => setLegalModalTab(null)}
+          />
+        )}
+
+        {fateQuizState && !fateQuizState.standalone && (
+          <FateQuizModal
+            initialMode={fateQuizState.mode}
+            existingLedger={{ ledger, prePeriod, entries }}
+            onConvertQuizToLedger={handleConvertQuizToLedger}
+            onClose={handleCloseFateQuiz}
           />
         )}
       </Suspense>
@@ -981,6 +1079,15 @@ export function App() {
             ) : (
               !isPreviewMode && (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => setFateQuizState({ mode: 'ledger' })}
+                    title="生成命运签海报或 30 秒快测分享"
+                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-teal-200/80 bg-teal-50/75 px-2 text-xs font-semibold text-teal-800 hover:bg-teal-100/80 xl:px-2.5 dark:border-teal-500/30 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span className="hidden lg:inline">命运签</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setQuickCmdTab('nlp')}
@@ -1460,6 +1567,15 @@ export function App() {
           <LegalDocsModal
             initialTab={legalModalTab}
             onClose={() => setLegalModalTab(null)}
+          />
+        )}
+
+        {fateQuizState && !fateQuizState.standalone && (
+          <FateQuizModal
+            initialMode={fateQuizState.mode}
+            existingLedger={{ ledger, prePeriod, entries }}
+            onConvertQuizToLedger={handleConvertQuizToLedger}
+            onClose={handleCloseFateQuiz}
           />
         )}
       </Suspense>

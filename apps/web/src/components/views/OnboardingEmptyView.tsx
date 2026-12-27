@@ -34,6 +34,7 @@ interface OnboardingEmptyViewProps {
   onOpenImport: () => void;
   onLoadDemo: () => void;
   onLoadTemplate?: (templateId: LifeTemplateMeta['id']) => void;
+  onOpenFateQuiz?: () => void;
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
   cloudUserEmail?: string | null;
@@ -82,6 +83,7 @@ export function OnboardingEmptyView({
   onOpenImport,
   onLoadDemo,
   onLoadTemplate,
+  onOpenFateQuiz,
   onOpenAuth,
   onOpenLegal,
   cloudUserEmail,
@@ -120,6 +122,38 @@ export function OnboardingEmptyView({
   return (
     <div className="flex min-h-[calc(100vh-56px)] items-start justify-center px-4 py-5 sm:px-6 lg:items-center lg:py-8 xl:px-10">
       <div className="animate-fade-up w-full max-w-[1160px]">
+        {/* Viral 30-Second Fate Quiz Spotlight Banner (Zero-Friction Public Funnel) */}
+        {onOpenFateQuiz && (
+          <button
+            type="button"
+            onClick={onOpenFateQuiz}
+            className="group btn-press mb-5 flex w-full items-center justify-between gap-3 rounded-2xl border border-teal-200/90 bg-gradient-to-r from-teal-50/90 via-white to-violet-50/75 p-4 text-left shadow-xs transition hover:border-teal-400 hover:shadow-md sm:px-5 sm:py-4 dark:border-teal-500/30 dark:from-teal-500/12 dark:via-zinc-900/95 dark:to-violet-500/12 dark:hover:border-teal-400/60"
+          >
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white shadow-sm">
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-extrabold text-zinc-900 sm:text-base dark:text-zinc-50">
+                    30 秒测测你的财务命运签
+                  </span>
+                  <span className="rounded-full bg-teal-600/12 px-2 py-0.5 text-[10px] font-bold text-teal-700 dark:bg-teal-400/15 dark:text-teal-300">
+                    5 题出图 · 免建账
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                  按你现在的活法，多久触及现金暗礁、何时资产跃阶、裸辞能撑几天？测完可一键转完整账本
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-bold text-white transition group-hover:bg-teal-700 dark:bg-zinc-100 dark:text-zinc-900 dark:group-hover:bg-teal-400">
+              <span className="hidden sm:inline">立即快测</span>
+              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </button>
+        )}
+
         {/* Mobile-only compact header + mode switch (fits entire flow in 1 screen, zero long scroll!) */}
         <div className="mb-4 space-y-3 lg:hidden">
           <div className="flex items-center gap-3">

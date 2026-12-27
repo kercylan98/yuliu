@@ -16,6 +16,7 @@ import {
   type LifeTemplateMeta,
   type ParsedCommandItem,
   type PrePeriod,
+  type QuizLedgerBundle,
   type Scenario,
   type ScenarioCompareItem,
   type ScenarioEntryOverride,
@@ -301,6 +302,54 @@ export function useLedgerWorkspace() {
         ledgers: { ...store.ledgers, [tpl.ledger.id]: tpl },
       });
       return tpl.ledger;
+    },
+    [store, persist],
+  );
+
+  const createLedgerFromQuiz = useCallback(
+    (bundle: QuizLedgerBundle) => {
+      const id = genId('ledger');
+      const now = new Date().toISOString();
+      const ledger: Ledger = {
+        ...bundle.ledger,
+        id,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const prePeriod: PrePeriod = {
+        ...bundle.prePeriod,
+        id: `${id}-pre`,
+        ledgerId: id,
+        updatedAt: now,
+      };
+      const entries: Entry[] = bundle.entries.map((e, idx) => ({
+        ...e,
+        id: `${id}-e-${idx + 1}`,
+        ledgerId: id,
+        createdAt: now,
+        updatedAt: now,
+      }));
+      const created: StoredLedgerData = {
+        ledger,
+        prePeriod,
+        entries,
+        scenarios: [],
+        history: [],
+        checkIns: [],
+      };
+      const preview = computeLocalWorkspaceRun(created, null, '由 30 秒命运签生成账本');
+      created.history = appendHistory(created, preview.runData.run);
+      lastRunRef.current = null;
+      lastTriggerNoteRef.current = '由 30 秒命运签生成账本';
+      setActiveScenarioId(null);
+      persist({
+        ...store,
+        version: 2,
+        activeLedgerId: ledger.id,
+        lastMutatedAt: now,
+        ledgers: { ...store.ledgers, [ledger.id]: created },
+      });
+      return ledger;
     },
     [store, persist],
   );
@@ -1119,6 +1168,7 @@ export function useLedgerWorkspace() {
     setError,
     recalcTick,
     createLedger,
+    createLedgerFromQuiz,
     loadDemoLedger,
     loadTemplateLedger,
     canUndo: activeUndoList.length > 0,

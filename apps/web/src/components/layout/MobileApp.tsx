@@ -145,6 +145,7 @@ interface MobileAppProps {
   onOpenQuickCommand?: (tab?: 'nlp' | 'csv') => void;
   onOpenCheckIn?: () => void;
   onOpenPoster?: () => void;
+  onOpenFateQuiz?: (mode?: 'quiz' | 'ledger') => void;
   onOpenModal: (tab: ModalTab) => void;
   onRollbackRun: (runId: string) => void;
   onClearAllData: () => void;
@@ -267,6 +268,7 @@ export function MobileApp({
   onOpenQuickCommand,
   onOpenCheckIn,
   onOpenPoster,
+  onOpenFateQuiz,
   onOpenModal,
   onRollbackRun,
   onClearAllData,
@@ -869,6 +871,30 @@ export function MobileApp({
                   </button>
                 ) : null}
               </div>
+            )}
+
+            {/* Mobile Viral Fate Card & Share Poster Strip */}
+            {onOpenFateQuiz && (
+              <button
+                type="button"
+                onClick={() => onOpenFateQuiz('ledger')}
+                className="surface-card btn-press flex w-full items-center justify-between gap-3 rounded-2xl border-teal-200/80 bg-gradient-to-r from-teal-50/75 via-white to-violet-50/60 px-3.5 py-3 text-left dark:border-teal-500/30 dark:from-teal-500/12 dark:via-zinc-900 dark:to-violet-500/10"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white">
+                    <Sparkles className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-50">
+                      生成命运签海报 · 晒暗礁/跃阶倒计时
+                    </div>
+                    <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
+                      默认隐藏金额 · 带扫码快测二维码
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
+              </button>
             )}
 
             {/* Empty Quick-Add Prompt if user hasn't added any items yet */}
