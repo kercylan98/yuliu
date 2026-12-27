@@ -1919,7 +1919,7 @@ export function MobileApp({
             }}
             onClick={(e) => e.stopPropagation()}
             style={editorSheet.panelStyle}
-            className={`${editorSheet.closing ? 'animate-slide-down-sheet' : 'animate-slide-up-sheet'} mobile-sheet-panel safe-bottom mx-auto flex h-[78dvh] max-h-[78dvh] w-full max-w-[680px] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl`}
+            className={`${editorSheet.closing ? 'animate-slide-down-sheet' : 'animate-slide-up-sheet'} mobile-sheet-panel safe-bottom mx-auto flex h-[78dvh] min-h-[62dvh] max-h-[78dvh] w-full max-w-[680px] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl`}
           >
             <div
               data-sheet-handle

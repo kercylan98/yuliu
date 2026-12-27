@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Eye, EyeOff, ImageDown, Moon, Sun, X } from 'lucide-react';
+import { Check, Download, Eye, EyeOff, ImageDown, Moon, Sun, X } from 'lucide-react';
 import {
   D,
   runMonteCarloAndStressTest,
@@ -12,6 +12,8 @@ import {
 import { fmtCompactMoney } from '../../lib/format.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { usePreferences } from '../../lib/preferences.js';
+import { saveCanvasAsPng } from '../../lib/savePosterImage.js';
+import { PosterSaveLightbox } from './PosterSaveLightbox.js';
 
 interface CheckupPosterModalProps {
   ledger: Ledger;
@@ -57,6 +59,12 @@ export function CheckupPosterModal({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [desensitized, setDesensitized] = useState(true);
   const [posterTheme, setPosterTheme] = useState<'dark' | 'light'>('dark');
+  const [previewDataUrl, setPreviewDataUrl] = useState<string>('');
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [savingPng, setSavingPng] = useState(false);
+  const [lightboxData, setLightboxData] = useState<{ dataUrl: string; filename: string } | null>(
+    null,
+  );
 
   const stress = useMemo(
     () => precomputedStress ?? runMonteCarloAndStressTest(ledger, prePeriod, entries),
@@ -536,33 +544,48 @@ export function CheckupPosterModal({
       W / 2,
       1064,
     );
+
+    try {
+      setPreviewDataUrl(canvas.toDataURL('image/png'));
+    } catch {
+      // Ignore
+    }
   }, [ledger, runData, stress, desensitized, posterTheme, prefs.lang, prefs.currency, currencySymbol, tr]);
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const url = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    const prefix =
-      prefs.lang === 'en-US'
-        ? `Yuliu_Checkup_Grade_${stress.grade}_${desensitized ? 'Private' : 'Full'}`
-        : prefs.lang === 'ja-JP'
-          ? `予流診断_${stress.grade}ランク_${desensitized ? '金額非表示' : '詳細'}`
-          : prefs.lang === 'ko-KR'
-            ? `예류진단_${stress.grade}등급_${desensitized ? '비공개' : '전체'}`
-            : `预流财务体检_${stress.grade}级_${desensitized ? '脱敏版' : ledger.name}`;
-    a.download = `${prefix}.png`;
-    a.click();
+    if (!canvas || savingPng) return;
+    setSavingPng(true);
+    try {
+      const prefix =
+        prefs.lang === 'en-US'
+          ? `Yuliu_Checkup_Grade_${stress.grade}_${desensitized ? 'Private' : 'Full'}`
+          : prefs.lang === 'ja-JP'
+            ? `予流診断_${stress.grade}ランク_${desensitized ? '金額非表示' : '詳細'}`
+            : prefs.lang === 'ko-KR'
+              ? `예류진단_${stress.grade}등급_${desensitized ? '비공개' : '전체'}`
+              : `预流财务体检_${stress.grade}级_${desensitized ? '脱敏版' : ledger.name}`;
+      const filename = `${prefix}.png`;
+      const outcome = await saveCanvasAsPng(canvas, filename, tr('高颜值财务体检海报'));
+      if (outcome.status === 'fallback_preview') {
+        setLightboxData({ dataUrl: outcome.dataUrl, filename });
+      } else if (outcome.status === 'downloaded' || outcome.status === 'shared') {
+        setSavedNotice(true);
+        window.setTimeout(() => setSavedNotice(false), 2200);
+      }
+    } finally {
+      setSavingPng(false);
+    }
   };
 
   return (
-    <div
-      ref={backdropRef}
-      style={backdropStyle}
-      onClick={requestClose}
-      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
-    >
+    <>
+      <div
+        ref={backdropRef}
+        style={backdropStyle}
+        onClick={requestClose}
+        className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
+      >
       <div
         ref={(el) => {
           panelRef.current = el;
@@ -635,12 +658,20 @@ export function CheckupPosterModal({
           </div>
         </div>
 
-        {/* Live Canvas Preview */}
-        <div className="sheet-scroll flex flex-1 items-center justify-center overflow-y-auto bg-zinc-100/80 p-4 dark:bg-zinc-950/80">
-          <canvas
-            ref={canvasRef}
-            className="max-h-[56vh] w-auto rounded-2xl shadow-xl ring-1 ring-black/10 dark:ring-white/10"
-          />
+        {/* Live Poster Image Preview (real <img> supports iOS/Android/WeChat native long-press Save to Photos!) */}
+        <div className="sheet-scroll flex flex-1 flex-col items-center justify-center gap-2 overflow-y-auto bg-zinc-100/80 p-4 dark:bg-zinc-950/80">
+          <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+          {previewDataUrl && (
+            <img
+              data-poster-img
+              src={previewDataUrl}
+              alt="Yuliu Checkup Poster"
+              className="max-h-[54vh] w-auto rounded-2xl shadow-xl ring-1 ring-black/10 dark:ring-white/10"
+            />
+          )}
+          <span className="text-[11px] text-zinc-400 sm:hidden">
+            手机端也可直接长按上方海报保存到相册
+          </span>
         </div>
 
         {/* Download CTA */}
@@ -648,14 +679,33 @@ export function CheckupPosterModal({
           <span className="text-[11px] text-zinc-400">2× Retina 高清 PNG · 适配小红书/朋友圈</span>
           <button
             type="button"
-            onClick={handleDownload}
-            className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+            disabled={savingPng}
+            onClick={() => void handleDownload()}
+            className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>下载高清海报 PNG</span>
+            {savedNotice ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-teal-400 dark:text-teal-600" />
+                <span>已保存海报</span>
+              </>
+            ) : (
+              <>
+                <Download className="h-3.5 w-3.5" />
+                <span>下载高清海报 PNG</span>
+              </>
+            )}
           </button>
         </div>
       </div>
-    </div>
+      </div>
+      {lightboxData && (
+        <PosterSaveLightbox
+          dataUrl={lightboxData.dataUrl}
+          filename={lightboxData.filename}
+          lang={prefs.lang}
+          onClose={() => setLightboxData(null)}
+        />
+      )}
+    </>
   );
 }

@@ -2174,6 +2174,13 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '開始日から初回給料日までの移行期間',
     '시작일부터 첫 급여일까지 전환 기간',
   ],
+  '手机端也可直接长按上方海报保存到相册': [
+    '手機端也可直接長按上方海報儲存至相簿',
+    'On mobile, press & hold the poster above to save to Photos',
+    'スマホでは上の画像を長押しして写真に保存できます',
+    '모바일에서는 위 포스터를 길게 눌러 앨범에 저장할 수 있습니다',
+  ],
+  '已保存海报': ['已儲存海報', 'Poster Saved', '保存しました', '저장 완료'],
 };
 
 // Compact Simplified -> Traditional character pair table

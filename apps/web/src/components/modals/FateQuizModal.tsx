@@ -42,7 +42,9 @@ import {
   type PosterPrivacyMode,
 } from '../../lib/fateCopy.js';
 import { usePreferences, type LangMode } from '../../lib/preferences.js';
+import { saveCanvasAsPng } from '../../lib/savePosterImage.js';
 import { FatePosterCanvas } from './FatePosterCanvas.js';
+import { PosterSaveLightbox } from './PosterSaveLightbox.js';
 
 export interface FateQuizModalProps {
   /** 'quiz' starts at the 5-step interactive questionnaire; 'ledger' immediately reveals the Fate Card for an existing ledger */
@@ -115,6 +117,11 @@ export function FateQuizModal({
     resolvedTheme === 'dark' ? 'dark' : 'light',
   );
   const [copiedLink, setCopiedLink] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [savingPng, setSavingPng] = useState(false);
+  const [lightboxData, setLightboxData] = useState<{ dataUrl: string; filename: string } | null>(
+    null,
+  );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const recommendedMilestone = useMemo(
@@ -177,23 +184,31 @@ export function FateQuizModal({
     return `${origin}/?quiz=1&lang=${lang}`;
   }, [lang]);
 
-  const handleDownloadPoster = () => {
+  const handleDownloadPoster = async () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const url = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    const tag = pack.tabs[selectedCard].short.replace(/\s+/g, '_');
-    const prefix =
-      lang === 'en-US'
-        ? `Yuliu_Fate_${tag}`
-        : lang === 'ja-JP'
-          ? `予流運命カード_${tag}`
-          : lang === 'ko-KR'
-            ? `예류운명카드_${tag}`
-            : `预流命运签_${tag}`;
-    a.download = `${prefix}_${privacy}.png`;
-    a.click();
+    if (!canvas || savingPng) return;
+    setSavingPng(true);
+    try {
+      const tag = pack.tabs[selectedCard].short.replace(/\s+/g, '_');
+      const prefix =
+        lang === 'en-US'
+          ? `Yuliu_Fate_${tag}`
+          : lang === 'ja-JP'
+            ? `予流運命カード_${tag}`
+            : lang === 'ko-KR'
+              ? `예류운명카드_${tag}`
+              : `预流命运签_${tag}`;
+      const filename = `${prefix}_${privacy}.png`;
+      const outcome = await saveCanvasAsPng(canvas, filename, pack.quizBadge);
+      if (outcome.status === 'fallback_preview') {
+        setLightboxData({ dataUrl: outcome.dataUrl, filename });
+      } else if (outcome.status === 'downloaded' || outcome.status === 'shared') {
+        setSavedNotice(true);
+        window.setTimeout(() => setSavedNotice(false), 2200);
+      }
+    } finally {
+      setSavingPng(false);
+    }
   };
 
   const handleCopyQuizLink = async () => {
@@ -851,11 +866,31 @@ export function FateQuizModal({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button
             type="button"
-            onClick={handleDownloadPoster}
-            className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-xs font-bold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+            disabled={savingPng}
+            onClick={() => void handleDownloadPoster()}
+            className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
           >
-            <Download className="h-4 w-4" />
-            <span>{pack.downloadPosterBtn}</span>
+            {savedNotice ? (
+              <>
+                <Check className="h-4 w-4 text-teal-400 dark:text-teal-600" />
+                <span>
+                  {lang === 'en-US'
+                    ? 'Saved!'
+                    : lang === 'ja-JP'
+                      ? '保存しました'
+                      : lang === 'ko-KR'
+                        ? '저장되었습니다'
+                        : lang === 'zh-TW'
+                          ? '已儲存海報'
+                          : '已保存海报'}
+                </span>
+              </>
+            ) : (
+              <>
+                <Download className="h-4 w-4" />
+                <span>{pack.downloadPosterBtn}</span>
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -1049,22 +1084,42 @@ export function FateQuizModal({
 
   if (standalone) {
     return (
-      <div className="min-h-app-screen hero-ambient flex flex-col items-center justify-center px-3 py-5 sm:px-6 sm:py-8">
-        {innerCard}
-      </div>
+      <>
+        <div className="min-h-app-screen hero-ambient flex flex-col items-center justify-center px-3 py-5 sm:px-6 sm:py-8">
+          {innerCard}
+        </div>
+        {lightboxData && (
+          <PosterSaveLightbox
+            dataUrl={lightboxData.dataUrl}
+            filename={lightboxData.filename}
+            lang={lang}
+            onClose={() => setLightboxData(null)}
+          />
+        )}
+      </>
     );
   }
 
   return (
-    <div
-      ref={backdropRef}
-      style={backdropStyle}
-      onClick={requestClose}
-      className={`${
-        closing ? 'animate-backdrop-out' : 'animate-backdrop-in'
-      } duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
-    >
-      {innerCard}
-    </div>
+    <>
+      <div
+        ref={backdropRef}
+        style={backdropStyle}
+        onClick={requestClose}
+        className={`${
+          closing ? 'animate-backdrop-out' : 'animate-backdrop-in'
+        } duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4`}
+      >
+        {innerCard}
+      </div>
+      {lightboxData && (
+        <PosterSaveLightbox
+          dataUrl={lightboxData.dataUrl}
+          filename={lightboxData.filename}
+          lang={lang}
+          onClose={() => setLightboxData(null)}
+        />
+      )}
+    </>
   );
 }

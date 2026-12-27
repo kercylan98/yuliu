@@ -53,6 +53,11 @@ function updateViewportMetrics(): void {
   }
 
   // Detect W3C Dual-Screen / Foldable Viewport Segments (Surface Duo, Z Fold, Pixel Fold, iPhone Duo)
+  const isCoarseTouch =
+    Boolean(window.matchMedia?.('(pointer: coarse), (hover: none)').matches) ||
+    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+  const forceDuoPreview =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('duo') === '1';
   const segments = window.viewport?.segments;
   if (Array.isArray(segments) && segments.length >= 2) {
     const [s0, s1] = segments;
@@ -60,6 +65,7 @@ function updateViewportMetrics(): void {
       // Horizontal dual-screen (Book posture: Left screen | Hinge | Right screen)
       const hingeW = Math.max(0, Math.round(s1.x - (s0.x + s0.width)));
       root.setAttribute('data-posture', 'dual-horizontal');
+      root.removeAttribute('data-duo-wide');
       root.style.setProperty('--seg-left-w', `${Math.round(s0.width)}px`);
       root.style.setProperty('--seg-hinge-w', `${hingeW}px`);
       root.style.setProperty('--seg-right-left', `${Math.round(s1.x)}px`);
@@ -70,6 +76,7 @@ function updateViewportMetrics(): void {
       // Vertical dual-screen (Tabletop / Tent posture: Top screen | Hinge | Bottom screen)
       const hingeH = Math.max(0, Math.round(s1.y - (s0.y + s0.height)));
       root.setAttribute('data-posture', 'dual-vertical');
+      root.removeAttribute('data-duo-wide');
       root.style.setProperty('--seg-top-h', `${Math.round(s0.height)}px`);
       root.style.setProperty('--seg-hinge-h', `${hingeH}px`);
       root.style.setProperty('--seg-bottom-top', `${Math.round(s1.y)}px`);
@@ -81,10 +88,24 @@ function updateViewportMetrics(): void {
   // Fallback CSS media query detection for horizontal/vertical viewport segments
   if (window.matchMedia?.('(horizontal-viewport-segments: 2)').matches) {
     root.setAttribute('data-posture', 'dual-horizontal');
+    root.removeAttribute('data-duo-wide');
   } else if (window.matchMedia?.('(vertical-viewport-segments: 2)').matches) {
     root.setAttribute('data-posture', 'dual-vertical');
+    root.removeAttribute('data-duo-wide');
   } else {
     root.setAttribute('data-posture', 'single');
+    // Unfolded Duo / Foldable book posture on Safari / iOS / Android WebViews without W3C viewport-segments
+    // Covers Surface Duo (1114x720), iPhone Duo/Fold (~768-1114 wide), Galaxy Z Fold / Mate X (~717x840)
+    const isUnfoldedTouchBook =
+      (isCoarseTouch || forceDuoPreview) &&
+      width >= 660 &&
+      width <= 1240 &&
+      width >= height * 0.72;
+    if (isUnfoldedTouchBook) {
+      root.setAttribute('data-duo-wide', 'true');
+    } else {
+      root.removeAttribute('data-duo-wide');
+    }
   }
 }
 
@@ -134,7 +155,7 @@ export function initMobileBrowserCompat(): void {
   document.addEventListener(
     'focusin',
     (e: FocusEvent) => {
-      if (window.innerWidth >= 1024) return;
+      if (!isTouchLikeViewport()) return;
       const target = e.target;
       if (
         target instanceof HTMLInputElement ||
@@ -179,7 +200,8 @@ export function isTouchLikeViewport(): boolean {
   if (typeof window === 'undefined') return false;
   return (
     window.innerWidth < 768 ||
-    Boolean(window.matchMedia?.('(hover: none), (pointer: coarse)').matches)
+    Boolean(window.matchMedia?.('(hover: none), (pointer: coarse)').matches) ||
+    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth <= 1240)
   );
 }
 

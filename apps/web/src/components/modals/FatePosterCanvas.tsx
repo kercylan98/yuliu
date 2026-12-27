@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import type { FateCardKind, FateCardReport } from '@yuliu/shared';
 import {
@@ -123,6 +123,7 @@ export function FatePosterCanvas({
 }: FatePosterCanvasProps) {
   const renderKey = `${report.generatedAt}-${cardKind}-${privacy}-${aspect}-${theme}-${lang}-${currencySymbol}-${quizShareUrl}`;
   const lastKeyRef = useRef('');
+  const [previewDataUrl, setPreviewDataUrl] = useState<string>('');
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -613,14 +614,46 @@ export function FatePosterCanvas({
       ctx.fillText(ln, padX + 24, slY);
       slY += 16;
     }
+
+    // Export live PNG data URL so mobile Safari / WeChat / Android users can ALWAYS long-press the real <img> to save!
+    try {
+      setPreviewDataUrl(canvas.toDataURL('image/png'));
+    } catch {
+      // Ignore if tainted
+    }
   }, [renderKey, report, cardKind, privacy, aspect, theme, lang, currencySymbol, quizShareUrl, canvasRef]);
 
+  const longPressHint =
+    lang === 'en-US'
+      ? 'Tip: On mobile, you can also press & hold the image to save to Photos'
+      : lang === 'ja-JP'
+        ? 'スマホでは画像を長押しして写真に保存することもできます'
+        : lang === 'ko-KR'
+          ? '모바일에서는 이미지를 길게 눌러 앨범에 바로 저장할 수 있습니다'
+          : lang === 'zh-TW'
+            ? '手機端也可直接長按上方海報儲存至相簿'
+            : '手机端也可直接长按上方海报保存到相册';
+
   return (
-    <canvas
-      ref={canvasRef}
-      className={`mx-auto w-auto rounded-2xl shadow-xl ring-1 ring-black/10 dark:ring-white/10 ${
-        aspect === 'square' ? 'max-h-[340px] sm:max-h-[400px]' : 'max-h-[420px] sm:max-h-[480px]'
-      }`}
-    />
+    <div className="flex flex-col items-center gap-2">
+      <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+      {previewDataUrl ? (
+        <img
+          data-poster-img
+          src={previewDataUrl}
+          alt={getFateLocale(lang).quizBadge}
+          className={`mx-auto w-auto rounded-2xl shadow-xl ring-1 ring-black/10 dark:ring-white/10 ${
+            aspect === 'square' ? 'max-h-[340px] sm:max-h-[400px]' : 'max-h-[420px] sm:max-h-[480px]'
+          }`}
+        />
+      ) : (
+        <div
+          className={`flex items-center justify-center rounded-2xl bg-zinc-200/60 dark:bg-zinc-900 ${
+            aspect === 'square' ? 'h-[320px] w-[320px]' : 'h-[400px] w-[246px]'
+          }`}
+        />
+      )}
+      <span className="text-[11px] text-zinc-400 sm:hidden">{longPressHint}</span>
+    </div>
   );
 }

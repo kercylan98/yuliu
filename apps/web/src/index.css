@@ -588,6 +588,14 @@ input[type="range"].prob-slider:active::-webkit-slider-thumb {
   user-select: none;
 }
 
+/* Explicitly allow native iOS/Android long-press "Save to Photos" menu on generated poster <img> elements */
+[data-poster-img] {
+  -webkit-touch-callout: default !important;
+  -webkit-user-select: auto !important;
+  user-select: auto !important;
+  touch-action: auto;
+}
+
 .fixed.inset-0 {
   overscroll-behavior: contain;
 }
@@ -661,12 +669,25 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
     min-width: 0;
   }
 
-  /* Keep ALL modals cleanly inside the right screen segment so they NEVER straddle the physical hinge */
+  /* Keep ALL modals & bottom sheets cleanly inside the right screen segment (enter AND exit, never straddling hinge!) */
   .duo-modal-backdrop,
-  .animate-backdrop-in.fixed.inset-0 {
-    padding-left: env(viewport-segment-left 1 0) !important;
-    padding-right: 0.75rem !important;
+  .mobile-sheet-backdrop {
+    flex-direction: row !important;
+    align-items: flex-end !important;
     justify-content: center !important;
+    padding-left: calc(env(viewport-segment-left 1 0) + 0.75rem) !important;
+    padding-right: 0.75rem !important;
+    padding-top: 0.75rem !important;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+  }
+
+  .mobile-sheet-panel {
+    width: 100% !important;
+    max-width: calc(env(viewport-segment-width 1 0) - 1.5rem) !important;
+    height: auto !important;
+    max-height: min(82dvh, calc(100dvh - 1.5rem)) !important;
+    border-radius: 1.5rem !important;
+    margin: 0 !important;
   }
 
   /* Split 4-tab bottom nav cleanly across the physical Duo hinge (2 left tabs | hinge | 2 right tabs) */
@@ -691,8 +712,51 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
 
 /* JS fallback when window.viewport.segments detects horizontal dual-screen */
 html[data-posture="dual-horizontal"] .duo-modal-backdrop,
-html[data-posture="dual-horizontal"] .animate-backdrop-in.fixed.inset-0 {
-  padding-left: var(--seg-right-left, 50vw);
+html[data-posture="dual-horizontal"] .mobile-sheet-backdrop {
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding-left: calc(var(--seg-right-left, 50vw) + 0.75rem) !important;
+  padding-right: 0.75rem !important;
+  padding-top: 0.75rem !important;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+}
+
+html[data-posture="dual-horizontal"] .mobile-sheet-panel {
+  width: 100% !important;
+  max-width: calc(var(--seg-right-w, 50vw) - 1.5rem) !important;
+  height: auto !important;
+  max-height: min(82dvh, calc(100dvh - 1.5rem)) !important;
+  border-radius: 1.5rem !important;
+  margin: 0 !important;
+}
+
+/* Unfolded iPhone Duo / Foldable book posture on Safari / WebViews without W3C viewport-segments:
+ * Dock ALL sheets & drawers cleanly inside the RIGHT half so NO drawer ever straddles the center hinge/crease! */
+html[data-duo-wide="true"] .duo-modal-backdrop,
+html[data-duo-wide="true"] .mobile-sheet-backdrop {
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: flex-end !important;
+  padding-left: calc(50vw + 0.75rem) !important;
+  padding-right: 0.75rem !important;
+  padding-top: 0.75rem !important;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+}
+
+html[data-duo-wide="true"] .mobile-sheet-panel {
+  width: 100% !important;
+  max-width: min(540px, calc(50vw - 1.5rem)) !important;
+  height: auto !important;
+  max-height: min(84dvh, calc(100dvh - 1.5rem)) !important;
+  border-radius: 1.5rem !important;
+  margin: 0 !important;
+}
+
+/* Keep the drag handle pill visible on Duo / foldable sheets (even when width >= 640px) */
+html[data-posture="dual-horizontal"] [data-sheet-handle] > .sm\:hidden,
+html[data-duo-wide="true"] [data-sheet-handle] > .sm\:hidden {
+  display: flex !important;
 }
 
 /* Vertical Dual-Screen / Tabletop Posture (Surface Duo / Fold rotated horizontally) */

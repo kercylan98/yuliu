@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { isTouchLikeViewport } from '../lib/mobileCompat.js';
 
 // Ref-counted iOS Safari + Android bulletproof background scroll lock
 let activeScrollLocks = 0;
@@ -158,11 +159,11 @@ export function useDismissTransition(
 
     const onTouchStart = (e: TouchEvent) => {
       if (closingRef.current || e.touches.length !== 1) return;
-      // Only enable bottom-sheet swipe-down on touch/mobile/foldable widths (< 1024px)
-      if (window.innerWidth >= 1024) return;
+      // Enable bottom-sheet swipe-down on all touch/mobile/Duo/foldable viewports (including unfolded 1114px Duo!)
+      if (!isTouchLikeViewport()) return;
       const target = e.target as HTMLElement | null;
-      // Never interfere with range sliders, horizontal scroll rails, or interactive chart touch
-      if (target?.closest('input[type="range"], .scroll-rail, .recharts-wrapper')) {
+      // Never interfere with range sliders, horizontal scroll rails, interactive charts, or long-pressable poster images
+      if (target?.closest('input[type="range"], .scroll-rail, .recharts-wrapper, [data-poster-img]')) {
         mode = 'scroll';
         activeScroller = null;
         return;
@@ -180,7 +181,7 @@ export function useDismissTransition(
 
     const onTouchMove = (e: TouchEvent) => {
       if (closingRef.current || e.touches.length !== 1) return;
-      if (window.innerWidth >= 1024) return;
+      if (!isTouchLikeViewport()) return;
 
       const touch = e.touches[0];
       const dx = touch.clientX - startX;
