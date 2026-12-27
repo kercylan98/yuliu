@@ -537,9 +537,9 @@ export function MobileApp({
 
   return (
     <div className="min-h-app-screen flex flex-col bg-[var(--canvas)] pb-[calc(6rem+env(safe-area-inset-bottom))]">
-      {/* Spacious Native-Feel Mobile Top Header (Notch & Dynamic Island safe-area aware) */}
+      {/* Spacious Native-Feel Mobile / Foldable / Duo Top Header (Notch & Dynamic Island safe-area aware) */}
       <header className="safe-top safe-x sticky top-0 z-30 border-b border-zinc-200/75 bg-white/92 pb-3 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/92">
-        <div className="mx-auto flex min-h-[36px] w-full max-w-[680px] items-center justify-between gap-3">
+        <div className="mx-auto flex min-h-[36px] w-full max-w-[680px] items-center justify-between gap-3 md:max-w-[1040px]">
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandMark size="md" />
             <h1 className="truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
@@ -644,7 +644,7 @@ export function MobileApp({
         ) : null}
       </header>
 
-      <main className="safe-x mx-auto w-full max-w-[680px] flex-1 space-y-4 pt-4">
+      <main className="safe-x mx-auto w-full max-w-[680px] flex-1 space-y-4 pt-4 md:max-w-[1040px]">
         {/* Mobile Change Notification Banner (opens popup bottom-sheet modal for details!) */}
         {tab !== 'profile' &&
           showDiffBanner &&
@@ -695,9 +695,11 @@ export function MobileApp({
           )}
         {/* Smooth Crossfade Tab Body */}
         <div key={tab} className="animate-view-enter">
-        {/* ==================== TAB 1: OVERVIEW ==================== */}
+        {/* ==================== TAB 1: OVERVIEW (1-col phone / 2-col hinge-aware Duo & Foldable) ==================== */}
         {tab === 'overview' && (
-          <div className="space-y-4">
+          <div className="duo-split-grid grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start md:gap-5">
+            {/* Left Pane (Left Screen on Duo): Hero KPI + Quick Actions + Branch Controls */}
+            <div className="min-w-0 space-y-4">
             {/* Generous Dark Fintech Hero Card */}
             <div className="rounded-3xl bg-zinc-900 p-5 text-white shadow-lg dark:ring-1 dark:ring-zinc-800">
               <div className="flex items-center justify-between text-sm text-zinc-400">
@@ -1092,7 +1094,10 @@ export function MobileApp({
                 )}
               </div>
             )}
+            </div>
 
+            {/* Right Pane (Right Screen on Duo): Multi-Dimension Chart + Compounding + Monthly Cards */}
+            <div className="min-w-0 space-y-4">
             {/* Multi-Dimension Mobile Chart Card (4 dims) + Horizon + Inflation Switcher */}
             <div className="surface-card rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1485,6 +1490,7 @@ export function MobileApp({
                 );
               })}
             </div>
+            </div>
           </div>
         )}
 
@@ -1819,11 +1825,11 @@ export function MobileApp({
           };
 
           return (
-            <div className="relative mx-auto max-w-[680px] px-2">
+            <div className="duo-bottom-nav relative mx-auto max-w-[680px] px-2 md:max-w-[1040px]">
               {/* Hardware-accelerated sliding pill indicator */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[10px] left-2 h-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)]"
+                className="duo-bottom-pill pointer-events-none absolute top-[10px] left-2 h-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)]"
                 style={{
                   width: `calc((100% - 1rem) / ${navItems.length})`,
                   transform: `translate3d(${activeIdx * 100}%, 0, 0)`,

@@ -198,11 +198,12 @@ export function BalanceCurveChart({
 
   const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
   const pinnedPoint = pinnedIdx !== null ? data.find((d) => d.idx === pinnedIdx) ?? null : null;
+  const isPercentHeight = typeof height === 'string' && height.endsWith('%');
 
   return (
-    <div className="space-y-2">
+    <div className={isPercentHeight ? 'flex h-full w-full flex-col gap-2' : 'w-full space-y-2'}>
       {pinnedPoint && (
-        <div className="animate-pop-in flex items-center justify-between gap-2 rounded-xl border border-zinc-200/85 bg-zinc-50/90 px-3 py-2 text-xs tabular-nums dark:border-zinc-800 dark:bg-zinc-900/85">
+        <div className="animate-pop-in flex shrink-0 items-center justify-between gap-2 rounded-xl border border-zinc-200/85 bg-zinc-50/90 px-3 py-2 text-xs tabular-nums dark:border-zinc-800 dark:bg-zinc-900/85">
           <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
             <span className="font-bold text-zinc-900 dark:text-zinc-100">{pinnedPoint.label}</span>
             <span className="font-bold text-zinc-900 dark:text-zinc-50">
@@ -240,8 +241,11 @@ export function BalanceCurveChart({
           </div>
         </div>
       )}
-      <div style={{ width: '100%', height }}>
-        <ResponsiveContainer>
+      <div
+        className={isPercentHeight ? 'min-h-0 w-full flex-1' : 'w-full'}
+        style={isPercentHeight ? undefined : { width: '100%', height }}
+      >
+        <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={data}
             margin={{ top: 20, right: 18, left: 0, bottom: 8 }}

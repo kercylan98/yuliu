@@ -263,9 +263,9 @@ export function PersonalView({
   ];
 
   return (
-    <div className="duo-split-grid grid gap-5 lg:grid-cols-12 text-sm sm:text-xs">
+    <div className="duo-split-grid grid gap-5 md:grid-cols-12 text-sm sm:text-xs">
       {/* ==================== Left Column (7 cols): Ledgers + Share/Backup ==================== */}
-      <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
+      <div className="min-w-0 space-y-4 sm:space-y-5 md:col-span-7">
         {/* 1. Ledgers Management */}
         <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -744,7 +744,7 @@ export function PersonalView({
       </div>
 
       {/* ==================== Right Column (5 cols): Cloud Account + Appearance + Preferences + History ==================== */}
-      <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-5">
+      <div className="min-w-0 space-y-4 sm:space-y-5 md:col-span-5">
         {/* 2.5 Cloud Account & Multi-Device Sync */}
         {cloudAuth && (
           <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-3.5">

@@ -132,7 +132,10 @@ function ViewFallback() {
 export function App() {
   const ws = useLedgerWorkspace();
   const { t, tr, prefs, updatePrefs } = usePreferences();
-  const isMobile = useMediaQuery('(max-width: 767px)');
+  // Phones, unfolded touch foldables (iPhone Duo / Z Fold / Surface Duo), and dual-screen spanned postures use the adaptive touch shell
+  const isMobile = useMediaQuery(
+    '(max-width: 767px), ((max-width: 1180px) and (hover: none) and (pointer: coarse)), (horizontal-viewport-segments: 2)',
+  );
 
   const cloudAuth = useCloudAuth({
     allLedgerData: ws.allLedgerData,

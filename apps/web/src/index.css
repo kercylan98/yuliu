@@ -663,6 +663,25 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
     padding-right: 0.75rem !important;
     justify-content: center !important;
   }
+
+  /* Split 4-tab bottom nav cleanly across the physical Duo hinge (2 left tabs | hinge | 2 right tabs) */
+  .duo-bottom-nav {
+    max-width: 100% !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
+  .duo-bottom-nav > .grid.grid-cols-4 {
+    display: flex !important;
+  }
+  .duo-bottom-nav > .grid.grid-cols-4 > button {
+    flex: 1 1 0%;
+  }
+  .duo-bottom-nav > .grid.grid-cols-4 > button:nth-child(3) {
+    margin-left: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+  .duo-bottom-pill {
+    display: none;
+  }
 }
 
 /* JS fallback when window.viewport.segments detects horizontal dual-screen */
