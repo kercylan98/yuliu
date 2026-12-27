@@ -11,6 +11,7 @@ import {
   Redo2,
   Settings,
   Sparkles,
+  TrendingUp,
   Undo2,
   Zap,
 } from 'lucide-react';
@@ -105,6 +106,11 @@ const FateQuizModal = lazy(() =>
     default: m.FateQuizModal,
   })),
 );
+const RetirementPlannerModal = lazy(() =>
+  import('./components/modals/RetirementPlannerModal.js').then((m) => ({
+    default: m.RetirementPlannerModal,
+  })),
+);
 const QuickSpendCheckModal = lazy(() =>
   import('./components/modals/QuickSpendCheckModal.js').then((m) => ({
     default: m.QuickSpendCheckModal,
@@ -191,7 +197,18 @@ export function App() {
     return null;
   });
 
-  // Respect `&lang=` query parameter on incoming viral quiz links so shared cards open in the sender's language
+  const [retireModalState, setRetireModalState] = useState<{
+    standalone?: boolean;
+  } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('retire') || window.location.hash === '#retire') {
+      return { standalone: true };
+    }
+    return null;
+  });
+
+  // Respect `&lang=` query parameter on incoming viral quiz/retire links so shared cards open in the sender's language
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -207,15 +224,13 @@ export function App() {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     let dirty = false;
-    if (url.searchParams.has('quiz')) {
-      url.searchParams.delete('quiz');
-      dirty = true;
+    for (const key of ['quiz', 'retire', 'lang']) {
+      if (url.searchParams.has(key)) {
+        url.searchParams.delete(key);
+        dirty = true;
+      }
     }
-    if (url.searchParams.has('lang')) {
-      url.searchParams.delete('lang');
-      dirty = true;
-    }
-    if (url.hash === '#quiz') {
+    if (url.hash === '#quiz' || url.hash === '#retire') {
       url.hash = '';
       dirty = true;
     }
@@ -227,6 +242,23 @@ export function App() {
   const handleCloseFateQuiz = () => {
     clearQuizUrlParam();
     setFateQuizState(null);
+  };
+
+  const handleCloseRetirement = () => {
+    clearQuizUrlParam();
+    setRetireModalState(null);
+  };
+
+  const handleApplyRetirementToLedger = (
+    entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
+    summaryNote: string,
+  ) => {
+    if (isPreviewMode) return;
+    const id = ws.createEntry(entryInput);
+    if (id) {
+      setLastCreated({ entryId: id, kind: entryInput.kind, name: entryInput.name, ts: Date.now() });
+      setUndoToast(`${tr('已写入退休规划')}：${summaryNote}`);
+    }
   };
 
   const handleConvertQuizToLedger = (bundle: QuizLedgerBundle) => {
@@ -363,7 +395,7 @@ export function App() {
     }
   };
 
-  // ==================== Standalone Viral Quiz Landing (`/?quiz=1` or `#quiz`) ====================
+  // ==================== Standalone Viral Quiz / Retirement Landing (`/?quiz=1` or `/?retire=1`) ====================
   if (fateQuizState?.standalone) {
     return (
       <Suspense fallback={<div className="min-h-app-screen bg-[var(--canvas)]" />}>
@@ -372,6 +404,25 @@ export function App() {
           initialMode="quiz"
           onConvertQuizToLedger={handleConvertQuizToLedger}
           onClose={handleCloseFateQuiz}
+        />
+      </Suspense>
+    );
+  }
+
+  if (retireModalState?.standalone) {
+    return (
+      <Suspense fallback={<div className="min-h-app-screen bg-[var(--canvas)]" />}>
+        <RetirementPlannerModal
+          standalone
+          existingLedger={
+            activeLedger && activePrePeriod && activeEntries
+              ? { ledger: activeLedger, prePeriod: activePrePeriod, entries: activeEntries }
+              : null
+          }
+          onApplyToLedger={
+            activeLedger && !isPreviewMode ? handleApplyRetirementToLedger : undefined
+          }
+          onClose={handleCloseRetirement}
         />
       </Suspense>
     );
@@ -434,6 +485,7 @@ export function App() {
             setDesktopTab('overview');
           }}
           onOpenFateQuiz={() => setFateQuizState({ mode: 'quiz' })}
+          onOpenRetirement={() => setRetireModalState({})}
           onOpenAuth={(m = 'login') => setAuthModalMode(m)}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
           cloudUserEmail={cloudAuth.user?.email ?? null}
@@ -494,6 +546,12 @@ export function App() {
               initialMode="quiz"
               onConvertQuizToLedger={handleConvertQuizToLedger}
               onClose={handleCloseFateQuiz}
+            />
+          )}
+
+          {retireModalState && !retireModalState.standalone && (
+            <RetirementPlannerModal
+              onClose={handleCloseRetirement}
             />
           )}
         </Suspense>
@@ -691,6 +749,7 @@ export function App() {
             setShowPoster(true);
           }}
           onOpenFateQuiz={(m = 'ledger') => setFateQuizState({ mode: m })}
+          onOpenRetirement={() => setRetireModalState({})}
           onOpenModal={(tab) => setModalTab(tab)}
           onRollbackRun={(runId) => !isPreviewMode && ws.rollbackToRun(runId)}
           onClearAllData={handleClearAllLocalData}
@@ -877,6 +936,14 @@ export function App() {
             existingLedger={{ ledger, prePeriod, entries }}
             onConvertQuizToLedger={handleConvertQuizToLedger}
             onClose={handleCloseFateQuiz}
+          />
+        )}
+
+        {retireModalState && !retireModalState.standalone && (
+          <RetirementPlannerModal
+            existingLedger={{ ledger, prePeriod, entries }}
+            onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
+            onClose={handleCloseRetirement}
           />
         )}
       </Suspense>
@@ -1087,6 +1154,15 @@ export function App() {
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span className="hidden lg:inline">命运签</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRetireModalState({})}
+                    title="早退与退休金规划 · 任意岁数与目标反推"
+                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-sky-200/80 bg-sky-50/75 px-2 text-xs font-semibold text-sky-800 hover:bg-sky-100/80 xl:px-2.5 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
+                  >
+                    <TrendingUp className="h-3.5 w-3.5" />
+                    <span className="hidden lg:inline">退休规划</span>
                   </button>
                   <button
                     type="button"
@@ -1576,6 +1652,14 @@ export function App() {
             existingLedger={{ ledger, prePeriod, entries }}
             onConvertQuizToLedger={handleConvertQuizToLedger}
             onClose={handleCloseFateQuiz}
+          />
+        )}
+
+        {retireModalState && !retireModalState.standalone && (
+          <RetirementPlannerModal
+            existingLedger={{ ledger, prePeriod, entries }}
+            onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
+            onClose={handleCloseRetirement}
           />
         )}
       </Suspense>
