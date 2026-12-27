@@ -582,6 +582,27 @@ input[type="range"].prob-slider:active::-webkit-slider-thumb {
   touch-action: pan-y;
 }
 
+.mobile-sheet-backdrop {
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.mobile-sheet-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mobile-sheet-panel .sheet-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 [data-sheet-handle] {
   touch-action: none;
   -webkit-user-select: none;
@@ -669,23 +690,33 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
     min-width: 0;
   }
 
-  /* Keep ALL modals & bottom sheets cleanly inside the right screen segment (enter AND exit, never straddling hinge!) */
+  /* Anchor ALL modals & bottom sheets from the RIGHT safe-area edge inward (NEVER push right via large padding-left!) */
   .duo-modal-backdrop,
   .mobile-sheet-backdrop {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
     flex-direction: row !important;
     align-items: flex-end !important;
-    justify-content: center !important;
-    padding-left: calc(env(viewport-segment-left 1 0) + 0.75rem) !important;
-    padding-right: 0.75rem !important;
-    padding-top: 0.75rem !important;
+    justify-content: flex-end !important;
+    padding-left: max(0.75rem, env(safe-area-inset-left)) !important;
+    padding-right: max(1rem, env(safe-area-inset-right)) !important;
+    padding-top: max(0.75rem, env(safe-area-inset-top)) !important;
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
   }
 
   .mobile-sheet-panel {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
     width: 100% !important;
-    max-width: calc(env(viewport-segment-width 1 0) - 1.5rem) !important;
+    max-width: min(
+      500px,
+      calc(env(viewport-segment-width 1 0, 50%) - 1.5rem - env(safe-area-inset-right, 0px)),
+      calc(50% - 1.5rem - env(safe-area-inset-right, 0px))
+    ) !important;
     height: auto !important;
-    max-height: min(82dvh, calc(100dvh - 1.5rem)) !important;
+    max-height: min(82dvh, calc(100% - 1.5rem)) !important;
     border-radius: 1.5rem !important;
     margin: 0 !important;
   }
@@ -693,8 +724,8 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
   /* Split 4-tab bottom nav cleanly across the physical Duo hinge (2 left tabs | hinge | 2 right tabs) */
   .duo-bottom-nav {
     max-width: none !important;
-    padding-left: 0.5rem !important;
-    padding-right: 0.5rem !important;
+    padding-left: max(0.5rem, env(safe-area-inset-left)) !important;
+    padding-right: max(0.5rem, env(safe-area-inset-right)) !important;
   }
   .duo-bottom-nav > .grid.grid-cols-4 {
     display: flex !important;
@@ -710,47 +741,78 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
   }
 }
 
-/* JS fallback when window.viewport.segments detects horizontal dual-screen */
-html[data-posture="dual-horizontal"] .duo-modal-backdrop,
-html[data-posture="dual-horizontal"] .mobile-sheet-backdrop {
+/* JS fallback ONLY when window.viewport.segments actually supplied valid CSS-px segment geometry */
+html[data-posture="dual-horizontal"][data-has-segments="true"] .duo-modal-backdrop,
+html[data-posture="dual-horizontal"][data-has-segments="true"] .mobile-sheet-backdrop {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
   flex-direction: row !important;
   align-items: flex-end !important;
-  justify-content: center !important;
-  padding-left: calc(var(--seg-right-left, 50vw) + 0.75rem) !important;
-  padding-right: 0.75rem !important;
-  padding-top: 0.75rem !important;
+  justify-content: flex-end !important;
+  padding-left: max(0.75rem, env(safe-area-inset-left)) !important;
+  padding-right: max(1rem, env(safe-area-inset-right)) !important;
+  padding-top: max(0.75rem, env(safe-area-inset-top)) !important;
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
 }
 
-html[data-posture="dual-horizontal"] .mobile-sheet-panel {
+html[data-posture="dual-horizontal"][data-has-segments="true"] .mobile-sheet-panel {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
   width: 100% !important;
-  max-width: calc(var(--seg-right-w, 50vw) - 1.5rem) !important;
+  max-width: min(
+    500px,
+    calc(var(--seg-right-w, 50%) - 1.75rem - env(safe-area-inset-right, 0px)),
+    calc(50% - 1.5rem - env(safe-area-inset-right, 0px))
+  ) !important;
   height: auto !important;
-  max-height: min(82dvh, calc(100dvh - 1.5rem)) !important;
+  max-height: min(82dvh, calc(100% - 1.5rem)) !important;
   border-radius: 1.5rem !important;
   margin: 0 !important;
 }
 
-/* Unfolded iPhone Duo / Foldable book posture on Safari / WebViews without W3C viewport-segments:
- * Dock ALL sheets & drawers cleanly inside the RIGHT half so NO drawer ever straddles the center hinge/crease! */
+/* Unfolded wide Duo / dual-screen touch posture without W3C viewport-segments (e.g. iPhone Duo / Safari):
+ * Anchor from RIGHT safe-area edge inward (`justify-content: flex-end`, NO large `padding-left`) so the right edge can NEVER clip! */
 html[data-duo-wide="true"] .duo-modal-backdrop,
 html[data-duo-wide="true"] .mobile-sheet-backdrop {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
   flex-direction: row !important;
   align-items: flex-end !important;
   justify-content: flex-end !important;
-  padding-left: calc(50vw + 0.75rem) !important;
-  padding-right: 0.75rem !important;
-  padding-top: 0.75rem !important;
+  padding-left: max(0.75rem, env(safe-area-inset-left)) !important;
+  padding-right: max(1rem, env(safe-area-inset-right)) !important;
+  padding-top: max(0.75rem, env(safe-area-inset-top)) !important;
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
 }
 
 html[data-duo-wide="true"] .mobile-sheet-panel {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
   width: 100% !important;
-  max-width: min(540px, calc(50vw - 1.5rem)) !important;
+  max-width: min(500px, calc(50% - 1.75rem - env(safe-area-inset-right, 0px))) !important;
   height: auto !important;
-  max-height: min(84dvh, calc(100dvh - 1.5rem)) !important;
+  max-height: min(82dvh, calc(100% - 1.5rem)) !important;
   border-radius: 1.5rem !important;
   margin: 0 !important;
+}
+
+/* Single-screen mobile & mid-width foldables: guarantee safe-area horizontal margins so Dynamic Island / curved edges never clip drawers */
+@media (max-width: 639px) {
+  .mobile-sheet-backdrop {
+    padding-left: max(0px, env(safe-area-inset-left));
+    padding-right: max(0px, env(safe-area-inset-right));
+  }
+}
+
+@media (min-width: 640px) and (max-width: 899px) {
+  .mobile-sheet-backdrop {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
 }
 
 /* Keep the drag handle pill visible on Duo / foldable sheets (even when width >= 640px) */

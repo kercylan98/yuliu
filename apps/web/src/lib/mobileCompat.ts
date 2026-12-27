@@ -60,11 +60,27 @@ function updateViewportMetrics(): void {
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('duo') === '1';
   const segments = window.viewport?.segments;
   if (Array.isArray(segments) && segments.length >= 2) {
-    const [s0, s1] = segments;
-    if (Math.abs(s0.y - s1.y) < 10 && s1.x > s0.x) {
+    const [raw0, raw1] = segments;
+    // Normalize if any browser reports physical device pixels instead of CSS pixels
+    const dpr = window.devicePixelRatio > 1 ? window.devicePixelRatio : 1;
+    const scale = raw1.x + raw1.width > width * 1.15 ? dpr : 1;
+    const s0 = {
+      x: raw0.x / scale,
+      y: raw0.y / scale,
+      width: raw0.width / scale,
+      height: raw0.height / scale,
+    };
+    const s1 = {
+      x: raw1.x / scale,
+      y: raw1.y / scale,
+      width: raw1.width / scale,
+      height: raw1.height / scale,
+    };
+    if (Math.abs(s0.y - s1.y) < 10 && s1.x > s0.x && s1.width >= 260 && s1.width < width) {
       // Horizontal dual-screen (Book posture: Left screen | Hinge | Right screen)
       const hingeW = Math.max(0, Math.round(s1.x - (s0.x + s0.width)));
       root.setAttribute('data-posture', 'dual-horizontal');
+      root.setAttribute('data-has-segments', 'true');
       root.removeAttribute('data-duo-wide');
       root.style.setProperty('--seg-left-w', `${Math.round(s0.width)}px`);
       root.style.setProperty('--seg-hinge-w', `${hingeW}px`);
@@ -76,6 +92,7 @@ function updateViewportMetrics(): void {
       // Vertical dual-screen (Tabletop / Tent posture: Top screen | Hinge | Bottom screen)
       const hingeH = Math.max(0, Math.round(s1.y - (s0.y + s0.height)));
       root.setAttribute('data-posture', 'dual-vertical');
+      root.setAttribute('data-has-segments', 'true');
       root.removeAttribute('data-duo-wide');
       root.style.setProperty('--seg-top-h', `${Math.round(s0.height)}px`);
       root.style.setProperty('--seg-hinge-h', `${hingeH}px`);
@@ -84,6 +101,8 @@ function updateViewportMetrics(): void {
       return;
     }
   }
+
+  root.removeAttribute('data-has-segments');
 
   // Fallback CSS media query detection for horizontal/vertical viewport segments
   if (window.matchMedia?.('(horizontal-viewport-segments: 2)').matches) {
@@ -94,13 +113,12 @@ function updateViewportMetrics(): void {
     root.removeAttribute('data-duo-wide');
   } else {
     root.setAttribute('data-posture', 'single');
-    // Unfolded Duo / Foldable book posture on Safari / iOS / Android WebViews without W3C viewport-segments
-    // Covers Surface Duo (1114x720), iPhone Duo/Fold (~768-1114 wide), Galaxy Z Fold / Mate X (~717x840)
+    // Unfolded wide Duo / dual-screen touch posture (>= 900px wide so right half is comfortably >= 420px!)
     const isUnfoldedTouchBook =
       (isCoarseTouch || forceDuoPreview) &&
-      width >= 660 &&
+      width >= 900 &&
       width <= 1240 &&
-      width >= height * 0.72;
+      width >= height * 0.85;
     if (isUnfoldedTouchBook) {
       root.setAttribute('data-duo-wide', 'true');
     } else {

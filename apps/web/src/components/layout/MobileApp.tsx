@@ -1911,7 +1911,7 @@ export function MobileApp({
           ref={editorSheet.backdropRef}
           style={editorSheet.backdropStyle}
           onClick={editorSheet.requestClose}
-          className={`${editorSheet.closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex flex-col justify-end bg-zinc-950/45 backdrop-blur-xs`}
+          className={`${editorSheet.closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 backdrop-blur-xs`}
         >
           <div
             ref={(el) => {
@@ -1919,7 +1919,7 @@ export function MobileApp({
             }}
             onClick={(e) => e.stopPropagation()}
             style={editorSheet.panelStyle}
-            className={`${editorSheet.closing ? 'animate-slide-down-sheet' : 'animate-slide-up-sheet'} mobile-sheet-panel safe-bottom mx-auto flex h-[78dvh] min-h-[62dvh] max-h-[78dvh] w-full max-w-[680px] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl`}
+            className={`${editorSheet.closing ? 'animate-slide-down-sheet' : 'animate-slide-up-sheet'} mobile-sheet-panel safe-bottom flex h-[78dvh] min-h-[60dvh] max-h-[78dvh] w-full min-w-0 max-w-[680px] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl`}
           >
             <div
               data-sheet-handle

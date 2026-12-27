@@ -981,8 +981,8 @@ export function FateQuizModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {/* Compact 5-Language Switcher right inside Quiz so viral links work worldwide */}
-            <div className="hidden items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 sm:inline-flex dark:bg-zinc-800/90">
+            {/* Compact 5-Language Switcher right inside Quiz so viral links work worldwide (compact button on <= 1280px / Duo right-pane to never crowd the close button!) */}
+            <div className="hidden items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 xl:inline-flex dark:bg-zinc-800/90">
               {LANG_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
@@ -1005,7 +1005,7 @@ export function FateQuizModal({
                 const next = LANG_OPTIONS[(idx + 1) % LANG_OPTIONS.length];
                 updatePrefs({ lang: next.id });
               }}
-              className="btn-icon inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[11px] font-semibold text-zinc-600 sm:hidden dark:bg-zinc-800 dark:text-zinc-300"
+              className="btn-icon inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[11px] font-semibold text-zinc-600 xl:hidden dark:bg-zinc-800 dark:text-zinc-300"
               aria-label="Language"
             >
               <Globe className="h-3 w-3" />

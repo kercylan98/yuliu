@@ -1353,7 +1353,7 @@ export function App() {
               onClick={() => setSelectedEntryId(null)}
               className="animate-backdrop-in absolute inset-0 z-20 bg-zinc-950/25 backdrop-blur-[1.5px]"
             />
-            <aside className="animate-slide-in-right surface-elevated absolute inset-y-0 right-0 z-30 w-[432px] max-w-[95vw]">
+            <aside className="animate-slide-in-right surface-elevated absolute inset-y-0 right-0 z-30 w-[432px] max-w-full pr-[env(safe-area-inset-right)]">
               {selectedEntryId === '__pre_period__' ? (
                 <PrePeriodEditor
                   ledger={ledger}
