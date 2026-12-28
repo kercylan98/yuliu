@@ -32,6 +32,7 @@ import {
   computeAutoKillLine,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
+  computeLedgerGlobalSnapshot,
   deflateByInflation,
   diffDays,
   formatAmountStagesSummary,
@@ -47,6 +48,8 @@ import {
   type InvestmentPayload,
   type Ledger,
   type LifeTemplateMeta,
+  type CheckInRecord,
+  type EarlySettlementQuote,
   type LiabilityPayload,
   type MonthlyView,
   type OneoffPayload,
@@ -54,12 +57,16 @@ import {
   type ProbabilityBranchReport,
   type RecurringPayload,
   type ReservePayload,
+  type RetirementProfileConfig,
   type RunRecord,
+  type SensitivityParamKey,
+  type SensitivityResult,
   type UnexpectedBufferConfig,
 } from '@yuliu/shared';
 import type { CloudAuthController } from '../../hooks/useCloudAuth.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import type { ShareableLedgerBundle } from '../../lib/compress.js';
+import { formatPosterAmount } from '../../lib/fateCopy.js';
 import { ENTRY_KIND_META, FLOW_TYPE_META, fmtDelta, fmtMoney } from '../../lib/format.js';
 import type { StoredLedgerData } from '../../lib/localStore.js';
 import { usePreferences } from '../../lib/preferences.js';
@@ -79,9 +86,10 @@ import { EntryEditor, PrePeriodEditor } from '../ledger/EntryEditorDrawer.js';
 import type { LegalDocTab } from '../modals/LegalDocsModal.js';
 import { MonthDrilldownModal } from '../modals/MonthDrilldownModal.js';
 import type { ModalTab } from '../views/AssumptionsAndRunsModal.js';
+import { GlobalAnalysisView, type GlobalAnalysisLens } from '../views/GlobalAnalysisView.js';
 import { PersonalView } from '../views/PersonalView.js';
 
-type MobileTab = 'overview' | 'ledger' | 'timeline' | 'profile';
+type MobileTab = 'overview' | 'ledger' | 'timeline' | 'profile' | 'analysis';
 
 interface MobileAppProps {
   ledgers: Ledger[];
@@ -147,6 +155,18 @@ interface MobileAppProps {
   onOpenPoster?: () => void;
   onOpenFateQuiz?: (mode?: 'quiz' | 'ledger') => void;
   onOpenRetirement?: () => void;
+  checkIns?: CheckInRecord[];
+  getSensitivity?: (param: SensitivityParamKey, values?: string[]) => SensitivityResult | null;
+  getEntrySensitivity?: (entryId: string, values?: string[]) => SensitivityResult | null;
+  getEarlySettlement?: (
+    financingEntryId: string,
+    targetMonthKey: string,
+  ) => EarlySettlementQuote | null;
+  onSaveRetirementProfile?: (profile: RetirementProfileConfig) => void;
+  onApplyRetirementToLedger?: (
+    entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
+    summaryNote: string,
+  ) => void;
   onOpenModal: (tab: ModalTab) => void;
   onRollbackRun: (runId: string) => void;
   onClearAllData: () => void;
@@ -271,11 +291,18 @@ export function MobileApp({
   onOpenPoster,
   onOpenFateQuiz,
   onOpenRetirement,
+  checkIns = [],
+  getSensitivity,
+  getEntrySensitivity,
+  getEarlySettlement,
+  onSaveRetirementProfile,
+  onApplyRetirementToLedger,
   onOpenModal,
   onRollbackRun,
   onClearAllData,
 }: MobileAppProps) {
   const [tab, setTab] = useState<MobileTab>('overview');
+  const [analysisLens, setAnalysisLens] = useState<GlobalAnalysisLens>('retire');
   const [bouncingTab, setBouncingTab] = useState<MobileTab | null>(null);
   const lastTabTapRef = useRef<{ id: MobileTab; ts: number }>({ id: 'overview', ts: 0 });
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
@@ -303,9 +330,33 @@ export function MobileApp({
     pctOfLiving: '15',
     dayOfMonth: 28,
   });
-  const { prefs, updatePrefs } = usePreferences();
+  const { prefs, updatePrefs, currencySymbol } = usePreferences();
   const infOn = prefs.inflationEnabled;
   const infRate = prefs.inflationRatePct || '2.5';
+  const mobileGlobalSnapshot = useMemo(
+    () =>
+      computeLedgerGlobalSnapshot(
+        ledger,
+        prePeriod,
+        entries,
+        runData.monthlyViews,
+        runData.run.summary.globalMinBalance,
+        runData.run.summary.firstNegativeDate,
+      ),
+    [
+      ledger,
+      prePeriod,
+      entries,
+      runData.monthlyViews,
+      runData.run.summary.globalMinBalance,
+      runData.run.summary.firstNegativeDate,
+    ],
+  );
+  const openMobileAnalysis = (lens: GlobalAnalysisLens = 'retire') => {
+    setAnalysisLens(lens);
+    setTab('analysis');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // When a new entry is saved on Mobile, immediately ensure it is visible (never hidden by a stale filter!)
   useEffect(() => {
@@ -505,7 +556,9 @@ export function MobileApp({
         ? '收支账本'
         : tab === 'timeline'
           ? '每日流水'
-          : '我的与设置';
+          : tab === 'analysis'
+            ? '账本全局分析'
+            : '我的与设置';
 
   return (
     <div className="min-h-app-screen flex flex-col bg-[var(--canvas)] pb-[calc(6rem+env(safe-area-inset-bottom))]">
@@ -733,191 +786,134 @@ export function MobileApp({
               </div>
             </div>
 
-            {/* Mobile 1-Tap Quick Spend Safety Check + Kill-Line Buffer Duo */}
-            {(onOpenQuickSpendCheck || onOpenKillLineRescue) && (
-              <div className="grid grid-cols-2 gap-2.5">
-                {onOpenQuickSpendCheck && (
+            {/* Unified Mobile Ledger Global Analysis Card (Replaces 8 scattered popup tiles!) */}
+            <div className="surface-card rounded-2xl p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50">
+                    账本全局分析
+                  </span>
+                  <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                    实时联动
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {onOpenQuickCommand && !isPreviewMode && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenQuickCommand('nlp')}
+                      className="btn-press inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                    >
+                      <Zap className="h-3 w-3" />
+                      <span>一句话记</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={onOpenQuickSpendCheck}
-                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl border-teal-200/80 p-3 text-left dark:border-teal-500/30"
+                    onClick={() => openMobileAnalysis('retire')}
+                    className="btn-press inline-flex items-center gap-0.5 text-[11px] font-bold text-teal-700 dark:text-teal-400"
                   >
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-                      <ShieldCheck className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        能花吗 · 快捷判断
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-400">3秒查风险与上限</div>
-                    </div>
+                    <span>全部</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </button>
-                )}
-                {onOpenKillLineRescue && (
-                  <button
-                    type="button"
-                    onClick={onOpenKillLineRescue}
-                    className={`surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left ${
-                      mobileHitsKillLine
-                        ? 'border-rose-300/90 dark:border-rose-500/40'
-                        : 'border-indigo-200/80 dark:border-indigo-500/30'
+                </div>
+              </div>
+
+              {/* 3 Live Computed Global Coordinates */}
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => openMobileAnalysis('risk')}
+                  className="btn-press rounded-xl bg-zinc-50/90 p-2.5 text-left dark:bg-zinc-900/70"
+                >
+                  <div className="text-[10px] text-zinc-400">斩杀线</div>
+                  <div
+                    className={`mt-0.5 truncate text-xs font-extrabold ${
+                      mobileGlobalSnapshot.hitsKillLine
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-teal-700 dark:text-teal-400'
                     }`}
                   >
-                    <span
-                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                        mobileHitsKillLine
-                          ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-                          : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-                      }`}
-                    >
-                      <LifeBuoy className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        斩杀线与缓冲
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-400">
-                        {mobileHitsKillLine ? '已触及 · 查看解危' : '公积金 · 融资反推'}
-                      </div>
-                    </div>
-                  </button>
-                )}
+                    {mobileGlobalSnapshot.hitsKillLine ? '触及预警' : '安全通过'}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openMobileAnalysis('retire')}
+                  className="btn-press rounded-xl bg-zinc-50/90 p-2.5 text-left dark:bg-zinc-900/70"
+                >
+                  <div className="text-[10px] text-zinc-400">
+                    {`${mobileGlobalSnapshot.retirement.input.retireAge}岁月领`}
+                  </div>
+                  <div className="mt-0.5 truncate text-xs font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">
+                    {formatPosterAmount(
+                      mobileGlobalSnapshot.retirement.atRetire.sustainableMonthlyToday,
+                      'full_amount',
+                      prefs.lang,
+                      currencySymbol,
+                    )}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openMobileAnalysis('risk')}
+                  className="btn-press rounded-xl bg-zinc-50/90 p-2.5 text-left dark:bg-zinc-900/70"
+                >
+                  <div className="text-[10px] text-zinc-400">续航 / 评级</div>
+                  <div className="mt-0.5 truncate text-xs font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">
+                    {`${mobileGlobalSnapshot.runwayDays}天 · ${mobileGlobalSnapshot.grade}`}
+                  </div>
+                </button>
               </div>
-            )}
 
-            {/* Mobile 4-Tile Power Engine Strip */}
-            {(onOpenDecisionSandbox || onOpenStressCheckup || onOpenQuickCommand || onOpenCheckIn) && (
-              <div className="grid grid-cols-2 gap-2.5">
-                {onOpenDecisionSandbox && (
-                  <button
-                    type="button"
-                    onClick={onOpenDecisionSandbox}
-                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
-                  >
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-                      <Sparkles className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        决策沙盘
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-400">平行宇宙对比</div>
-                    </div>
-                  </button>
-                )}
-                {onOpenStressCheckup && (
-                  <button
-                    type="button"
-                    onClick={onOpenStressCheckup}
-                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
-                  >
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-                      <Dice5 className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        抗压体检
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-400">波动胜率 · 跑道</div>
-                    </div>
-                  </button>
-                )}
-                {onOpenQuickCommand && !isPreviewMode && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenQuickCommand('nlp')}
-                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
-                  >
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                      <Zap className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        一句话快记
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-400">自然语言 / CSV</div>
-                    </div>
-                  </button>
-                )}
-                {onOpenCheckIn && !isPreviewMode ? (
-                  <button
-                    type="button"
-                    onClick={onOpenCheckIn}
-                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
-                  >
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-                      <RefreshCw className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        现实校准
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-400">蝴蝶效应核对</div>
-                    </div>
-                  </button>
-                ) : onOpenPoster ? (
-                  <button
-                    type="button"
-                    onClick={onOpenPoster}
-                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl p-3 text-left"
-                  >
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                      <ImageDown className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        体检海报
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-400">脱敏 PNG 导出</div>
-                    </div>
-                  </button>
-                ) : null}
+              {/* 4 Clean Direct Lens Pills */}
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openMobileAnalysis('retire')}
+                  className="btn-press flex items-center justify-between rounded-xl border border-zinc-200/75 bg-white px-3 py-2 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <TrendingUp className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+                    <span className="truncate">退休与终局</span>
+                  </span>
+                  <ChevronRight className="h-3 w-3 shrink-0 text-zinc-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openMobileAnalysis('risk')}
+                  className="btn-press flex items-center justify-between rounded-xl border border-zinc-200/75 bg-white px-3 py-2 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <LifeBuoy className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                    <span className="truncate">斩杀线与压测</span>
+                  </span>
+                  <ChevronRight className="h-3 w-3 shrink-0 text-zinc-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openMobileAnalysis('decisions')}
+                  className="btn-press flex items-center justify-between rounded-xl border border-zinc-200/75 bg-white px-3 py-2 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                    <span className="truncate">能花吗 · 沙盘</span>
+                  </span>
+                  <ChevronRight className="h-3 w-3 shrink-0 text-zinc-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openMobileAnalysis('share')}
+                  className="btn-press flex items-center justify-between rounded-xl border border-zinc-200/75 bg-white px-3 py-2 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                    <span className="truncate">校准 · 命运签</span>
+                  </span>
+                  <ChevronRight className="h-3 w-3 shrink-0 text-zinc-400" />
+                </button>
               </div>
-            )}
-
-            {/* Mobile Viral Fate Card & Early Retirement 2-Card Strip */}
-            {(onOpenFateQuiz || onOpenRetirement) && (
-              <div className="grid grid-cols-2 gap-2.5">
-                {onOpenFateQuiz && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenFateQuiz('ledger')}
-                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl border-teal-200/80 bg-gradient-to-br from-teal-50/75 via-white to-violet-50/50 p-3 text-left dark:border-teal-500/30 dark:from-teal-500/12 dark:via-zinc-900 dark:to-violet-500/10"
-                  >
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white">
-                      <Sparkles className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-50">
-                        命运签海报
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
-                        暗礁/跃阶 · 脱敏出图
-                      </div>
-                    </div>
-                  </button>
-                )}
-                {onOpenRetirement && (
-                  <button
-                    type="button"
-                    onClick={onOpenRetirement}
-                    className="surface-card btn-press flex items-center gap-2.5 rounded-2xl border-sky-200/80 bg-gradient-to-br from-sky-50/75 via-white to-indigo-50/50 p-3 text-left dark:border-sky-500/30 dark:from-sky-500/12 dark:via-zinc-900 dark:to-indigo-500/10"
-                  >
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-indigo-500 text-white">
-                      <TrendingUp className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-50">
-                        退休金规划
-                      </div>
-                      <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
-                        任意岁数 · 空窗与反推
-                      </div>
-                    </div>
-                  </button>
-                )}
-              </div>
-            )}
+            </div>
 
             {/* Empty Quick-Add Prompt if user hasn't added any items yet */}
             {cashflowEntries.length === 0 && (
@@ -1809,6 +1805,36 @@ export function MobileApp({
             }}
             onRollbackRun={onRollbackRun}
             onClearAllData={onClearAllData}
+          />
+        )}
+
+        {/* ==================== TAB: INLINE GLOBAL ANALYSIS HUB ==================== */}
+        {tab === 'analysis' && (
+          <GlobalAnalysisView
+            key={analysisLens}
+            initialLens={analysisLens}
+            ledger={ledger}
+            prePeriod={prePeriod}
+            entries={entries}
+            runData={runData}
+            checkIns={checkIns}
+            readOnly={isReadOnly}
+            getSensitivity={getSensitivity ?? (() => null)}
+            getEntrySensitivity={getEntrySensitivity}
+            getEarlySettlement={getEarlySettlement ?? (() => null)}
+            onSaveRetirementProfile={onSaveRetirementProfile}
+            onApplyRetirementToLedger={onApplyRetirementToLedger}
+            onOpenQuickSpendCheck={onOpenQuickSpendCheck}
+            onOpenKillLineRescue={onOpenKillLineRescue}
+            onOpenDecisionSandbox={onOpenDecisionSandbox}
+            onOpenStressCheckup={onOpenStressCheckup}
+            onOpenCheckIn={onOpenCheckIn}
+            onOpenFateQuiz={onOpenFateQuiz}
+            onOpenPoster={onOpenPoster}
+            onBack={() => {
+              setTab('overview');
+              window.scrollTo({ top: 0 });
+            }}
           />
         )}
         </div>

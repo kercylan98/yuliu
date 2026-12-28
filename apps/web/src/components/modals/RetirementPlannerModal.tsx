@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -43,6 +43,7 @@ import {
   type PrePeriod,
   type RetirementPlanInput,
   type RetirementPlanReport,
+  type RetirementProfileConfig,
 } from '@yuliu/shared';
 import { BrandMark } from '../common/BrandMark.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
@@ -60,16 +61,20 @@ import { RetirementPosterCanvas } from './RetirementPosterCanvas.js';
 
 export interface RetirementPlannerModalProps {
   standalone?: boolean;
+  /** Render inline inside GlobalAnalysisView (no modal backdrop, full canvas width, live ledger-synced!) */
+  embedded?: boolean;
   existingLedger?: {
     ledger: Ledger;
     prePeriod: PrePeriod;
     entries: Entry[];
   } | null;
+  /** Persist age / pension / stress preferences directly onto ledger.retirementProfile */
+  onSaveProfile?: (patch: RetirementProfileConfig) => void;
   onApplyToLedger?: (
     entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
     summaryNote: string,
   ) => void;
-  onClose: () => void;
+  onClose?: () => void;
 }
 
 const LANG_OPTIONS: Array<{ id: LangMode; short: string }> = [
@@ -85,7 +90,9 @@ const CLAIM_AGE_PRESETS = [55, 60, 63, 65, 67];
 
 export function RetirementPlannerModal({
   standalone = false,
+  embedded = false,
   existingLedger = null,
+  onSaveProfile,
   onApplyToLedger,
   onClose,
 }: RetirementPlannerModalProps) {
@@ -95,25 +102,43 @@ export function RetirementPlannerModal({
   const pack = useMemo(() => getRetirementLocale(lang), [lang]);
 
   const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
-    useDismissTransition(onClose, { active: !standalone, enableSwipeDown: !standalone });
+    useDismissTransition(onClose ?? (() => {}), {
+      active: !standalone && !embedded,
+      enableSwipeDown: !standalone && !embedded,
+    });
 
   const [tab, setTab] = useState<'forecast' | 'plan' | 'poster'>('forecast');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [chartScale, setChartScale] = useState<'real' | 'nominal'>('real');
 
+  const ledgerDerivedInput = useMemo<RetirementPlanInput | null>(() => {
+    if (!existingLedger) return null;
+    const base = seedRetirementInputFromLedger(
+      existingLedger.ledger,
+      existingLedger.prePeriod,
+      existingLedger.entries,
+    );
+    if (!existingLedger.ledger.retirementProfile?.pensionMode && (lang === 'en-US' || lang === 'ja-JP' || lang === 'ko-KR')) {
+      base.pensionMode = 'direct';
+    }
+    return base;
+  }, [existingLedger, lang]);
+
   const [input, setInput] = useState<RetirementPlanInput>(() => {
-    const base = existingLedger
-      ? seedRetirementInputFromLedger(
-          existingLedger.ledger,
-          existingLedger.prePeriod,
-          existingLedger.entries,
-        )
-      : createDefaultRetirementInput();
+    if (ledgerDerivedInput) return ledgerDerivedInput;
+    const base = createDefaultRetirementInput();
     if (lang === 'en-US' || lang === 'ja-JP' || lang === 'ko-KR') {
       base.pensionMode = 'direct';
     }
     return base;
   });
+
+  // Live-sync with active Ledger changes whenever user edits entries or switches ledgers!
+  useEffect(() => {
+    if (ledgerDerivedInput) {
+      setInput(ledgerDerivedInput);
+    }
+  }, [ledgerDerivedInput]);
 
   // Poster Studio controls
   const [privacy, setPrivacy] = useState<PosterPrivacyMode>('zero_money');
@@ -140,6 +165,39 @@ export function RetirementPlannerModal({
       }
       if (next.lifeExpectancy < Math.max(next.retireAge, next.pensionStartAge) + 5) {
         next.lifeExpectancy = Math.min(105, Math.max(next.retireAge, next.pensionStartAge) + 5);
+      }
+      if (onSaveProfile && existingLedger) {
+        const curSaved = existingLedger.ledger.retirementProfile ?? {};
+        const nextProfile: RetirementProfileConfig = {
+          ...curSaved,
+          currentAge: next.currentAge,
+          retireAge: next.retireAge,
+          pensionStartAge: next.pensionStartAge,
+          lifeExpectancy: next.lifeExpectancy,
+          postRetireReturnPct: next.postRetireReturnPct,
+          inflationPct: next.inflationPct,
+          pensionMode: next.pensionMode,
+          directMonthlyPensionToday: next.directMonthlyPensionToday,
+          cnLocalAvgWage: next.cnLocalAvgWage,
+          cnContribIndex: next.cnContribIndex,
+          cnPaidYearsNow: next.cnPaidYearsNow,
+          cnMinContribYears: next.cnMinContribYears,
+          cnPersonalAccountNow: next.cnPersonalAccountNow,
+          cnMonthlyPersonalContrib: next.cnMonthlyPersonalContrib,
+          cnSelfPayBridgeToMinYears: next.cnSelfPayBridgeToMinYears,
+          cnBridgeSelfPayMonthlyToday: next.cnBridgeSelfPayMonthlyToday,
+          bridgeSideIncomeToday: next.bridgeSideIncomeToday,
+          healthcareStepUp: next.healthcareStepUp,
+          earlyBearShock: next.earlyBearShock,
+          annualVolatilityPct: next.annualVolatilityPct,
+        };
+        if ('currentAssets' in patch) nextProfile.overrideCurrentAssets = patch.currentAssets ?? null;
+        if ('monthlySavings' in patch) nextProfile.overrideMonthlySavings = patch.monthlySavings ?? null;
+        if ('targetMonthlyPensionToday' in patch)
+          nextProfile.overrideTargetMonthlyToday = patch.targetMonthlyPensionToday ?? null;
+        if ('preRetireReturnPct' in patch)
+          nextProfile.overridePreRetireReturnPct = patch.preRetireReturnPct ?? null;
+        onSaveProfile(nextProfile);
       }
       return next;
     });
@@ -243,7 +301,7 @@ export function RetirementPlannerModal({
       },
       planName,
     );
-    requestClose();
+    if (!embedded) requestClose();
   };
 
   const fmtAmt = (val: string | number) =>
@@ -1473,6 +1531,51 @@ export function RetirementPlannerModal({
       </div>
     </div>
   );
+
+  if (embedded) {
+    return (
+      <div className="space-y-4">
+        {/* Clean Inline Sub-Tabs inside Global Analysis */}
+        <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-zinc-100/90 p-1 dark:bg-zinc-900/90">
+          {(
+            [
+              { id: 'forecast' as const, label: pack.tabs.forecast },
+              { id: 'plan' as const, label: pack.tabs.plan },
+              { id: 'poster' as const, label: pack.tabs.poster },
+            ]
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`btn-press truncate rounded-xl px-3 py-2 text-xs font-bold transition ${
+                tab === t.id
+                  ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'forecast'
+          ? renderForecastTab()
+          : tab === 'plan'
+            ? renderReversePlanTab()
+            : renderPosterTab()}
+
+        {lightboxData && (
+          <PosterSaveLightbox
+            dataUrl={lightboxData.dataUrl}
+            filename={lightboxData.filename}
+            lang={lang}
+            onClose={() => setLightboxData(null)}
+          />
+        )}
+      </div>
+    );
+  }
 
   if (standalone) {
     return (

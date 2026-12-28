@@ -122,6 +122,33 @@ export interface LiquidityPoolConfig {
   realOffers?: RealFinancingOffer[];
 }
 
+export interface RetirementProfileConfig {
+  currentAge?: number;
+  retireAge?: number;
+  pensionStartAge?: number;
+  lifeExpectancy?: number;
+  postRetireReturnPct?: string;
+  inflationPct?: string;
+  pensionMode?: 'cn_formula' | 'direct';
+  directMonthlyPensionToday?: string;
+  cnLocalAvgWage?: string;
+  cnContribIndex?: string;
+  cnPaidYearsNow?: number;
+  cnMinContribYears?: number;
+  cnPersonalAccountNow?: string;
+  cnMonthlyPersonalContrib?: string;
+  cnSelfPayBridgeToMinYears?: boolean;
+  cnBridgeSelfPayMonthlyToday?: string;
+  bridgeSideIncomeToday?: string;
+  healthcareStepUp?: boolean;
+  earlyBearShock?: boolean;
+  annualVolatilityPct?: number;
+  overrideTargetMonthlyToday?: string | null;
+  overrideMonthlySavings?: string | null;
+  overrideCurrentAssets?: string | null;
+  overridePreRetireReturnPct?: string | null;
+}
+
 export interface Ledger {
   id: string;
   userId: string;
@@ -134,6 +161,7 @@ export interface Ledger {
   cashAdvanceConfig: CashAdvanceConfig;
   unexpectedBuffer?: UnexpectedBufferConfig;
   liquidityPool?: LiquidityPoolConfig;
+  retirementProfile?: RetirementProfileConfig;
   createdAt: string;
   updatedAt: string;
 }

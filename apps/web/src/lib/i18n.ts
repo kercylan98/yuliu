@@ -16,7 +16,7 @@ export const DICT: Record<LangMode, Record<string, string>> = {
     navTimeline: '日历',
     navTable: '明细',
     navProfile: '我的',
-    navTools: '测算',
+    navTools: '分析',
     realLedger: '真实账本',
     addEntry: '记一笔',
     quickCmd: '快记',
@@ -60,7 +60,7 @@ export const DICT: Record<LangMode, Record<string, string>> = {
     navTimeline: '日曆',
     navTable: '明細',
     navProfile: '我的',
-    navTools: '測算',
+    navTools: '分析',
     realLedger: '真實帳本',
     addEntry: '記一筆',
     quickCmd: '快記',
@@ -104,7 +104,7 @@ export const DICT: Record<LangMode, Record<string, string>> = {
     navTimeline: 'Calendar',
     navTable: 'Table',
     navProfile: 'Me',
-    navTools: 'Tools',
+    navTools: 'Analysis',
     realLedger: 'Baseline',
     addEntry: 'Add Entry',
     quickCmd: 'Quick',
@@ -148,7 +148,7 @@ export const DICT: Record<LangMode, Record<string, string>> = {
     navTimeline: 'カレンダー',
     navTable: '明細表',
     navProfile: 'マイページ',
-    navTools: '試算',
+    navTools: '分析',
     realLedger: 'ベースライン',
     addEntry: '項目を追加',
     quickCmd: 'クイック',
@@ -192,7 +192,7 @@ export const DICT: Record<LangMode, Record<string, string>> = {
     navTimeline: '캘린더',
     navTable: '명세표',
     navProfile: '마이',
-    navTools: '시뮬레이션',
+    navTools: '분석',
     realLedger: '기준 원장',
     addEntry: '항목 추가',
     quickCmd: '빠른입력',
@@ -2232,6 +2232,158 @@ const EXACT_PHRASES: Record<string, Quad> = {
     'リタイア計画を追加しました',
     '은퇴 계획이 장부에 반영됨',
   ],
+  '账本全局分析': ['帳本全局分析', 'Global Ledger Analysis', '帳簿グローバル分析', '장부 통합 분석'],
+  '实时联动当前账本': [
+    '即時聯動目前帳本',
+    'Live-synced with active ledger',
+    '現在の帳簿とリアルタイム連動',
+    '현재 장부와 실시간 연동',
+  ],
+  '实时联动': ['即時聯動', 'Live Sync', '連動中', '실시간'],
+  '进入全局分析': ['進入全局分析', 'Open Global Analysis', 'グローバル分析へ', '통합 분석 열기'],
+  '← 返回概览': ['← 返回概覽', '← Back to Overview', '← 概要に戻る', '← 개요로 돌아가기'],
+  '基于当前账本的真实余额、月收支、分期与定投统一计算，修改任意一条收支后所有分析同步更新': [
+    '基於目前帳本的真實餘額、月收支、分期與定投統一計算，修改任意一條收支後所有分析同步更新',
+    'Unified calculations driven by your live ledger balances, cashflows, debts & investments — every edit updates all insights instantly.',
+    '現在の帳簿の残高・収支・分割・積立から一括算出し、1件変更するだけで全分析が即座に連動更新されます。',
+    '현재 장부의 실제 잔고·수지·할부·적립을 통합 계산하며, 항목 하나만 수정해도 모든 분석이 즉시 갱신됩니다.',
+  ],
+  '退休与终身维持': ['退休與終身維持', 'Retirement & Life', 'リタイア＆生涯維持', '은퇴 및 평생 유지'],
+  '斩杀线与压力测试': ['斬殺線與壓力測試', 'Kill-Line & Stress', '限界ライン＆負荷検証', '한계선 및 스트레스'],
+  '能花吗与决策沙盘': ['能花嗎與決策沙盤', 'Spend Check & Sandbox', '支出判定＆意思決定', '지출 판단 및 시나리오'],
+  '现实校准与命运签': ['現實校準與命運籤', 'Check-In & Fate Card', '現実較正＆運命カード', '현실 보정 및 운명 카드'],
+  '斩杀线防线': ['斬殺線防線', 'Kill-Line Guard', '資金限界ライン', '현금 한계선'],
+  '已触及预警': ['已觸及預警', 'Alert Triggered', '警戒到達', '경고 도달'],
+  '抗压韧性与续航': ['抗壓韌性與續航', 'Resilience & Runway', '耐性＆退職耐久', '회복력 및 생존력'],
+  '校准与脱敏晒图': ['校準與脫敏曬圖', 'Check-In & Share', '較正＆カード共有', '보정 및 카드 공유'],
+  '命运签 / 校准': ['命運籤 / 校準', 'Fate Card / Check-In', '運命カード / 較正', '운명 카드 / 보정'],
+  '决策与命运签': ['決策與命運籤', 'Decisions & Share', '意思決定＆共有', '결정 및 공유'],
+  '能花吗 · 沙盘 · 晒图': [
+    '能花嗎 · 沙盤 · 曬圖',
+    'Spend · Sandbox · Share',
+    '支出判定・比較・共有',
+    '지출·시나리오·공유',
+  ],
+  '平行宇宙对比 · 现实校准与海报': [
+    '平行宇宙對比 · 現實校準與海報',
+    'Parallel-universe sims · Check-in & posters',
+    '並行世界比較・現実較正・ポスター',
+    '평행우주 비교 · 현실 보정 · 포스터',
+  ],
+  '退休与终局': ['退休與終局', 'Retirement', 'リタイア設計', '은퇴·연금'],
+  '斩杀线与压测': ['斬殺線與壓測', 'Risk & Stress', '限界・負荷検証', '위험·압력'],
+  '能花吗 · 沙盘': ['能花嗎 · 沙盤', 'Spend & Sim', '支出・比較', '지출·결정'],
+  '校准 · 命运签': ['校準 · 命運籤', 'Check-In & Card', '較正・カード', '보정·카드'],
+  '一句话记': ['一句話記', 'Quick Add', '一言入力', '한줄입력'],
+  '续航 / 评级': ['續航 / 評級', 'Runway / Grade', '耐久 / ランク', '생존 / 등급'],
+  '触及预警': ['觸及預警', 'Alert', '警戒', '경고'],
+  '斩杀线防御与流动性缓冲池': [
+    '斬殺線防禦與流動性緩衝池',
+    'Kill-Line Defense & Liquidity Pool',
+    '限界ライン防衛＆流動性プール',
+    '한계선 방어 및 유동성 풀',
+  ],
+  '联立公积金、自有变现缓冲、理想融资反推与真实授信精算': [
+    '聯立公積金、自有變現緩衝、理想融資反推與真實授信精算',
+    'Combines housing fund, liquid assets, ideal credit sizing & real loan offers',
+    '住宅積立・換金資産・融資逆算を統合シミュレーション',
+    '주택기금·유동자산·최적 대출 역산 및 실대출 정밀 계산',
+  ],
+  '进入斩杀线与解危缓冲配置': [
+    '進入斬殺線與解危緩衝配置',
+    'Configure Kill-Line & Rescue Pool',
+    '限界ラインと防衛プールを設定',
+    '한계선 및 비상 버퍼 설정 열기',
+  ],
+  '蒙特卡洛 500 次波动 & 黑天鹅体检': [
+    '蒙特卡洛 500 次波動 & 黑天鵝體檢',
+    '500-Run Monte Carlo & Black-Swan Checkup',
+    '500回モンテカルロ＆ブラックスワン診断',
+    '500회 몬테카를로 & 블랙스완 진단',
+  ],
+  '模拟牛熊随机波动、失业生存跑道与大额医疗突发承压': [
+    '模擬牛熊隨機波動、失業生存跑道與大額醫療突發承壓',
+    'Simulates random market cycles, job-loss runway & sudden shock stress',
+    '相場変動・失業耐久・突発支出への耐性を一括テスト',
+    '시장 변동성·실직 생존 기간·돌발 지출 내성 테스트',
+  ],
+  '综合韧性评级': ['綜合韌性評級', 'Resilience Grade', '総合耐性ランク', '종합 회복력 등급'],
+  '零收入体面续航': ['零收入體面續航', 'Zero-Income Runway', '無収入サバイバル', '무수입 생존 기간'],
+  '展开 500 次随机波动全景体检': [
+    '展開 500 次隨機波動全景體檢',
+    'Open Full 500-Run Stress Checkup',
+    '500回ランダム変動の詳細診断を開く',
+    '500회 변동성 상세 진단 열기',
+  ],
+  '这笔钱能花吗？单笔消费安全反推': [
+    '這筆錢能花嗎？單筆消費安全反推',
+    'Can I Afford This? Single-Spend Safety Check',
+    'この出費は安全？単発支出の限界逆算',
+    '이 돈 써도 될까? 단건 지출 안전 역산',
+  ],
+  '输入预期日期与金额，3 秒算出是否会击穿安全垫、最大安全上限以及最早安全购买日期': [
+    '輸入預期日期與金額，3 秒算出是否會擊穿安全墊、最大安全上限以及最早安全購買日期',
+    'Enter date & amount to compute breach risk, max safe cap & earliest safe buy date in seconds.',
+    '日付と金額から予備線割れリスク・最大安全額・最短購入日を即算出。',
+    '날짜와 금액을 입력하면 위험 여부·최대 안전 한도·최단 안전 시점을 즉시 계산합니다.',
+  ],
+  '立即测一笔支出': ['立即測一筆支出', 'Test a Spend Now', '支出を今すぐ判定', '지출 즉시 테스트'],
+  '人生重大决策沙盘（平行宇宙对比）': [
+    '人生重大決策沙盤（平行宇宙對比）',
+    'Major Life Decision Sandbox (Parallel Universes)',
+    '人生の重大決断サンドボックス（並行比較）',
+    '인생 주요 결정 샌드박스 (평행우주 비교)',
+  ],
+  '不改动当前真实账本，直接对比重大决策对未来现金流与净资产的影响': [
+    '不改動目前真實帳本，直接對比重大決策對未來現金流與淨資產的影響',
+    'Compare major life choices against your baseline without touching your real ledger.',
+    '本帳簿を変更せず、重大決断が将来の資金と純資産に与える影響を比較します。',
+    '실제 장부를 건드리지 않고 주요 결정이 미래 현금흐름과 순자산에 미치는 영향을 비교합니다.',
+  ],
+  '打开沙盘推演': ['打開沙盤推演', 'Launch Sandbox', 'サンドボックスを開く', '샌드박스 열기'],
+  '脱敏命运签 & 分享海报': [
+    '脫敏命運籤 & 分享海報',
+    'Masked Fate Cards & Share Posters',
+    '金額非表示の運命カード＆共有ポスター',
+    '금액 숨김 운명 카드 & 공유 포스터',
+  ],
+  '默认隐藏真实金额，只展示暗礁倒计时、跃阶日期、裸辞续航与回流二维码': [
+    '預設隱藏真實金額，只展示暗礁倒數、躍階日期、裸辭續航與回流 QR Code',
+    'Masks exact balances by default — shares reef countdowns, milestones, runway & scannable QR.',
+    '金額を非表示にしたまま暗礁日・目標到達・退職耐久・QRコードを共有できます。',
+    '실제 금액을 숨기고 암초 D-Day·목표 시점·퇴사 생존력·QR 코드만 안전하게 공유합니다.',
+  ],
+  '生成现金流命运签': ['產生現金流命運籤', 'Cashflow Fate Card', '資金運命カード作成', '현금흐름 운명 카드'],
+  '开始现实校准': ['開始現實校準', 'Start Reality Check-In', '現実較正を開始', '현실 보정 시작'],
+  '暂未记录校准，点下方 1 分钟完成首次核对': [
+    '暫未記錄校準，點下方 1 分鐘完成首次核對',
+    'No check-ins yet — log today’s real cash in 1 minute to track drift.',
+    'まだ較正履歴がありません。1分で初回チェックを完了できます。',
+    '아직 보정 기록이 없습니다. 1분 만에 첫 잔고 점검을 시작해 보세요.',
+  ],
+  '公积金与缓冲': ['公積金與緩衝', 'Housing Fund & Buffers', '住宅積立・予備資金', '주택기금·버퍼'],
+  '500次压测': ['500次壓測', '500-Run Stress', '500回負荷検証', '500회 스트레스'],
+  '零收入跑道': ['零收入跑道', 'Zero-Income Runway', '無収入耐久', '무수입 생존력'],
+  '零金额脱敏海报': ['零金額脫敏海報', 'Masked Posters', '金額非表示ポスター', '금액 숨김 포스터'],
+  '现实核对': ['現實核對', 'Reality Check-In', '現実残高照合', '현실 잔액 점검'],
+  '上次校准': ['上次校準', 'Last Check-In', '前回較正', '최근 보정'],
+  '脱敏海报分享': ['脫敏海報分享', 'Masked Poster Share', '金額非表示シェア', '금액 숨김 공유'],
+  '首付 + 分期对比': ['頭期款 + 分期對比', 'Down Payment + Loan', '頭金＋分割比較', '계약금 + 할부 비교'],
+  '空窗期现金韧性': ['空窗期現金韌性', 'Gap-Period Resilience', '無収入期の耐性', '공백기 현금 내구성'],
+  '闲钱最优配置 PK': ['閒錢最優配置 PK', 'Optimal Surplus Split', '余剰資金の最適配分', '여유자금 최적 배분'],
+  '家庭新增开支曲线': ['家庭新增開支曲線', 'Family Expense Curve', '家族増加の支出推移', '가족 추가 지출 곡선'],
+  '突发黑天鹅': ['突發黑天鵝', 'Black Swan Shock', '突発ショック', '돌발 블랙스완'],
+  '大额支出 + 回撤': ['大額支出 + 回撤', 'Shock + Drawdown', '大口出費＋下落', '대형 지출 + 하락'],
+  '财务体检海报': ['財務體檢海報', 'Checkup Poster', '財務診断ポスター', '재무 검진 포스터'],
+  '每月 1 分钟现实校准': ['每月 1 分鐘現實校準', '1-Min Monthly Check-In', '月1分の現実較正', '월 1분 현실 보정'],
+  '当前个人斩杀线': ['目前個人斬殺線', 'Personal Kill-Line', '現在の資金限界線', '현재 개인 한계선'],
+  '全程最低水位': ['全程最低水位', 'Lowest Projected Cash', '期間中の最低残高', '전 기간 최저 잔액'],
+  '填入今天真实账户余额，立即看见预期偏差及对未来目标的蝴蝶效应': [
+    '填入今天真實帳戶餘額，立即看見預期偏差及對未來目標的蝴蝶效應',
+    'Enter today’s real cash balance to see drift & its butterfly effect on future goals.',
+    '今日の実際の現金残高を入力すると、計画差と将来目標への波及効果が分かります。',
+    '오늘 실제 계좌 잔액을 입력하면 예상과의 차이 및 미래 목표에 대한 나비효과를 바로 확인합니다.',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -4065,6 +4217,112 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `Merged (${total} in cloud · ${dup} conflict copy kept)`,
       `統合完了（クラウド ${total} 件 · 競合コピー ${dup} 件保持）`,
       `병합 완료 (클라우드 ${total}개 · 충돌 사본 ${dup}개 보존)`,
+    ];
+    return out[idx];
+  }
+  // Global Analysis unified coordinates dynamic patterns
+  if ((m = trimmed.match(/^(\d+)\s*岁退休可月领$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `${age}歲退休可月領`,
+      `Retire @ ${age} / Mo`,
+      `${age}歳リタイア月額`,
+      `${age}세 은퇴 월 수령`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*岁月领$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `${age}歲月領`,
+      `Age ${age}/Mo`,
+      `${age}歳月額`,
+      `${age}세 월액`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最早安全退\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `最早安全退 ${age}歲`,
+      `Safe @ ${age}`,
+      `最短安全 ${age}歳`,
+      `최단 안전 ${age}세`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^90岁(?:存活)?胜率\s*(\d+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `90歲勝率 ${pct}%`,
+      `Age-90 Odds ${pct}%`,
+      `90歳生存率 ${pct}%`,
+      `90세 생존율 ${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^底线\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`底線 ${amt}`, `Floor ${amt}`, `限界線 ${amt}`, `한계선 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最低\s+([\d-]+)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`最低 ${dt}`, `Low ${dt}`, `最低 ${dt}`, `최저 ${dt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([A-Z][+-]?)\s*级\s*\((\d+\/\d+)\)$/))) {
+    const [, grade, score] = m;
+    const out: Quad = [
+      `${grade} 級 (${score})`,
+      `Grade ${grade} (${score})`,
+      `ランク ${grade} (${score})`,
+      `${grade}등급 (${score})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([A-Z][+-]?)\s*级$/))) {
+    const [, grade] = m;
+    const out: Quad = [`${grade} 級`, `Grade ${grade}`, `ランク ${grade}`, `${grade}등급`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*天$/))) {
+    const [, days] = m;
+    const out: Quad = [`${days} 天`, `${days}d`, `${days}日`, `${days}일`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^健康评分\s*(\d+\/\d+)$/))) {
+    const [, score] = m;
+    const out: Quad = [
+      `健康評分 ${score}`,
+      `Score ${score}`,
+      `健全スコア ${score}`,
+      `건전성 ${score}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最近校准\s+([\d-]+)$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `最近校準 ${dt}`,
+      `Checked ${dt}`,
+      `最新較正 ${dt}`,
+      `최근 보정 ${dt}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^实盘\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`實盤 ${amt}`, `Actual ${amt}`, `実績 ${amt}`, `실제 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已校准\s*(\d+)\s*次$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `已校準 ${n} 次`,
+      `${n} check-in(s)`,
+      `較正 ${n} 回済`,
+      `보정 ${n}회 완료`,
     ];
     return out[idx];
   }

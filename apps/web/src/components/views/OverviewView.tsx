@@ -22,6 +22,7 @@ import {
   applyUnexpectedBufferToEntries,
   calculateCashflow,
   computeAutoKillLine,
+  computeLedgerGlobalSnapshot,
   deflateByInflation,
   resolveEntryBranchMode,
   type Entry,
@@ -34,8 +35,11 @@ import {
   type ProbabilityBranchReport,
   type UnexpectedBufferConfig,
 } from '@yuliu/shared';
+import { formatPosterAmount } from '../../lib/fateCopy.js';
 import { fmtDelta, fmtMoney } from '../../lib/format.js';
 import { usePreferences } from '../../lib/preferences.js';
+import { getRetirementLocale } from '../../lib/retirementCopy.js';
+import type { GlobalAnalysisLens } from './GlobalAnalysisView.js';
 import { BalanceCurveChart } from '../charts/BalanceCurveChart.js';
 import {
   ExpenseBreakdownChart,
@@ -69,6 +73,7 @@ interface OverviewViewProps {
   onOpenQuickCommand?: (tab?: 'nlp' | 'csv') => void;
   onOpenCheckIn?: () => void;
   onOpenPoster?: () => void;
+  onOpenAnalysis?: (lens?: GlobalAnalysisLens) => void;
   checkInCount?: number;
   readOnly?: boolean;
   onUpdateHorizon: (months: number) => void;
@@ -98,6 +103,7 @@ export function OverviewView({
   onOpenStressCheckup,
   onOpenCheckIn,
   onOpenPoster,
+  onOpenAnalysis,
   checkInCount = 0,
   readOnly = false,
   onUpdateHorizon,
@@ -106,6 +112,28 @@ export function OverviewView({
   onUpdateEntryBranch,
 }: OverviewViewProps) {
   const { t, prefs, updatePrefs, currencySymbol } = usePreferences();
+  const rPack = useMemo(() => getRetirementLocale(prefs.lang), [prefs.lang]);
+  const globalSnapshot = useMemo(
+    () =>
+      computeLedgerGlobalSnapshot(
+        ledger,
+        prePeriod,
+        entries,
+        runData.monthlyViews,
+        runData.run.summary.globalMinBalance,
+        runData.run.summary.firstNegativeDate,
+      ),
+    [
+      ledger,
+      prePeriod,
+      entries,
+      runData.monthlyViews,
+      runData.run.summary.globalMinBalance,
+      runData.run.summary.firstNegativeDate,
+    ],
+  );
+  const fmtRetireAmt = (val: string | number) =>
+    formatPosterAmount(val, 'full_amount', prefs.lang, currencySymbol);
   const [highlightedBranchId, setHighlightedBranchId] = useState<string | null>(null);
   const [addBranchMode, setAddBranchMode] = useState<'choice' | 'probability'>('choice');
   const [chartDim, setChartDim] = useState<ChartDimension>('balance');
@@ -1493,157 +1521,142 @@ export function OverviewView({
         </section>
       </div>
 
-      {/* ==================== 6 Pro Power-Engine Quick Launch Strip ==================== */}
-      {(onOpenQuickSpendCheck ||
+      {/* ==================== Unified Ledger Global Analysis Strip (Replaces fragmented popup buttons!) ==================== */}
+      {(onOpenAnalysis ||
+        onOpenQuickSpendCheck ||
         onOpenKillLineRescue ||
         onOpenDecisionSandbox ||
         onOpenStressCheckup ||
         onOpenCheckIn ||
         onOpenPoster) && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {onOpenQuickSpendCheck && (
-            <button
-              type="button"
-              onClick={onOpenQuickSpendCheck}
-              className="group surface-card btn-press flex items-center gap-3 rounded-2xl border-teal-200/80 p-3.5 text-left transition hover:border-teal-400 dark:border-teal-500/25 dark:hover:border-teal-400/60"
-            >
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-                <ShieldCheck className="h-4 w-4" />
+        <section className="surface-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                账本全局分析
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                  能花吗 · 快捷判断
-                </div>
-                <div className="mt-0.5 truncate text-[11px] text-zinc-400">
-                  输入日期金额 · 3秒查风险
-                </div>
-              </div>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-teal-600 dark:text-zinc-600 dark:group-hover:text-teal-400" />
-            </button>
-          )}
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                实时联动当前账本
+              </span>
+            </div>
+            {onOpenAnalysis && (
+              <button
+                type="button"
+                onClick={() => onOpenAnalysis('retire')}
+                className="btn-press inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
+              >
+                <span>进入全局分析</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
 
-          {onOpenKillLineRescue && (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {/* 1. Kill-Line & Safety */}
             <button
               type="button"
-              onClick={onOpenKillLineRescue}
-              className={`group surface-card btn-press flex items-center gap-3 rounded-2xl p-3.5 text-left transition ${
-                hitsKillLine
-                  ? 'border-rose-300/90 hover:border-rose-400 dark:border-rose-500/40 dark:hover:border-rose-400'
-                  : 'hover:border-rose-300 dark:hover:border-rose-500/40'
+              onClick={() =>
+                onOpenAnalysis ? onOpenAnalysis('risk') : onOpenKillLineRescue?.()
+              }
+              className={`group btn-press flex flex-col justify-between rounded-xl border p-3.5 text-left transition ${
+                globalSnapshot.hitsKillLine
+                  ? 'border-rose-300/80 bg-rose-50/40 hover:border-rose-400 dark:border-rose-500/35 dark:bg-rose-500/10'
+                  : 'border-zinc-200/75 bg-zinc-50/60 hover:border-teal-300 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-teal-500/40'
               }`}
             >
-              <span
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                  hitsKillLine
-                    ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-                    : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <LifeBuoy className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>斩杀线防线</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-zinc-300 transition-transform group-hover:translate-x-0.5 dark:text-zinc-600" />
+              </div>
+              <div
+                className={`mt-2 text-base font-extrabold tabular-nums ${
+                  globalSnapshot.hitsKillLine
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-teal-700 dark:text-teal-400'
                 }`}
               >
-                <LifeBuoy className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                  斩杀线与缓冲
-                </div>
-                <div className="mt-0.5 truncate text-[11px] text-zinc-400">
-                  公积金 · 融资反推精算
-                </div>
+                {globalSnapshot.hitsKillLine ? '已触及预警' : '安全通过'}
               </div>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-600 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
+              <div className="mt-1 truncate text-[11px] tabular-nums text-zinc-400">
+                {`底线 ${fmtMoney(globalSnapshot.killLineAmount)} · 公积金与缓冲`}
+              </div>
             </button>
-          )}
 
-          {onOpenDecisionSandbox && (
+            {/* 2. Live Retirement & Lifelong Sustainability */}
             <button
               type="button"
-              onClick={onOpenDecisionSandbox}
-              className="group surface-card btn-press flex items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-violet-300 dark:hover:border-violet-500/40"
+              onClick={() => onOpenAnalysis?.('retire')}
+              className="group btn-press flex flex-col justify-between rounded-xl border border-zinc-200/75 bg-zinc-50/60 p-3.5 text-left transition hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-sky-500/40"
             >
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-                <Sparkles className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                  {t('powerSandboxTitle')}
-                </div>
-                <div className="mt-0.5 truncate text-[11px] text-zinc-400">
-                  {t('powerSandboxSub')}
-                </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <TrendingUp className="h-3.5 w-3.5 text-sky-500" />
+                  <span>{`${globalSnapshot.retirement.input.retireAge}岁退休可月领`}</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-zinc-300 transition-transform group-hover:translate-x-0.5 dark:text-zinc-600" />
               </div>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-600 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
+              <div className="mt-2 text-base font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">
+                {`${fmtRetireAmt(globalSnapshot.retirement.atRetire.sustainableMonthlyToday)}${rPack.perMonth}`}
+              </div>
+              <div className="mt-1 truncate text-[11px] tabular-nums text-zinc-400">
+                {globalSnapshot.retirement.reversePlan.earliestSafeRetireAge !== null
+                  ? `最早安全退 ${globalSnapshot.retirement.reversePlan.earliestSafeRetireAge}岁 · 90岁胜率 ${globalSnapshot.retirement.survival.monteCarlo.survivalRatePct}%`
+                  : `90岁存活胜率 ${globalSnapshot.retirement.survival.monteCarlo.survivalRatePct}%`}
+              </div>
             </button>
-          )}
 
-          {onOpenStressCheckup && (
+            {/* 3. Resilience Grade & Quit-Job Runway */}
             <button
               type="button"
-              onClick={onOpenStressCheckup}
-              className="group surface-card btn-press flex items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-teal-300 dark:hover:border-teal-500/40"
+              onClick={() =>
+                onOpenAnalysis ? onOpenAnalysis('risk') : onOpenStressCheckup?.()
+              }
+              className="group btn-press flex flex-col justify-between rounded-xl border border-zinc-200/75 bg-zinc-50/60 p-3.5 text-left transition hover:border-violet-300 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-violet-500/40"
             >
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-                <Dice5 className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                  {t('powerStressTitle')}
-                </div>
-                <div className="mt-0.5 truncate text-[11px] text-zinc-400">
-                  {t('powerStressSub')}
-                </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Dice5 className="h-3.5 w-3.5 text-violet-500" />
+                  <span>抗压韧性与续航</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-zinc-300 transition-transform group-hover:translate-x-0.5 dark:text-zinc-600" />
               </div>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-600 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
+              <div className="mt-2 text-base font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">
+                {`${globalSnapshot.grade} 级 · ${globalSnapshot.runwayDays} 天`}
+              </div>
+              <div className="mt-1 truncate text-[11px] tabular-nums text-zinc-400">
+                {`健康评分 ${globalSnapshot.healthScore}/100 · 500次压测`}
+              </div>
             </button>
-          )}
 
-          {onOpenCheckIn && (
+            {/* 4. Decisions, Check-In & Fate Share */}
             <button
               type="button"
-              onClick={onOpenCheckIn}
-              className="group surface-card btn-press flex items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-sky-300 dark:hover:border-sky-500/40"
+              onClick={() =>
+                onOpenAnalysis ? onOpenAnalysis('decisions') : onOpenDecisionSandbox?.()
+              }
+              className="group btn-press flex flex-col justify-between rounded-xl border border-zinc-200/75 bg-zinc-50/60 p-3.5 text-left transition hover:border-amber-300 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-amber-500/40"
             >
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-                <RefreshCw className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                    {t('powerCheckInTitle')}
-                  </span>
-                  {checkInCount > 0 && (
-                    <span className="rounded-full bg-sky-50 px-1.5 py-0.2 text-[10px] font-semibold text-sky-700 tabular-nums dark:bg-sky-500/20 dark:text-sky-300">
-                      {checkInCount}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-0.5 truncate text-[11px] text-zinc-400">
-                  {t('powerCheckInSub')}
-                </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                  <span>决策与命运签</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-zinc-300 transition-transform group-hover:translate-x-0.5 dark:text-zinc-600" />
               </div>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-600 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
-            </button>
-          )}
-
-          {onOpenPoster && (
-            <button
-              type="button"
-              onClick={onOpenPoster}
-              className="group surface-card btn-press flex items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-amber-300 dark:hover:border-amber-500/40"
-            >
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                <ImageDown className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                  {t('powerPosterTitle')}
-                </div>
-                <div className="mt-0.5 truncate text-[11px] text-zinc-400">
-                  {t('powerPosterSub')}
-                </div>
+              <div className="mt-2 text-base font-extrabold text-zinc-900 dark:text-zinc-50">
+                能花吗 · 沙盘 · 晒图
               </div>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-600 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
+              <div className="mt-1 truncate text-[11px] text-zinc-400">
+                {checkInCount > 0
+                  ? `已校准 ${checkInCount} 次 · 脱敏海报分享`
+                  : '平行宇宙对比 · 现实校准与海报'}
+              </div>
             </button>
-          )}
-        </div>
+          </div>
+        </section>
       )}
 
       {/* ==================== Investment Goal & Compounding Wealth Section ==================== */}

@@ -59,9 +59,12 @@ const DayTimelineView = lazy(() =>
 const MonthlyTableView = lazy(() =>
   import('./components/views/MonthlyTableView.js').then((m) => ({ default: m.MonthlyTableView })),
 );
-const ToolsView = lazy(() =>
-  import('./components/views/ToolsView.js').then((m) => ({ default: m.ToolsView })),
+const GlobalAnalysisView = lazy(() =>
+  import('./components/views/GlobalAnalysisView.js').then((m) => ({
+    default: m.GlobalAnalysisView,
+  })),
 );
+import type { GlobalAnalysisLens } from './components/views/GlobalAnalysisView.js';
 const PersonalView = lazy(() =>
   import('./components/views/PersonalView.js').then((m) => ({ default: m.PersonalView })),
 );
@@ -162,6 +165,11 @@ export function App() {
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
 
   const [desktopTab, setDesktopTab] = useState<DesktopTab>('overview');
+  const [analysisLens, setAnalysisLens] = useState<GlobalAnalysisLens>('retire');
+  const openGlobalAnalysis = (lens: GlobalAnalysisLens = 'retire') => {
+    setAnalysisLens(lens);
+    setDesktopTab('tools');
+  };
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [newEntryKind, setNewEntryKind] = useState<EntryKind | null>(null);
@@ -750,6 +758,14 @@ export function App() {
           }}
           onOpenFateQuiz={(m = 'ledger') => setFateQuizState({ mode: m })}
           onOpenRetirement={() => setRetireModalState({})}
+          checkIns={ws.checkIns}
+          getSensitivity={activeGetSensitivity}
+          getEntrySensitivity={activeGetEntrySensitivity}
+          getEarlySettlement={activeGetEarlySettlement}
+          onSaveRetirementProfile={
+            isPreviewMode ? undefined : (retirementProfile) => ws.updateLedger({ retirementProfile })
+          }
+          onApplyRetirementToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
           onOpenModal={(tab) => setModalTab(tab)}
           onRollbackRun={(runId) => !isPreviewMode && ws.rollbackToRun(runId)}
           onClearAllData={handleClearAllLocalData}
@@ -1148,24 +1164,6 @@ export function App() {
                 <>
                   <button
                     type="button"
-                    onClick={() => setFateQuizState({ mode: 'ledger' })}
-                    title="生成命运签海报或 30 秒快测分享"
-                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-teal-200/80 bg-teal-50/75 px-2 text-xs font-semibold text-teal-800 hover:bg-teal-100/80 xl:px-2.5 dark:border-teal-500/30 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span className="hidden lg:inline">命运签</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRetireModalState({})}
-                    title="早退与退休金规划 · 任意岁数与目标反推"
-                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-sky-200/80 bg-sky-50/75 px-2 text-xs font-semibold text-sky-800 hover:bg-sky-100/80 xl:px-2.5 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
-                  >
-                    <TrendingUp className="h-3.5 w-3.5" />
-                    <span className="hidden lg:inline">退休规划</span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setQuickCmdTab('nlp')}
                     title="一句话极速建模 / 微信支付宝账单 CSV 导入 (Ctrl+K)"
                     className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200/90 bg-zinc-50 px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 xl:px-2.5 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
@@ -1287,6 +1285,7 @@ export function App() {
                       setPosterStressSeed(null);
                       setShowPoster(true);
                     }}
+                    onOpenAnalysis={openGlobalAnalysis}
                     checkInCount={ws.checkIns.length}
                     readOnly={isPreviewMode}
                     onUpdateHorizon={(horizonMonths) =>
@@ -1360,12 +1359,38 @@ export function App() {
                 )}
 
                 {desktopTab === 'tools' && (
-                  <ToolsView
+                  <GlobalAnalysisView
+                    key={analysisLens}
+                    initialLens={analysisLens}
+                    ledger={ledger}
+                    prePeriod={prePeriod}
                     entries={entries}
-                    monthlyViews={runData.monthlyViews}
+                    runData={runData}
+                    checkIns={ws.checkIns}
+                    readOnly={isPreviewMode}
                     getSensitivity={activeGetSensitivity}
                     getEntrySensitivity={activeGetEntrySensitivity}
                     getEarlySettlement={activeGetEarlySettlement}
+                    onSaveRetirementProfile={
+                      isPreviewMode
+                        ? undefined
+                        : (retirementProfile) => ws.updateLedger({ retirementProfile })
+                    }
+                    onApplyRetirementToLedger={
+                      isPreviewMode ? undefined : handleApplyRetirementToLedger
+                    }
+                    onOpenQuickSpendCheck={() => setShowQuickSpendCheck(true)}
+                    onOpenKillLineRescue={() => setShowKillLineRescue(true)}
+                    onOpenDecisionSandbox={
+                      isStrictReadOnly ? undefined : () => setShowDecisionSandbox(true)
+                    }
+                    onOpenStressCheckup={() => setShowStressCheckup(true)}
+                    onOpenCheckIn={isPreviewMode ? undefined : () => setShowCheckIn(true)}
+                    onOpenFateQuiz={(m = 'ledger') => setFateQuizState({ mode: m })}
+                    onOpenPoster={() => {
+                      setPosterStressSeed(null);
+                      setShowPoster(true);
+                    }}
                   />
                 )}
 

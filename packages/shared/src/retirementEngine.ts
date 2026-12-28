@@ -1,12 +1,18 @@
 import { D, Decimal, toMoney2 } from './decimal.js';
-import { getEffectiveRecurringAmount } from './engine.js';
+import { computeFinancingMonthlyPayment, getEffectiveRecurringAmount } from './engine.js';
+import { runMonteCarloAndStressTest } from './decisions.js';
+import { computeAutoKillLine } from './rescue.js';
 import type {
   Entry,
+  FinancingPayload,
   IncomePayload,
   InvestmentPayload,
   Ledger,
+  LiabilityPayload,
+  MonthlyView,
   PrePeriod,
   RecurringPayload,
+  RetirementProfileConfig,
 } from './types.js';
 
 export type PensionEstimatorMode = 'cn_formula' | 'direct';
@@ -232,7 +238,7 @@ export function createDefaultRetirementInput(): RetirementPlanInput {
   };
 }
 
-/** Seed realistic defaults automatically from the user's active Yuliu Ledger */
+/** Seed realistic defaults automatically from the user's active Yuliu Ledger + saved retirementProfile */
 export function seedRetirementInputFromLedger(
   ledger: Ledger,
   _prePeriod: PrePeriod,
@@ -289,7 +295,110 @@ export function seedRetirementInputFromLedger(
     const avgApr = Decimal.min(15, Decimal.max(2, weightedReturnNum.div(monthlyDca)));
     base.preRetireReturnPct = avgApr.toFixed(1);
   }
+
+  // Merge user's persisted ledger.retirementProfile while keeping live ledger metrics synced unless explicitly overridden
+  const saved: RetirementProfileConfig | undefined = ledger.retirementProfile;
+  if (saved) {
+    if (saved.currentAge !== undefined) base.currentAge = saved.currentAge;
+    if (saved.retireAge !== undefined) base.retireAge = saved.retireAge;
+    if (saved.pensionStartAge !== undefined) base.pensionStartAge = saved.pensionStartAge;
+    if (saved.lifeExpectancy !== undefined) base.lifeExpectancy = saved.lifeExpectancy;
+    if (saved.postRetireReturnPct !== undefined) base.postRetireReturnPct = saved.postRetireReturnPct;
+    if (saved.inflationPct !== undefined) base.inflationPct = saved.inflationPct;
+    if (saved.pensionMode !== undefined) base.pensionMode = saved.pensionMode;
+    if (saved.directMonthlyPensionToday !== undefined)
+      base.directMonthlyPensionToday = saved.directMonthlyPensionToday;
+    if (saved.cnLocalAvgWage !== undefined) base.cnLocalAvgWage = saved.cnLocalAvgWage;
+    if (saved.cnContribIndex !== undefined) base.cnContribIndex = saved.cnContribIndex;
+    if (saved.cnPaidYearsNow !== undefined) base.cnPaidYearsNow = saved.cnPaidYearsNow;
+    if (saved.cnMinContribYears !== undefined) base.cnMinContribYears = saved.cnMinContribYears;
+    if (saved.cnPersonalAccountNow !== undefined) base.cnPersonalAccountNow = saved.cnPersonalAccountNow;
+    if (saved.cnMonthlyPersonalContrib !== undefined)
+      base.cnMonthlyPersonalContrib = saved.cnMonthlyPersonalContrib;
+    if (saved.cnSelfPayBridgeToMinYears !== undefined)
+      base.cnSelfPayBridgeToMinYears = saved.cnSelfPayBridgeToMinYears;
+    if (saved.cnBridgeSelfPayMonthlyToday !== undefined)
+      base.cnBridgeSelfPayMonthlyToday = saved.cnBridgeSelfPayMonthlyToday;
+    if (saved.bridgeSideIncomeToday !== undefined)
+      base.bridgeSideIncomeToday = saved.bridgeSideIncomeToday;
+    if (saved.healthcareStepUp !== undefined) base.healthcareStepUp = saved.healthcareStepUp;
+    if (saved.earlyBearShock !== undefined) base.earlyBearShock = saved.earlyBearShock;
+    if (saved.annualVolatilityPct !== undefined) base.annualVolatilityPct = saved.annualVolatilityPct;
+    if (saved.overrideCurrentAssets) base.currentAssets = saved.overrideCurrentAssets;
+    if (saved.overrideMonthlySavings) base.monthlySavings = saved.overrideMonthlySavings;
+    if (saved.overrideTargetMonthlyToday)
+      base.targetMonthlyPensionToday = saved.overrideTargetMonthlyToday;
+    if (saved.overridePreRetireReturnPct)
+      base.preRetireReturnPct = saved.overridePreRetireReturnPct;
+  }
+
   return base;
+}
+
+export interface LedgerGlobalSnapshot {
+  killLineAmount: string;
+  hitsKillLine: boolean;
+  runwayDays: number;
+  grade: 'S' | 'A' | 'B' | 'C' | 'D';
+  healthScore: number;
+  retirement: RetirementPlanReport;
+}
+
+/**
+ * Computes ONE unified global analysis snapshot directly driven by the active Ledger.
+ * Every edit to any entry in the ledger automatically refreshes Kill-Line, Runway, Resilience Grade & Retirement!
+ */
+export function computeLedgerGlobalSnapshot(
+  ledger: Ledger,
+  prePeriod: PrePeriod,
+  entries: Entry[],
+  monthlyViews: MonthlyView[],
+  globalMinBalance: string,
+  firstNegativeDate: string | null,
+): LedgerGlobalSnapshot {
+  const autoKill = computeAutoKillLine(entries, monthlyViews, ledger.liquidityPool);
+  const hitsKillLine =
+    D(globalMinBalance).lt(D(autoKill.killLineAmount).minus('0.005')) ||
+    firstNegativeDate !== null;
+
+  let monthlyBurn = new Decimal(0);
+  for (const e of entries) {
+    if (!e.isActive) continue;
+    if (e.kind === 'recurring') {
+      const p = e.payload as RecurringPayload;
+      const eff = getEffectiveRecurringAmount(p);
+      if (p.frequency === 'monthly') monthlyBurn = monthlyBurn.plus(eff);
+      else if (p.frequency === 'quarterly') monthlyBurn = monthlyBurn.plus(eff.div(3));
+      else if (p.frequency === 'yearly') monthlyBurn = monthlyBurn.plus(eff.div(12));
+    } else if (e.kind === 'liability') {
+      const p = e.payload as LiabilityPayload;
+      if ((p.remainingPeriods ?? 0) > 0) monthlyBurn = monthlyBurn.plus(D(p.monthly || '0'));
+    } else if (e.kind === 'financing') {
+      const p = e.payload as FinancingPayload;
+      if ((p.periods ?? 0) > 0) monthlyBurn = monthlyBurn.plus(computeFinancingMonthlyPayment(p));
+    }
+  }
+  const liquidStart = Decimal.max(0, D(ledger.startingCash || '0'));
+  const runwayDays = monthlyBurn.gt(0)
+    ? Math.min(3650, Math.max(0, Math.round(liquidStart.div(monthlyBurn).mul(30).toNumber())))
+    : 999;
+
+  const stress = runMonteCarloAndStressTest(ledger, prePeriod, entries, {
+    simulations: 120,
+    annualVolatilityPct: 14,
+  });
+
+  const retireInput = seedRetirementInputFromLedger(ledger, prePeriod, entries);
+  const retirement = evaluateRetirementPlan(retireInput);
+
+  return {
+    killLineAmount: autoKill.killLineAmount,
+    hitsKillLine,
+    runwayDays,
+    grade: stress.grade,
+    healthScore: stress.score,
+    retirement,
+  };
 }
 
 function sanitizeInput(raw: RetirementPlanInput): RetirementPlanInput {
