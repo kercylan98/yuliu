@@ -9,6 +9,7 @@ import {
 import { createPortal } from 'react-dom';
 import { containsMathOperator, evaluateMoneyExpression } from '@yuliu/shared';
 import { fmtMoney } from '../../lib/format.js';
+import { usePreferences } from '../../lib/preferences.js';
 
 export const MATH_OPS: Array<{ insert: string; label: string }> = [
   { insert: '+', label: '+' },
@@ -145,6 +146,7 @@ export function MoneyMathInput({
   placeholder,
   ...rest
 }: MoneyMathInputProps) {
+  const { tr } = usePreferences();
   const inputRef = useRef<HTMLInputElement>(null);
   const externalStr = value === null || value === undefined ? '' : String(value);
   const [draft, setDraft] = useState<string | null>(null);
@@ -296,7 +298,7 @@ export function MoneyMathInput({
               {`= ${fmtMoney(liveEval.formatted)}`}
             </span>
           ) : (
-            <span>支持四则运算</span>
+            <span>{tr('支持四则运算')}</span>
           )}
         </span>
       </FloatingMathToolbar>

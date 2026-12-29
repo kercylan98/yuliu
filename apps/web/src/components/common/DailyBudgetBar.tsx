@@ -130,7 +130,7 @@ export function DailyBudgetBar({
   onSetDailyBudgetOverride,
   onJumpToDate,
 }: DailyBudgetBarProps) {
-  const { currencySymbol } = usePreferences();
+  const { currencySymbol, tr } = usePreferences();
   const today = getLocalTodayIso();
   const currentMonthKey = today.slice(0, 7);
 
@@ -418,10 +418,10 @@ export function DailyBudgetBar({
               <span className="truncate text-[11px] tabular-nums text-zinc-400">
                 {parsedPreview?.hadExpression ? (
                   <span className="font-semibold text-teal-700 dark:text-teal-400">
-                    {`算式结果 ${fmtMoney(parsedPreview.amount)}`}
+                    {tr(`算式结果 ${fmtMoney(parsedPreview.amount)}`)}
                   </span>
                 ) : (
-                  <span>支持四则运算，如 18+12 或 360/4</span>
+                  <span>{tr('支持四则运算，如 18+12 或 360/4')}</span>
                 )}
               </span>
             </FloatingMathToolbar>

@@ -5187,6 +5187,17 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     ];
     return out[idx];
   }
+  if ((m = trimmed.match(/^当前口径：([^=]+?)\s*=\s*([^·]+)$/))) {
+    const [, formula, amt] = m;
+    const translatedFormula = translateText(formula.trim(), lang);
+    const out: Quad = [
+      `目前口徑：${translatedFormula} = ${amt.trim()}`,
+      `Active: ${translatedFormula} = ${amt.trim()}`,
+      `現在の基準：${translatedFormula} = ${amt.trim()}`,
+      `현재 기준: ${translatedFormula} = ${amt.trim()}`,
+    ];
+    return out[idx];
+  }
   if ((m = trimmed.match(/^断薪参考\s*1\s*月生存费\s+([^（(]+)[（(]可扛约\s*(\d+)\s*天[）)]$/))) {
     const [, amt, days] = m;
     const out: Quad = [
