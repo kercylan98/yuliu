@@ -280,6 +280,34 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '本月无现金变动流水，余额保持不变': ['本月無現金變動流水，餘額保持不變', 'No cashflow events this month; balance unchanged.', '今月は入出金がなく、残高は変わりません。', '이번 달 현금 변동이 없어 잔액이 유지됩니다.'],
   '低于备用线': ['低於備用線', 'Below Reserve', '予備費割れ', '비상금 미달'],
   '账本基准与备用金': ['帳本基準與備用金', 'Baseline & Emergency Reserve', '初期設定と予備費', '원장 기준 및 비상금'],
+  '出生年月日（选填）': ['出生年月日（選填）', 'Date of Birth (Optional)', '生年月日（任意）', '생년월일 (선택)'],
+  '账本出生年月日': ['帳本出生年月日', 'Ledger Birth Date', '帳簿の生年月日', '원장 생년월일'],
+  '选择出生日期': ['選擇出生日期', 'Select birth date', '生年月日を選択', '생년월일 선택'],
+  '选择出生年月日（如 1998-06-15）': [
+    '選擇出生年月日（如 1998-06-15）',
+    'Select birth date (e.g. 1998-06-15)',
+    '生年月日を選択（例：1998-06-15）',
+    '생년월일 선택 (예: 1998-06-15)',
+  ],
+  '选填 · 算退休岁数': ['選填 · 算退休歲數', 'Opt. · for retire age', '任意・退職年齢計算', '선택 · 은퇴 연령 계산'],
+  '未设置（默认按 28 岁推算退休）': [
+    '未設定（預設按 28 歲推算退休）',
+    'Not set (defaults to age 28 for retirement)',
+    '未設定（既定28歳で退職試算）',
+    '미설정 (기본 28세 기준 은퇴 계산)',
+  ],
+  '设置后自动换算年龄，无需每年手动改': [
+    '設定後自動換算年齡，無需每年手動改',
+    'Auto-computes age without manual yearly edits',
+    '設定すると年齢を自動計算（毎年更新不要）',
+    '설정 시 매년 수정 없이 연령 자동 계산',
+  ],
+  '由出生年月日自动推算': [
+    '由出生年月日自動推算',
+    'Auto-derived from birth date',
+    '生年月日から自動計算',
+    '생년월일로 자동 계산됨',
+  ],
   '应急备用金（账户安全底线）': ['應急備用金（帳戶安全底線）', 'Emergency Reserve (Safety Floor)', '緊急予備費（安全ライン）', '비상금 (계좌 안전 마지노선)'],
   '推演周期（6–360 个月）': ['推演週期（6–360 個月）', 'Projection Horizon (6–360 mo)', '予測期間（6〜360ヶ月）', '예측 기간 (6~360개월)'],
   '未发生时的备选金额（默认 ¥0）': ['未發生時的備選金額（預設 0）', 'Fallback amount if it does not happen (default 0)', '発生しない場合の代替金額（既定 0）', '미발생 시 대체 금액 (기본 0)'],
@@ -5280,6 +5308,36 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `No-income ref: 1-mo survival ${amt} (~${days}d runway)`,
       `無収入参考：1ヶ月生存費 ${amt}（約${days}日耐性）`,
       `무수입 참고: 1개월 생존비 ${amt} (약 ${days}일 버팀)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前\s*(\d+)\s*岁\s*·\s*自动同步退休节点$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `目前 ${age} 歲 · 自動同步退休節點`,
+      `Age ${age} · synced to retirement`,
+      `現在 ${age}歳・退職試算と自動連動`,
+      `현재 ${age}세 · 은퇴 계산 자동 연동`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已按出生日期自动计算为\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `已按出生日期自動計算為 ${age} 歲`,
+      `Auto-calculated as age ${age} from birth date`,
+      `生年月日から ${age}歳 として自動算出済`,
+      `생년월일 기준 ${age}세로 자동 계산됨`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^基准设置\s*·\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `基準設定 · ${age}歲`,
+      `Baseline · Age ${age}`,
+      `初期設定・${age}歳`,
+      `기준 설정 · ${age}세`,
     ];
     return out[idx];
   }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createSeedBundle,
   calculateCashflow,
+  computeAgeFromBirthDate,
   computeLedgerGlobalSnapshot,
   createDefaultRetirementInput,
   evaluateRetirementPlan,
@@ -95,6 +96,36 @@ describe('Retirement & Early-FIRE Planning Engine', () => {
     expect(getCnDivisorMonths(60)).toBe(139);
     expect(getCnDivisorMonths(63)).toBe(117);
     expect(getCnDivisorMonths(65)).toBe(101);
+  });
+
+  it('auto-derives exact currentAge from ledger.birthDate and clamps retireAge cleanly', () => {
+    expect(computeAgeFromBirthDate('1998-06-15', '2026-12-29')).toBe(28);
+    expect(computeAgeFromBirthDate('1998-12-30', '2026-12-29')).toBe(27);
+    expect(computeAgeFromBirthDate('1998-12-29', '2026-12-29')).toBe(28);
+    expect(computeAgeFromBirthDate('invalid', '2026-12-29')).toBeNull();
+
+    const seed = createSeedBundle('birth-test', 'u1');
+    seed.ledger.birthDate = '1993-04-10';
+    seed.ledger.retirementProfile = { currentAge: 22 }; // stale manual age should be overridden by birthDate
+    const seeded = seedRetirementInputFromLedger(
+      seed.ledger,
+      seed.prePeriod,
+      seed.entries,
+      '2026-12-29',
+    );
+    expect(seeded.currentAge).toBe(33);
+
+    // Older user (age 48) without explicit retireAge gets sensible retireAge > currentAge
+    seed.ledger.birthDate = '1978-03-01';
+    seed.ledger.retirementProfile = undefined;
+    const seededOlder = seedRetirementInputFromLedger(
+      seed.ledger,
+      seed.prePeriod,
+      seed.entries,
+      '2026-12-29',
+    );
+    expect(seededOlder.currentAge).toBe(48);
+    expect(seededOlder.retireAge).toBeGreaterThan(48);
   });
 
   it('tracks ledger pension entries on MonthlyView and auto-feeds global retirement snapshot', () => {

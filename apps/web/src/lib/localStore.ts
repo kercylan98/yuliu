@@ -100,6 +100,7 @@ export function todayIso(): string {
 export function createBlankLedgerData(input: {
   name: string;
   startDate: string;
+  birthDate?: string | null;
   startingCash: string;
   paydayDay: number;
   reserveAmount?: string;
@@ -130,6 +131,7 @@ export function createBlankLedgerData(input: {
     name: input.name.trim() || '我的现金流账本',
     description: '',
     startDate: start,
+    birthDate: input.birthDate || null,
     startingCash: input.startingCash || '0',
     paydayDay: payday,
     horizonMonths: input.horizonMonths ?? 18,

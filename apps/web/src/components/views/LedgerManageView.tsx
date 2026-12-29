@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   D,
+  computeAgeFromBirthDate,
   computeFinancingEffectiveAprPct,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
@@ -394,7 +395,10 @@ export function LedgerManageView({
                   onClick={onSelectPrePeriod}
                   className="btn-press rounded-lg px-2 py-1 text-[11px] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 >
-                  基准设置
+                  {(() => {
+                    const age = computeAgeFromBirthDate(ledger.birthDate);
+                    return age !== null ? `基准设置 · ${age}岁` : '基准设置';
+                  })()}
                 </button>
               </div>
             )}

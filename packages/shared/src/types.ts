@@ -178,6 +178,8 @@ export interface Ledger {
   name: string;
   description: string;
   startDate: string; // YYYY-MM-DD
+  /** Optional owner birth date (YYYY-MM-DD) used to auto-derive current age for retirement & pension planning */
+  birthDate?: string | null;
   startingCash: string; // Decimal string
   paydayDay: number; // e.g. 5
   horizonMonths: number; // e.g. 26

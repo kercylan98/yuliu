@@ -52,6 +52,7 @@ export interface GlobalAnalysisViewProps {
     targetMonthKey: string,
   ) => EarlySettlementQuote | null;
   onSaveRetirementProfile?: (profile: RetirementProfileConfig) => void;
+  onUpdateBirthDate?: (birthDate: string | null) => void;
   onApplyRetirementToLedger?: (
     entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
     summaryNote: string,
@@ -78,6 +79,7 @@ export function GlobalAnalysisView({
   getEntrySensitivity,
   getEarlySettlement,
   onSaveRetirementProfile,
+  onUpdateBirthDate,
   onApplyRetirementToLedger,
   onOpenQuickSpendCheck,
   onOpenKillLineRescue,
@@ -287,6 +289,7 @@ export function GlobalAnalysisView({
             embedded
             existingLedger={{ ledger, prePeriod, entries }}
             onSaveProfile={readOnly ? undefined : onSaveRetirementProfile}
+            onUpdateBirthDate={readOnly ? undefined : onUpdateBirthDate}
             onApplyToLedger={readOnly ? undefined : onApplyRetirementToLedger}
           />
         </section>

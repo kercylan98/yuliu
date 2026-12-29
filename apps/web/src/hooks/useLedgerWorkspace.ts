@@ -249,6 +249,7 @@ export function useLedgerWorkspace() {
     (input: {
       name: string;
       startDate: string;
+      birthDate?: string | null;
       startingCash: string;
       paydayDay: number;
       reserveAmount?: string;

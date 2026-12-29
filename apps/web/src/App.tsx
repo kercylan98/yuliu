@@ -414,6 +414,16 @@ export function App() {
               ? { ledger: activeLedger, prePeriod: activePrePeriod, entries: activeEntries }
               : null
           }
+          onSaveProfile={
+            activeLedger && !isPreviewMode
+              ? (retirementProfile) => ws.updateLedger({ retirementProfile })
+              : undefined
+          }
+          onUpdateBirthDate={
+            activeLedger && !isPreviewMode
+              ? (birthDate) => ws.updateLedger({ birthDate })
+              : undefined
+          }
           onApplyToLedger={
             activeLedger && !isPreviewMode ? handleApplyRetirementToLedger : undefined
           }
@@ -968,6 +978,9 @@ export function App() {
             existingLedger={{ ledger, prePeriod, entries }}
             onSaveProfile={
               isPreviewMode ? undefined : (retirementProfile) => ws.updateLedger({ retirementProfile })
+            }
+            onUpdateBirthDate={
+              isPreviewMode ? undefined : (birthDate) => ws.updateLedger({ birthDate })
             }
             onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
             onClose={handleCloseRetirement}
@@ -1626,6 +1639,9 @@ export function App() {
             existingLedger={{ ledger, prePeriod, entries }}
             onSaveProfile={
               isPreviewMode ? undefined : (retirementProfile) => ws.updateLedger({ retirementProfile })
+            }
+            onUpdateBirthDate={
+              isPreviewMode ? undefined : (birthDate) => ws.updateLedger({ birthDate })
             }
             onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
             onClose={handleCloseRetirement}

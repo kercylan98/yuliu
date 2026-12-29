@@ -27,6 +27,7 @@ interface OnboardingEmptyViewProps {
   onCreateLedger: (input: {
     name: string;
     startDate: string;
+    birthDate?: string | null;
     startingCash: string;
     paydayDay: number;
     reserveAmount?: string;
@@ -100,6 +101,7 @@ export function OnboardingEmptyView({
   const [startingCash, setStartingCash] = useState('');
   const [reserveAmount, setReserveAmount] = useState('');
   const [startDate, setStartDate] = useState(todayIso());
+  const [birthDate, setBirthDate] = useState('');
   const [paydayDay, setPaydayDay] = useState('5');
   const [horizonMonths, setHorizonMonths] = useState('24');
 
@@ -109,6 +111,7 @@ export function OnboardingEmptyView({
     onCreateLedger({
       name: name.trim() || '我的现金流账本',
       startDate,
+      birthDate: birthDate || null,
       startingCash: startingCash.trim() || '0',
       paydayDay: Number(paydayDay) || 5,
       reserveAmount: reserveAmount.trim() || undefined,
@@ -357,7 +360,7 @@ export function OnboardingEmptyView({
 
                   <div className="collapse-grid" data-open={showAdvanced}>
                     <div className="collapse-inner">
-                      <div className="mt-3 grid grid-cols-3 gap-2.5 border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
+                      <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
                         <div className="block">
                           <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                             起算日期
@@ -384,6 +387,22 @@ export function OnboardingEmptyView({
                               value: String(d),
                               label: `每月 ${d} 号`,
                             }))}
+                          />
+                        </div>
+
+                        <div className="block">
+                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                            出生年月日（选填）
+                          </span>
+                          <DatePicker
+                            size="sm"
+                            clearable
+                            defaultViewYear={1998}
+                            maxDate={todayIso()}
+                            placeholder={tr('选填 · 算退休岁数')}
+                            value={birthDate}
+                            onChange={setBirthDate}
+                            className="mt-1 w-full"
                           />
                         </div>
 

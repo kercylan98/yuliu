@@ -58,10 +58,10 @@ function getTodayParts(): { y: number; m: number; d: number; iso: string; ym: st
   return { y, m, d, iso: `${y}-${pad2(m)}-${pad2(d)}`, ym: `${y}-${pad2(m)}` };
 }
 
-function formatMonthHeader(year: number, month1: number, lang: LangMode): string {
-  if (lang === 'en-US') return `${MONTHS_FULL_EN[month1 - 1]} ${year}`;
-  if (lang === 'ko-KR') return `${year}년 ${month1}월`;
-  return `${year}年${month1}月`;
+function formatYearOption(year: number, lang: LangMode): string {
+  if (lang === 'en-US') return String(year);
+  if (lang === 'ko-KR') return `${year}년`;
+  return `${year}年`;
 }
 
 function formatMonthDisplay(ym: string, lang: LangMode): string {
@@ -122,6 +122,12 @@ interface CommonPickerProps {
   placeholder?: string;
   className?: string;
   size?: 'xs' | 'sm' | 'md';
+  /** Optional initial calendar year when value is empty (e.g. 1998 for birthDate pickers) */
+  defaultViewYear?: number;
+  /** Optional lower ISO date bound YYYY-MM-DD */
+  minDate?: string;
+  /** Optional upper ISO date bound YYYY-MM-DD */
+  maxDate?: string;
 }
 
 const SIZE_CLASSES: Record<'xs' | 'sm' | 'md', string> = {
@@ -141,6 +147,9 @@ export function DatePicker({
   placeholder,
   className = '',
   size = 'md',
+  defaultViewYear,
+  minDate,
+  maxDate,
 }: CommonPickerProps) {
   const { prefs } = usePreferences();
   const lang = prefs.lang;
@@ -153,9 +162,12 @@ export function DatePicker({
     return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
   })();
 
+  const initialYear = parsed?.y ?? defaultViewYear ?? today.y;
+  const initialMonth = parsed?.m ?? (defaultViewYear && !parsed ? 1 : today.m);
+
   const [open, setOpen] = useState(false);
-  const [viewYear, setViewYear] = useState(parsed?.y ?? today.y);
-  const [viewMonth, setViewMonth] = useState(parsed?.m ?? today.m);
+  const [viewYear, setViewYear] = useState(initialYear);
+  const [viewMonth, setViewMonth] = useState(initialMonth);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -163,10 +175,20 @@ export function DatePicker({
 
   useEffect(() => {
     if (open) {
-      setViewYear(parsed?.y ?? today.y);
-      setViewMonth(parsed?.m ?? today.m);
+      setViewYear(parsed?.y ?? defaultViewYear ?? today.y);
+      setViewMonth(parsed?.m ?? (defaultViewYear && !parsed ? 1 : today.m));
     }
-  }, [open, parsed?.y, parsed?.m, today.y, today.m]);
+  }, [open, parsed?.y, parsed?.m, defaultViewYear, today.y, today.m]);
+
+  const minYearBound = minDate && /^\d{4}/.test(minDate) ? Number(minDate.slice(0, 4)) : 1935;
+  const maxYearBound =
+    maxDate && /^\d{4}/.test(maxDate)
+      ? Number(maxDate.slice(0, 4))
+      : Math.max(today.y + 40, viewYear + 5);
+  const yearOptions: number[] = [];
+  for (let y = maxYearBound; y >= minYearBound; y--) {
+    yearOptions.push(y);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -261,8 +283,8 @@ export function DatePicker({
             style={{ top: pos.top, left: pos.left, width: 272 }}
             className="animate-pop-in surface-elevated fixed z-[90] rounded-2xl p-3 text-xs select-none"
           >
-            {/* Header */}
-            <div className="mb-2 flex items-center justify-between">
+            {/* Header with instant Year & Month selectors (fast jumping to birth years or long horizons!) */}
+            <div className="mb-2 flex items-center justify-between gap-1">
               <button
                 type="button"
                 onClick={() => stepMonth(-1)}
@@ -270,8 +292,35 @@ export function DatePicker({
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <div className="flex items-center gap-1.5 font-semibold text-zinc-900 tabular-nums dark:text-zinc-100">
-                <span>{formatMonthHeader(viewYear, viewMonth, lang)}</span>
+              <div className="flex items-center gap-1 font-semibold text-zinc-900 tabular-nums dark:text-zinc-100">
+                <select
+                  aria-label="Year"
+                  value={viewYear}
+                  onChange={(e) => setViewYear(Number(e.target.value))}
+                  className="cursor-pointer rounded-md border border-transparent bg-transparent px-1 py-0.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 focus:border-zinc-300 focus:outline-none dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus:border-zinc-700"
+                >
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y} className="bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
+                      {formatYearOption(y, lang)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Month"
+                  value={viewMonth}
+                  onChange={(e) => setViewMonth(Number(e.target.value))}
+                  className="cursor-pointer rounded-md border border-transparent bg-transparent px-1 py-0.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 focus:border-zinc-300 focus:outline-none dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus:border-zinc-700"
+                >
+                  {MONTHS_SHORT[lang].map((mLabel, i) => (
+                    <option
+                      key={i + 1}
+                      value={i + 1}
+                      className="bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100"
+                    >
+                      {lang === 'en-US' ? MONTHS_FULL_EN[i].slice(0, 3) : mLabel}
+                    </option>
+                  ))}
+                </select>
               </div>
               <button
                 type="button"
@@ -296,22 +345,28 @@ export function DatePicker({
               {cells.map((c) => {
                 const isSelected = c.iso === value;
                 const isToday = c.iso === today.iso;
+                const isOutOfBounds =
+                  (minDate ? c.iso < minDate : false) || (maxDate ? c.iso > maxDate : false);
                 return (
                   <button
                     key={c.iso}
                     type="button"
+                    disabled={isOutOfBounds}
                     onClick={() => {
+                      if (isOutOfBounds) return;
                       onChange(c.iso);
                       setOpen(false);
                     }}
                     className={`flex h-8 w-full items-center justify-center rounded-lg text-[11px] font-medium transition ${
-                      isSelected
-                        ? 'bg-zinc-900 font-bold text-white shadow-2xs dark:bg-zinc-100 dark:text-zinc-900'
-                        : isToday
-                          ? 'bg-teal-50 font-semibold text-teal-700 ring-1 ring-inset ring-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/40'
-                          : c.inMonth
-                            ? 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800'
-                            : 'text-zinc-300 hover:bg-zinc-50 dark:text-zinc-600 dark:hover:bg-zinc-800/50'
+                      isOutOfBounds
+                        ? 'cursor-not-allowed text-zinc-200 dark:text-zinc-700'
+                        : isSelected
+                          ? 'bg-zinc-900 font-bold text-white shadow-2xs dark:bg-zinc-100 dark:text-zinc-900'
+                          : isToday
+                            ? 'bg-teal-50 font-semibold text-teal-700 ring-1 ring-inset ring-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/40'
+                            : c.inMonth
+                              ? 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800'
+                              : 'text-zinc-300 hover:bg-zinc-50 dark:text-zinc-600 dark:hover:bg-zinc-800/50'
                     }`}
                   >
                     {c.day}
@@ -336,16 +391,18 @@ export function DatePicker({
               ) : (
                 <span />
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  onChange(today.iso);
-                  setOpen(false);
-                }}
-                className="rounded-md px-2 py-1 font-medium text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-500/15"
-              >
-                {ui.today}
-              </button>
+              {(!maxDate || today.iso <= maxDate) && (!minDate || today.iso >= minDate) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(today.iso);
+                    setOpen(false);
+                  }}
+                  className="rounded-md px-2 py-1 font-medium text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-500/15"
+                >
+                  {ui.today}
+                </button>
+              )}
             </div>
           </div>,
           document.getElementById('root') ?? document.body,

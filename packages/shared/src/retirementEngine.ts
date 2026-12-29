@@ -242,11 +242,49 @@ export function createDefaultRetirementInput(): RetirementPlanInput {
   };
 }
 
+/**
+ * Computes exact integer age in years from an ISO birth date (`YYYY-MM-DD`) relative to
+ * `referenceDate` (defaults to today's local date). Returns `null` if invalid or out of 0..120.
+ */
+export function computeAgeFromBirthDate(
+  birthDate?: string | null,
+  referenceDate?: string | null,
+): number | null {
+  if (!birthDate) return null;
+  const m = birthDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const by = Number(m[1]);
+  const bm = Number(m[2]);
+  const bd = Number(m[3]);
+  if (bm < 1 || bm > 12 || bd < 1 || bd > 31) return null;
+
+  let ry: number;
+  let rm: number;
+  let rd: number;
+  const refMatch = referenceDate?.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (refMatch) {
+    ry = Number(refMatch[1]);
+    rm = Number(refMatch[2]);
+    rd = Number(refMatch[3]);
+  } else {
+    const now = new Date();
+    ry = now.getFullYear();
+    rm = now.getMonth() + 1;
+    rd = now.getDate();
+  }
+
+  let age = ry - by;
+  if (rm < bm || (rm === bm && rd < bd)) age -= 1;
+  if (age < 0 || age > 120) return null;
+  return age;
+}
+
 /** Seed realistic defaults automatically from the user's active Yuliu Ledger + saved retirementProfile */
 export function seedRetirementInputFromLedger(
   ledger: Ledger,
   _prePeriod: PrePeriod,
   entries: Entry[],
+  referenceDate?: string | null,
 ): RetirementPlanInput {
   const base = createDefaultRetirementInput();
   let initialInv = new Decimal(0);
@@ -357,6 +395,20 @@ export function seedRetirementInputFromLedger(
       base.preRetireReturnPct = saved.overridePreRetireReturnPct;
   }
 
+  // If the ledger has an explicit birthDate, ALWAYS derive currentAge from it as the single source of truth!
+  const derivedAge = computeAgeFromBirthDate(ledger.birthDate, referenceDate);
+  if (derivedAge !== null) {
+    base.currentAge = Math.max(18, Math.min(75, derivedAge));
+    if (saved?.retireAge === undefined && base.retireAge <= base.currentAge) {
+      base.retireAge = Math.min(75, Math.max(base.currentAge + 5, 55));
+    } else if (base.retireAge < base.currentAge) {
+      base.retireAge = base.currentAge;
+    }
+    if (base.lifeExpectancy < Math.max(base.retireAge, base.pensionStartAge) + 5) {
+      base.lifeExpectancy = Math.min(105, Math.max(base.retireAge, base.pensionStartAge) + 5);
+    }
+  }
+
   return base;
 }
 
@@ -388,7 +440,7 @@ export function computeLedgerGlobalSnapshot(
 ): LedgerGlobalSnapshot {
   const autoKill = computeAutoKillLine(entries, monthlyViews, ledger.liquidityPool);
   const hitsKillLine =
-    D(globalMinBalance).lt(D(autoKill.killLineAmount).minus('0.005')) ||
+    D(globalMinBalance).lt(D(autoKill.breachFloor).minus('0.005')) ||
     firstNegativeDate !== null;
 
   let monthlyBurn = new Decimal(0);

@@ -34,6 +34,7 @@ import {
 } from 'recharts';
 import {
   addMonths,
+  computeAgeFromBirthDate,
   createDefaultRetirementInput,
   evaluateRetirementPlan,
   seedRetirementInputFromLedger,
@@ -46,6 +47,7 @@ import {
   type RetirementProfileConfig,
 } from '@yuliu/shared';
 import { BrandMark } from '../common/BrandMark.js';
+import { DatePicker } from '../common/DatePicker.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import {
   formatPosterAmount,
@@ -70,6 +72,8 @@ export interface RetirementPlannerModalProps {
   } | null;
   /** Persist age / pension / stress preferences directly onto ledger.retirementProfile */
   onSaveProfile?: (patch: RetirementProfileConfig) => void;
+  /** Persist owner birth date (YYYY-MM-DD) onto ledger.birthDate */
+  onUpdateBirthDate?: (birthDate: string | null) => void;
   onApplyToLedger?: (
     entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
     summaryNote: string,
@@ -93,10 +97,11 @@ export function RetirementPlannerModal({
   embedded = false,
   existingLedger = null,
   onSaveProfile,
+  onUpdateBirthDate,
   onApplyToLedger,
   onClose,
 }: RetirementPlannerModalProps) {
-  const { prefs, resolvedTheme, currencySymbol, updatePrefs } = usePreferences();
+  const { prefs, resolvedTheme, currencySymbol, updatePrefs, tr } = usePreferences();
   const lang = prefs.lang;
   const isDark = resolvedTheme === 'dark';
   const pack = useMemo(() => getRetirementLocale(lang), [lang]);
@@ -354,14 +359,51 @@ export function RetirementPlannerModal({
   const projNum = Math.max(0, Number(report.atRetire.assetsAtRetireReal));
   const coveragePct = Math.min(100, Math.round((projNum / reqNum) * 100));
 
+  const todayIsoStr = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, []);
+  const linkedBirthDate = existingLedger?.ledger.birthDate ?? '';
+  const hasLinkedBirthDate = computeAgeFromBirthDate(linkedBirthDate) !== null;
+
   const renderForecastTab = () => (
     <div className="animate-view-enter space-y-4">
       {/* Quick Age & Bridge Control Panel */}
       <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3.5 space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900/60">
         {existingLedger && (
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-            <Sparkles className="h-3 w-3" />
-            <span>{pack.fields.seededFromLedger}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+              <Sparkles className="h-3 w-3" />
+              <span>{pack.fields.seededFromLedger}</span>
+            </div>
+            {onUpdateBirthDate && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="font-medium text-zinc-500 dark:text-zinc-400">
+                  账本出生年月日
+                </span>
+                <DatePicker
+                  size="xs"
+                  clearable
+                  defaultViewYear={1998}
+                  maxDate={todayIsoStr}
+                  placeholder={tr('选择出生日期')}
+                  value={linkedBirthDate}
+                  onChange={(v) => {
+                    onUpdateBirthDate(v || null);
+                    const nextAge = computeAgeFromBirthDate(v);
+                    if (nextAge !== null) {
+                      patchInput({ currentAge: Math.max(18, Math.min(75, nextAge)) });
+                    }
+                  }}
+                  className="w-[144px]"
+                />
+                <span className="text-[10px] text-zinc-400">
+                  {hasLinkedBirthDate
+                    ? `已按出生日期自动计算为 ${input.currentAge} 岁`
+                    : '设置后自动换算年龄，无需每年手动改'}
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -376,9 +418,18 @@ export function RetirementPlannerModal({
               inputMode="numeric"
               min={18}
               max={75}
+              readOnly={hasLinkedBirthDate && Boolean(onUpdateBirthDate)}
+              title={hasLinkedBirthDate ? tr('由出生年月日自动推算') : undefined}
               value={input.currentAge}
-              onChange={(e) => patchInput({ currentAge: Number(e.target.value) || 28 })}
-              className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-950"
+              onChange={(e) => {
+                if (hasLinkedBirthDate && onUpdateBirthDate) return;
+                patchInput({ currentAge: Number(e.target.value) || 28 });
+              }}
+              className={`mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm font-bold tabular-nums dark:border-zinc-700 ${
+                hasLinkedBirthDate && onUpdateBirthDate
+                  ? 'cursor-not-allowed bg-zinc-100/80 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'
+                  : 'bg-white dark:bg-zinc-950'
+              }`}
             />
           </label>
           <label className="block">

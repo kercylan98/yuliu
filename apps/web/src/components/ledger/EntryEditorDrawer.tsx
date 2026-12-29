@@ -19,6 +19,7 @@ import {
   D,
   Decimal,
   addMonths,
+  computeAgeFromBirthDate,
   computeFinancingEffectiveAprPct,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
@@ -50,6 +51,7 @@ import {
   type SensitivityResult,
 } from '@yuliu/shared';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
+import { usePreferences } from '../../lib/preferences.js';
 import {
   ENTRY_KIND_META,
   INCOME_SUBKIND_OPTIONS,
@@ -284,9 +286,11 @@ export function PrePeriodEditor({
   onUpdateReserve,
   onClose,
 }: PrePeriodEditorProps) {
+  const { tr } = usePreferences();
   const reservePayload = reserveEntry?.payload as ReservePayload | undefined;
   const [startingCash, setStartingCash] = useState(ledger.startingCash);
   const [startDate, setStartDate] = useState(ledger.startDate);
+  const [birthDate, setBirthDate] = useState(ledger.birthDate ?? '');
   const [horizonMonths, setHorizonMonths] = useState(String(ledger.horizonMonths));
   const [preEndDate, setPreEndDate] = useState(prePeriod.endDate);
   const [actualSpent, setActualSpent] = useState(prePeriod.actualSpent ?? '');
@@ -299,8 +303,15 @@ export function PrePeriodEditor({
   useEffect(() => {
     setStartingCash(ledger.startingCash);
     setStartDate(ledger.startDate);
+    setBirthDate(ledger.birthDate ?? '');
     setHorizonMonths(String(ledger.horizonMonths));
   }, [ledger]);
+
+  const birthAge = computeAgeFromBirthDate(birthDate);
+  const todayIsoStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
 
   useEffect(() => {
     setPreEndDate(prePeriod.endDate);
@@ -360,6 +371,37 @@ export function PrePeriodEditor({
               className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
             />
           </label>
+        </div>
+
+        {/* Owner Birth Date (Optional — automatically drives age & retirement milestones) */}
+        <div className="rounded-xl bg-sky-50/55 p-3.5 space-y-2 dark:bg-sky-500/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+              出生年月日（选填）
+            </span>
+            {birthAge !== null ? (
+              <span className="rounded-full bg-sky-100/90 px-2 py-0.5 text-[11px] font-semibold text-sky-800 tabular-nums dark:bg-sky-500/20 dark:text-sky-300">
+                {`当前 ${birthAge} 岁 · 自动同步退休节点`}
+              </span>
+            ) : (
+              <span className="text-[11px] text-zinc-400">
+                未设置（默认按 28 岁推算退休）
+              </span>
+            )}
+          </div>
+          <DatePicker
+            disabled={disabled}
+            clearable
+            defaultViewYear={1998}
+            maxDate={todayIsoStr}
+            placeholder={tr('选择出生年月日（如 1998-06-15）')}
+            value={birthDate}
+            onChange={(v) => {
+              setBirthDate(v);
+              onUpdateLedger({ birthDate: v || null });
+            }}
+            className="w-full"
+          />
         </div>
 
         <div className="rounded-xl bg-zinc-50 p-4 space-y-3 dark:bg-zinc-900/70">
