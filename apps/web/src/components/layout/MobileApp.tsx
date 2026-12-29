@@ -104,6 +104,7 @@ import { IdentityPill } from '../common/Badges.js';
 import { BrandMark } from '../common/BrandMark.js';
 import { DailyBudgetBar, parseQuickDailyExpense } from '../common/DailyBudgetBar.js';
 import { Money } from '../common/Money.js';
+import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
@@ -987,16 +988,20 @@ export function MobileApp({
                             type="text"
                             value={mobileDaySpendInput}
                             onChange={(e) => setMobileDaySpendInput(e.target.value)}
-                            placeholder="记当日花销，如：午饭 38"
-                            className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                            placeholder="如：午饭 18+12 或 260 刷卡"
+                            className="h-10 min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
                           />
                           <button
                             type="submit"
                             disabled={!parsedMobileDaySpend}
-                            className="btn-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white disabled:opacity-40"
+                            className="btn-press inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white disabled:opacity-40"
                           >
                             <Plus className="h-3.5 w-3.5" />
-                            <span>记消费</span>
+                            <span>
+                              {parsedMobileDaySpend?.hadExpression
+                                ? `= ${fmtMoney(parsedMobileDaySpend.amount)}`
+                                : '记消费'}
+                            </span>
                           </button>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -1263,20 +1268,17 @@ export function MobileApp({
                   <span>假设花一笔</span>
                 </span>
                 <div className="relative flex-1">
-                  <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-xs text-zinc-400">
+                  <span className="pointer-events-none absolute top-5 left-2.5 z-10 -translate-y-1/2 text-xs text-zinc-400">
                     {currencySymbol}
                   </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
+                  <MoneyMathInput
                     value={mobileWhatIfAmount}
-                    onChange={(e) => {
-                      setMobileWhatIfAmount(e.target.value);
+                    onValueChange={(v) => {
+                      setMobileWhatIfAmount(v);
                       if (mobileChartMode !== 'balance') setMobileChartMode('balance');
                     }}
-                    placeholder="输入金额实时叠虚线"
-                    className="h-9 w-full rounded-xl border border-zinc-200 bg-white pl-6 pr-2 text-sm font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                    placeholder="输入金额或算式，实时叠虚线"
+                    className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-6 pr-2.5 text-sm font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
                   />
                 </div>
                 {mobileInlineWhatIf && (

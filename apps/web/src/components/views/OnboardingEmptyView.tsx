@@ -19,6 +19,7 @@ import { todayIso } from '../../lib/localStore.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { DatePicker } from '../common/DatePicker.js';
 import { BrandMark } from '../common/BrandMark.js';
+import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { Select } from '../common/Select.js';
 import type { LegalDocTab } from '../modals/LegalDocsModal.js';
 
@@ -275,18 +276,15 @@ export function OnboardingEmptyView({
                       手头现有现金
                     </span>
                     <div className="relative mt-1.5">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-400">
+                      <span className="pointer-events-none absolute left-3 top-5.5 z-10 -translate-y-1/2 text-sm font-semibold text-zinc-400">
                         {currencySymbol}
                       </span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
+                      <MoneyMathInput
                         required
                         autoFocus
-                        placeholder="5000"
+                        placeholder="如 5000 或 微信+银行卡"
                         value={startingCash}
-                        onChange={(e) => setStartingCash(e.target.value)}
+                        onValueChange={setStartingCash}
                         className="w-full rounded-xl border border-zinc-200/90 bg-white py-2.5 pl-8 pr-3 text-base font-semibold tabular-nums text-zinc-900 focus:border-zinc-500 dark:border-zinc-700/90 dark:bg-zinc-900/90 dark:text-zinc-100 dark:focus:border-zinc-500"
                       />
                     </div>
@@ -297,16 +295,13 @@ export function OnboardingEmptyView({
                       应急备用金（选填）
                     </span>
                     <div className="relative mt-1.5">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-400">
+                      <span className="pointer-events-none absolute left-3 top-5.5 z-10 -translate-y-1/2 text-sm font-semibold text-zinc-400">
                         {currencySymbol}
                       </span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="100"
-                        placeholder="2000"
+                      <MoneyMathInput
+                        placeholder="如 2000"
                         value={reserveAmount}
-                        onChange={(e) => setReserveAmount(e.target.value)}
+                        onValueChange={setReserveAmount}
                         className="w-full rounded-xl border border-zinc-200/90 bg-white py-2.5 pl-8 pr-3 text-base font-semibold tabular-nums text-zinc-900 focus:border-zinc-500 dark:border-zinc-700/90 dark:bg-zinc-900/90 dark:text-zinc-100 dark:focus:border-zinc-500"
                       />
                     </div>

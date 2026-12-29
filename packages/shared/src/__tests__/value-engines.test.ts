@@ -11,7 +11,9 @@ import {
   createSeedBundle,
   evaluateCheckInImpact,
   evaluateDecisionSandbox,
+  evaluateMoneyExpression,
   evaluateQuickSpendCheck,
+  extractInlineMoneyMath,
   normalizeFinancingOfferQuote,
   parseBillCsvLocally,
   parseNaturalLanguageCommands,
@@ -762,5 +764,33 @@ describe('Killer Value Engines (Decisions, Monte Carlo Stress, Quick Parse, CSV 
     expect(D(fluctEnd.p90Cash ?? '0').gt(D(fluctEnd.p50Cash ?? '0'))).toBe(true);
     expect(D(fluctEnd.p50Cash ?? '0').gt(D(fluctEnd.p10Cash ?? '0'))).toBe(true);
     expect(D(fluctEnd.p90Cash ?? '0').minus(D(fluctEnd.p10Cash ?? '0')).gt(1000)).toBe(true);
+  });
+
+  it('safely evaluates Decimal four-operation money expressions and extracts inline math from quick-log text', () => {
+    expect(evaluateMoneyExpression('900+300+200')?.formatted).toBe('1400');
+    expect(evaluateMoneyExpression('2800+650*2')?.formatted).toBe('4100');
+    expect(evaluateMoneyExpression('(1200+600)/3')?.formatted).toBe('600');
+    expect(evaluateMoneyExpression('15000×0.85')?.formatted).toBe('12750');
+    expect(evaluateMoneyExpression('360÷4')?.formatted).toBe('90');
+    expect(evaluateMoneyExpression('0.1+0.2')?.formatted).toBe('0.3');
+    expect(evaluateMoneyExpression('100/3')?.formatted).toBe('33.33');
+    expect(evaluateMoneyExpression('3x50+25')?.formatted).toBe('175');
+    expect(evaluateMoneyExpression('100/0')).toBeNull();
+    expect(evaluateMoneyExpression('100+')).toBeNull();
+    expect(evaluateMoneyExpression('100-500')).toBeNull();
+    expect(evaluateMoneyExpression('100-500', { allowNegative: true })?.formatted).toBe('-400');
+
+    const meal = extractInlineMoneyMath('午饭 18+12');
+    expect(meal?.evaluated.formatted).toBe('30');
+    expect(meal?.evaluated.hadExpression).toBe(true);
+    expect(meal?.remainingText).toBe('午饭');
+
+    const aa = extractInlineMoneyMath('聚餐 360/4 刷卡');
+    expect(aa?.evaluated.formatted).toBe('90');
+    expect(aa?.remainingText).toBe('聚餐 刷卡');
+
+    const groceries = extractInlineMoneyMath('买菜 23.5+14.8+9');
+    expect(groceries?.evaluated.formatted).toBe('47.3');
+    expect(groceries?.remainingText).toBe('买菜');
   });
 });

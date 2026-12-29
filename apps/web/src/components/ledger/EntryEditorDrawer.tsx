@@ -60,6 +60,7 @@ import {
   formatFluctuationSummary,
 } from '../../lib/format.js';
 import { DatePicker, MonthPicker } from '../common/DatePicker.js';
+import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { RateStagesEditor } from '../common/RateStagesEditor.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
@@ -346,18 +347,17 @@ export function PrePeriodEditor({
           </div>
           <label className="block">
             <span className="text-zinc-500">起算现金</span>
-            <input
-              type="number"
-              step="0.01"
+            <MoneyMathInput
               disabled={disabled}
               value={startingCash}
-              onChange={(e) => setStartingCash(e.target.value)}
-              onBlur={() => {
-                if (startingCash !== ledger.startingCash && startingCash !== '') {
-                  onUpdateLedger({ startingCash });
+              onValueChange={setStartingCash}
+              onCommit={(v) => {
+                if (v !== ledger.startingCash && v !== '') {
+                  onUpdateLedger({ startingCash: v });
                 }
               }}
-              className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              wrapperClassName="mt-1.5"
+              className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
             />
           </label>
         </div>
@@ -381,18 +381,17 @@ export function PrePeriodEditor({
             </div>
             <label className="block">
               <span className="text-zinc-500">过渡期日常花费</span>
-              <input
-                type="number"
-                step="0.01"
+              <MoneyMathInput
                 disabled={disabled}
                 placeholder="0"
                 value={actualSpent}
-                onChange={(e) => setActualSpent(e.target.value)}
-                onBlur={() => {
-                  const next = actualSpent.trim() === '' ? null : actualSpent.trim();
+                onValueChange={setActualSpent}
+                onCommit={(v) => {
+                  const next = v.trim() === '' ? null : v.trim();
                   if (next !== prePeriod.actualSpent) onUpdatePrePeriod({ actualSpent: next });
                 }}
-                className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                wrapperClassName="mt-1.5"
+                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
               />
             </label>
           </div>
@@ -406,15 +405,14 @@ export function PrePeriodEditor({
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
                 <span className="text-zinc-500">锁定金额</span>
-                <input
-                  type="number"
-                  step="100"
+                <MoneyMathInput
                   placeholder="0"
                   disabled={disabled}
                   value={reserveAmt}
-                  onChange={(e) => setReserveAmt(e.target.value)}
-                  onBlur={() => onUpdateReserve(reserveAmt.trim() || '0', reserveCheckFrom)}
-                  className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                  onValueChange={setReserveAmt}
+                  onCommit={(v) => onUpdateReserve(v.trim() || '0', reserveCheckFrom)}
+                  wrapperClassName="mt-1.5"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
                 />
               </label>
               <div className="block">
@@ -857,16 +855,12 @@ export function EntryEditor({
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-zinc-500">基础金额</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
+                  <MoneyMathInput
                     disabled={disabled}
                     value={p.amount ?? ''}
-                    onChange={(e) =>
-                      patchPayload({ amount: e.target.value === '' ? null : e.target.value })
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    onValueChange={(v) => patchPayload({ amount: v === '' ? null : v })}
+                    wrapperClassName="mt-1.5"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
                   />
                 </label>
                 <div>
@@ -1102,16 +1096,12 @@ export function EntryEditor({
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-zinc-500">每期月供</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
+                  <MoneyMathInput
                     disabled={disabled}
                     value={p.monthly ?? ''}
-                    onChange={(e) =>
-                      patchPayload({ monthly: e.target.value === '' ? null : e.target.value })
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    onValueChange={(v) => patchPayload({ monthly: v === '' ? null : v })}
+                    wrapperClassName="mt-1.5"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
                   />
                 </label>
                 <label className="block">
@@ -1268,21 +1258,19 @@ export function EntryEditor({
                   <span className="text-zinc-500">
                     {freq === 'yearly' ? '每年金额' : freq === 'quarterly' ? '每季金额' : '每月金额'}
                   </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
+                  <MoneyMathInput
                     disabled={disabled}
                     value={p.amount ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value === '' ? null : e.target.value;
+                    onValueChange={(v) => {
+                      const val = v === '' ? null : v;
                       patchPayload({
                         amount: val,
                         ...(p.tierMode === 'low' ? { lowTierAmount: val } : {}),
                         ...(p.tierMode === 'high' ? { highTierAmount: val } : {}),
                       });
                     }}
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    wrapperClassName="mt-1.5"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
                   />
                 </label>
                 <div>
@@ -1491,16 +1479,12 @@ export function EntryEditor({
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-zinc-500">金额</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
+                  <MoneyMathInput
                     disabled={disabled}
                     value={p.amount ?? ''}
-                    onChange={(e) =>
-                      patchPayload({ amount: e.target.value === '' ? null : e.target.value })
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    onValueChange={(v) => patchPayload({ amount: v === '' ? null : v })}
+                    wrapperClassName="mt-1.5"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
                   />
                 </label>
                 <div className="block">
@@ -1631,16 +1615,12 @@ export function EntryEditor({
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-zinc-500">提款本金</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="100"
+                  <MoneyMathInput
                     disabled={disabled}
                     value={p.principal ?? ''}
-                    onChange={(e) =>
-                      patchPayload({ principal: e.target.value === '' ? null : e.target.value })
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    onValueChange={(v) => patchPayload({ principal: v === '' ? null : v })}
+                    wrapperClassName="mt-1.5"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
                   />
                 </label>
                 <label className="block">
@@ -1798,19 +1778,17 @@ export function EntryEditor({
                 <span className="text-[11px] text-zinc-500">
                   银行固定月供覆写（选填 · 若按固定月供/费率报价可直接填此项）
                 </span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
+                <MoneyMathInput
                   placeholder="留空则按上方 APR 自动计算"
                   disabled={disabled}
                   value={p.monthlyPaymentOverride ?? ''}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     patchPayload({
-                      monthlyPaymentOverride: e.target.value === '' ? null : e.target.value,
+                      monthlyPaymentOverride: v === '' ? null : v,
                     })
                   }
-                  className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                  wrapperClassName="mt-1"
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
                 />
               </label>
 
@@ -1961,16 +1939,12 @@ export function EntryEditor({
                   <span className="text-zinc-500">
                     {p.frequency === 'yearly' ? '每年投入金额' : '每月定投金额'}
                   </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="100"
+                  <MoneyMathInput
                     disabled={disabled}
                     value={p.amount ?? ''}
-                    onChange={(e) =>
-                      patchPayload({ amount: e.target.value === '' ? null : e.target.value })
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    onValueChange={(v) => patchPayload({ amount: v === '' ? null : v })}
+                    wrapperClassName="mt-1.5"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
                   />
                 </label>
                 <div>
@@ -2030,36 +2004,32 @@ export function EntryEditor({
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-zinc-500">已有持仓本金 (选填)</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="100"
+                  <MoneyMathInput
                     placeholder="0"
                     disabled={disabled}
                     value={p.initialPrincipal ?? ''}
-                    onChange={(e) =>
+                    onValueChange={(v) =>
                       patchPayload({
-                        initialPrincipal: e.target.value === '' ? null : e.target.value,
+                        initialPrincipal: v === '' ? null : v,
                       })
                     }
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                    wrapperClassName="mt-1.5"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
                   />
                 </label>
                 <label className="block">
                   <span className="text-zinc-500">投资目标金额 (选填)</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="1000"
+                  <MoneyMathInput
                     placeholder="如 200000"
                     disabled={disabled}
                     value={p.targetAmount ?? ''}
-                    onChange={(e) =>
+                    onValueChange={(v) =>
                       patchPayload({
-                        targetAmount: e.target.value === '' ? null : e.target.value,
+                        targetAmount: v === '' ? null : v,
                       })
                     }
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                    wrapperClassName="mt-1.5"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
                   />
                 </label>
               </div>
@@ -2902,14 +2872,12 @@ export function NewEntryModal({
             </label>
             <label className="block">
               <span className="text-zinc-500">{amountLabel}</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                placeholder="输入金额"
+              <MoneyMathInput
+                placeholder="输入金额或算式，如 900+300"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold tabular-nums focus:border-zinc-400 focus:outline-none sm:rounded-lg sm:px-2.5 sm:py-2 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                onValueChange={setAmount}
+                wrapperClassName="mt-1.5"
+                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold tabular-nums focus:border-zinc-400 focus:outline-none sm:rounded-lg sm:px-2.5 sm:py-2 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
               />
             </label>
           </div>
@@ -3487,14 +3455,12 @@ export function NewEntryModal({
                     </div>
                     <label className="block">
                       <span className="text-zinc-500">手动月供覆写（选填）</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
+                      <MoneyMathInput
                         placeholder="留空按 APR 算"
                         value={finMonthlyOverride}
-                        onChange={(e) => setFinMonthlyOverride(e.target.value)}
-                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        onValueChange={setFinMonthlyOverride}
+                        wrapperClassName="mt-1.5"
+                        className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
                       />
                     </label>
                   </div>
@@ -3692,26 +3658,22 @@ export function NewEntryModal({
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block">
                       <span className="text-zinc-500">已有持仓 (选填)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="100"
+                      <MoneyMathInput
                         placeholder="0"
                         value={invInitialPrincipal}
-                        onChange={(e) => setInvInitialPrincipal(e.target.value)}
-                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        onValueChange={setInvInitialPrincipal}
+                        wrapperClassName="mt-1.5"
+                        className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
                       />
                     </label>
                     <label className="block">
                       <span className="text-zinc-500">投资目标 (选填)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="1000"
+                      <MoneyMathInput
                         placeholder="如 200000"
                         value={invTargetAmount}
-                        onChange={(e) => setInvTargetAmount(e.target.value)}
-                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        onValueChange={setInvTargetAmount}
+                        wrapperClassName="mt-1.5"
+                        className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
                       />
                     </label>
                   </div>

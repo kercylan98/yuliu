@@ -1,0 +1,216 @@
+import { useRef, useState, type InputHTMLAttributes } from 'react';
+import { containsMathOperator, evaluateMoneyExpression } from '@yuliu/shared';
+import { fmtMoney } from '../../lib/format.js';
+
+const MATH_OPS: Array<{ insert: string; label: string }> = [
+  { insert: '+', label: '+' },
+  { insert: '-', label: '−' },
+  { insert: '*', label: '×' },
+  { insert: '/', label: '÷' },
+];
+
+export interface MoneyMathInputProps
+  extends Omit<
+    InputHTMLAttributes<HTMLInputElement>,
+    'type' | 'value' | 'onChange' | 'onBlur' | 'onFocus' | 'onKeyDown'
+  > {
+  /** Current numeric string value */
+  value: string | number | null | undefined;
+  /** Called whenever a valid plain number or live-evaluated math result changes */
+  onValueChange: (val: string) => void;
+  /** Optional callback fired specifically on Enter / "=" / blur commit */
+  onCommit?: (val: string) => void;
+  /** Allow negative results (default false) */
+  allowNegative?: boolean;
+  /** Max decimal places when rounding math expressions (default 2) */
+  maxDecimals?: number;
+  /** Show compact + − × ÷ = helper bar on focus (great for mobile numeric keypads; default true) */
+  showMathBar?: boolean;
+  /** Optional wrapper className */
+  wrapperClassName?: string;
+}
+
+/**
+ * Money input with built-in Decimal four-operation arithmetic (+ - × ÷ parens).
+ * Keeps mobile `inputMode="decimal"` numeric keypad while surfacing a touch-friendly
+ * `+ − × ÷ =` accessory strip on focus so users can type `900+300+200` or `360/4` effortlessly.
+ */
+export function MoneyMathInput({
+  value,
+  onValueChange,
+  onCommit,
+  allowNegative = false,
+  maxDecimals = 2,
+  showMathBar = true,
+  wrapperClassName = '',
+  className = '',
+  disabled,
+  placeholder,
+  ...rest
+}: MoneyMathInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const externalStr = value === null || value === undefined ? '' : String(value);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+
+  const displayVal = draft !== null ? draft : externalStr;
+  const hasMath = containsMathOperator(displayVal);
+  const liveEval = hasMath
+    ? evaluateMoneyExpression(displayVal, { allowNegative, maxDecimals })
+    : null;
+
+  const commitDraft = (rawStr: string) => {
+    const trimmed = rawStr.trim();
+    if (trimmed === '') {
+      setDraft(null);
+      if (externalStr !== '') onValueChange('');
+      onCommit?.('');
+      return;
+    }
+    const evaluated =
+      evaluateMoneyExpression(trimmed, { allowNegative, maxDecimals }) ??
+      evaluateMoneyExpression(trimmed.replace(/[+\-*/＋－×÷xX(\s]+$/, ''), {
+        allowNegative,
+        maxDecimals,
+      });
+    if (evaluated) {
+      setDraft(null);
+      if (evaluated.formatted !== externalStr) {
+        onValueChange(evaluated.formatted);
+      }
+      onCommit?.(evaluated.formatted);
+    } else {
+      // Revert invalid non-numeric gibberish cleanly to last valid value
+      setDraft(null);
+    }
+  };
+
+  const insertOperator = (op: string) => {
+    if (disabled) return;
+    const el = inputRef.current;
+    const cur = draft !== null ? draft : externalStr;
+    if (el && el.selectionStart !== null && el.selectionEnd !== null) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const next = cur.slice(0, start) + op + cur.slice(end);
+      setDraft(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        const pos = start + op.length;
+        el.setSelectionRange(pos, pos);
+      });
+    } else {
+      const next = cur + op;
+      setDraft(next);
+      el?.focus();
+    }
+  };
+
+  const handleChange = (next: string) => {
+    setDraft(next);
+    const trimmed = next.trim();
+    if (trimmed === '') {
+      onValueChange('');
+      return;
+    }
+    if (!containsMathOperator(trimmed)) {
+      // Plain number typing: keep partial decimal inputs like "12." smooth
+      if (/^-?\d*\.?\d*$/.test(trimmed)) {
+        if (trimmed !== '-' && trimmed !== '.' && trimmed !== '-.') {
+          onValueChange(trimmed);
+        }
+      }
+      return;
+    }
+    // Live-evaluate valid math expression so charts & previews update immediately while typing!
+    const ev = evaluateMoneyExpression(trimmed, { allowNegative, maxDecimals });
+    if (ev) {
+      onValueChange(ev.formatted);
+    }
+  };
+
+  return (
+    <div className={`relative ${wrapperClassName}`}>
+      <input
+        ref={inputRef}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        spellCheck={false}
+        disabled={disabled}
+        placeholder={placeholder}
+        value={displayVal}
+        onFocus={() => {
+          setFocused(true);
+          setDraft(externalStr);
+        }}
+        onChange={(e) => handleChange(e.target.value)}
+        onBlur={() => {
+          setFocused(false);
+          if (draft !== null) {
+            commitDraft(draft);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            if (draft !== null && containsMathOperator(draft)) {
+              e.preventDefault();
+              commitDraft(draft);
+            } else if (draft !== null) {
+              commitDraft(draft);
+            }
+          } else if (e.key === 'Escape') {
+            setDraft(null);
+            inputRef.current?.blur();
+          }
+        }}
+        className={className}
+        {...rest}
+      />
+
+      {/* Compact Math Accessory Strip on focus: keeps mobile numeric keypad open while adding + − × ÷ = */}
+      {showMathBar && focused && !disabled && (
+        <div
+          onMouseDown={(e) => e.preventDefault()}
+          className="animate-fade-up mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-zinc-200/85 bg-zinc-50/95 px-2 py-1 text-[11px] dark:border-zinc-800 dark:bg-zinc-900/95"
+        >
+          <div className="flex items-center gap-1">
+            {MATH_OPS.map((op) => (
+              <button
+                key={op.insert}
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => insertOperator(op.insert)}
+                className="btn-press inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white text-sm font-semibold text-zinc-700 ring-1 ring-zinc-200/90 hover:bg-zinc-100 sm:h-6 sm:w-6 sm:text-xs dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-700"
+              >
+                {op.label}
+              </button>
+            ))}
+            {hasMath && (
+              <button
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => draft !== null && commitDraft(draft)}
+                className="btn-press inline-flex h-7 items-center justify-center rounded-lg bg-teal-600 px-2 text-xs font-bold text-white hover:bg-teal-700 sm:h-6"
+              >
+                =
+              </button>
+            )}
+          </div>
+
+          <span className="truncate text-[11px] font-medium tabular-nums text-zinc-400">
+            {liveEval ? (
+              <span className="font-semibold text-teal-700 dark:text-teal-400">
+                {`= ${fmtMoney(liveEval.formatted)}`}
+              </span>
+            ) : (
+              <span>支持四则运算</span>
+            )}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

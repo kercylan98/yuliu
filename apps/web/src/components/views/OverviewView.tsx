@@ -51,6 +51,7 @@ import {
 } from '../charts/MultiDimCharts.js';
 import { DailyBudgetBar } from '../common/DailyBudgetBar.js';
 import { Money } from '../common/Money.js';
+import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
@@ -1162,23 +1163,21 @@ export function OverviewView({
                         </button>
                       ))}
                       <div className="relative inline-flex items-center">
-                        <span className="pointer-events-none absolute left-2 text-[10px] text-zinc-400">
+                        <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 text-[10px] text-zinc-400">
                           {currencySymbol}
                         </span>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
+                        <MoneyMathInput
+                          showMathBar={false}
                           value={activeUnexpectedCfg.fixedAmount}
-                          onChange={(e) =>
+                          onValueChange={(v) =>
                             commitUnexpected({
                               enabled: true,
                               mode: 'fixed',
-                              fixedAmount: e.target.value,
+                              fixedAmount: v,
                             })
                           }
                           placeholder="自定义"
-                          className="h-6 w-[76px] rounded-md border border-amber-300/80 bg-white pl-5 pr-1.5 text-[11px] font-semibold tabular-nums focus:outline-none dark:border-amber-500/40 dark:bg-zinc-950"
+                          className="h-6 w-[84px] rounded-md border border-amber-300/80 bg-white pl-5 pr-1.5 text-[11px] font-semibold tabular-nums focus:outline-none dark:border-amber-500/40 dark:bg-zinc-950"
                         />
                       </div>
                     </div>
@@ -1423,20 +1422,18 @@ export function OverviewView({
                   <span>假设花一笔</span>
                 </span>
                 <div className="relative inline-flex items-center">
-                  <span className="pointer-events-none absolute left-2 text-[11px] text-zinc-400">
+                  <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 text-[11px] text-zinc-400">
                     {currencySymbol}
                   </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
+                  <MoneyMathInput
+                    showMathBar={false}
                     value={whatIfAmount}
-                    onChange={(e) => {
-                      setWhatIfAmount(e.target.value);
+                    onValueChange={(v) => {
+                      setWhatIfAmount(v);
                       if (chartDim !== 'balance') setChartDim('balance');
                     }}
-                    placeholder="输入金额叠加虚线"
-                    className="h-7 w-[128px] rounded-lg border border-zinc-200 bg-white pl-5 pr-2 text-xs font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                    placeholder="输入金额或算式"
+                    className="h-7 w-[144px] rounded-lg border border-zinc-200 bg-white pl-5 pr-2 text-xs font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
                   />
                 </div>
                 <input

@@ -41,6 +41,7 @@ import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
 import { todayIso } from '../../lib/localStore.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { DatePicker, MonthPicker } from '../common/DatePicker.js';
+import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 
 interface QuickSpendCheckModalProps {
@@ -320,18 +321,14 @@ export function QuickSpendCheckModal({
                     预期支出金额 *
                   </span>
                   <div className="relative mt-1.5">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-zinc-400">
+                    <span className="pointer-events-none absolute left-3.5 top-6 z-10 -translate-y-1/2 text-base font-bold text-zinc-400">
                       {currencySymbol}
                     </span>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      min="0"
+                    <MoneyMathInput
                       autoFocus={isDesktopFocus}
-                      placeholder="输入计划花费金额"
+                      placeholder="输入金额或算式，如 2800+650"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onValueChange={setAmount}
                       className="w-full rounded-xl border border-zinc-300 bg-white py-2.5 pl-8 pr-3.5 text-xl font-bold tabular-nums text-zinc-900 focus:border-zinc-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
                     />
                   </div>

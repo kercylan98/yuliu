@@ -11,6 +11,7 @@ import {
 import { fmtDelta, fmtMoney } from '../../lib/format.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { DatePicker } from '../common/DatePicker.js';
+import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { todayIso } from '../../lib/localStore.js';
 
 interface CheckInModalProps {
@@ -120,15 +121,13 @@ export function CheckInModal({
               <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-200">
                 今天全部活期/现金账户实际余额 (¥) *
               </span>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.01"
+              <MoneyMathInput
                 autoFocus
-                placeholder={`例如 ${Number(previewImpact.expectedCash).toFixed(0)}`}
+                placeholder={`例如 ${Number(previewImpact.expectedCash).toFixed(0)} 或 微信+银行卡相加`}
                 value={actualCash}
-                onChange={(e) => setActualCash(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-lg font-bold tabular-nums text-zinc-900 focus:border-zinc-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+                onValueChange={setActualCash}
+                wrapperClassName="mt-1.5"
+                className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-lg font-bold tabular-nums text-zinc-900 focus:border-zinc-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
               />
             </label>
 

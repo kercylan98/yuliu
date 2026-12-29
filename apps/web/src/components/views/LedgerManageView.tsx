@@ -15,6 +15,8 @@ import {
   computeFinancingEffectiveAprPct,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
+  containsMathOperator,
+  evaluateMoneyExpression,
   formatAmountStagesSummary,
   formatRateStagesSummary,
   getEffectiveRecurringAmount,
@@ -94,6 +96,7 @@ function InlineNumber({
   placeholder = '0',
   widthClass = 'w-24',
   tone = 'neutral',
+  enableMath = true,
   disabled,
   onCommit,
 }: {
@@ -103,16 +106,39 @@ function InlineNumber({
   placeholder?: string;
   widthClass?: string;
   tone?: InlineTone;
+  enableMath?: boolean;
   disabled?: boolean;
   onCommit: (val: string) => void;
 }) {
   const strVal = value === null || value === undefined ? '' : String(value);
   const [draft, setDraft] = useState<string | null>(null);
+  const activeText = draft !== null ? draft : strVal;
+  const liveEval =
+    enableMath && draft !== null && containsMathOperator(draft)
+      ? evaluateMoneyExpression(draft, { allowNegative: false, maxDecimals: 2 })
+      : null;
 
   const commit = () => {
     if (draft === null) return;
     const trimmed = draft.trim();
     setDraft(null);
+    if (trimmed === '') {
+      if (strVal !== '') onCommit('');
+      return;
+    }
+    if (enableMath) {
+      const ev =
+        evaluateMoneyExpression(trimmed, { allowNegative: false, maxDecimals: 2 }) ??
+        evaluateMoneyExpression(trimmed.replace(/[+\-*/＋－×÷xX(\s]+$/, ''), {
+          allowNegative: false,
+          maxDecimals: 2,
+        });
+      if (ev) {
+        if (ev.formatted !== strVal) onCommit(ev.formatted);
+        return;
+      }
+      return;
+    }
     if (trimmed !== strVal) {
       onCommit(trimmed);
     }
@@ -133,14 +159,18 @@ function InlineNumber({
   return (
     <label
       className={`inline-flex items-center rounded-lg px-2 py-1 ring-1 ring-transparent transition-all duration-150 focus-within:bg-white focus-within:ring-zinc-400/90 dark:focus-within:bg-zinc-900 dark:focus-within:ring-zinc-500 ${TONE_WRAP_CLASS[tone]}`}
+      title={enableMath ? '支持直接输入四则运算，如 900+300+200 或 360/4' : undefined}
     >
       {prefix && <span className="mr-0.5 text-[11px] font-medium opacity-75">{prefix}</span>}
       <input
-        type="number"
+        type={enableMath ? 'text' : 'number'}
+        inputMode="decimal"
         step="any"
+        autoComplete="off"
+        spellCheck={false}
         disabled={disabled}
         placeholder={placeholder}
-        value={draft !== null ? draft : strVal}
+        value={activeText}
         onFocus={() => setDraft(strVal)}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -153,7 +183,13 @@ function InlineNumber({
         }}
         className={`${widthClass} bg-transparent text-right text-xs font-semibold tabular-nums focus:outline-none`}
       />
-      {suffix && <span className="ml-0.5 text-[11px] opacity-75">{suffix}</span>}
+      {liveEval ? (
+        <span className="ml-1 rounded bg-teal-50 px-1 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
+          {`=${liveEval.formatted}`}
+        </span>
+      ) : (
+        suffix && <span className="ml-0.5 text-[11px] opacity-75">{suffix}</span>
+      )}
     </label>
   );
 }
@@ -781,6 +817,7 @@ export function LedgerManageView({
                                 }
                               />
                               <InlineNumber
+                                enableMath={false}
                                 value={(entry.payload as LiabilityPayload).remainingPeriods}
                                 prefix="剩"
                                 suffix="期"
@@ -888,6 +925,7 @@ export function LedgerManageView({
                                   }
                                 />
                                 <InlineNumber
+                                  enableMath={false}
                                   value={fp.annualInterestRate ?? ''}
                                   prefix="APR"
                                   suffix="%"
@@ -910,6 +948,7 @@ export function LedgerManageView({
                                   }
                                 />
                                 <InlineNumber
+                                  enableMath={false}
                                   value={fp.periods}
                                   prefix=""
                                   suffix="期"
@@ -941,6 +980,7 @@ export function LedgerManageView({
                                   }
                                 />
                                 <InlineNumber
+                                  enableMath={false}
                                   value={ip.returnRate}
                                   prefix={ip.returnRatePeriod === 'monthly' ? '月化' : '年化'}
                                   suffix="%"

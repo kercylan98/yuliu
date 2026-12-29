@@ -68,13 +68,34 @@
     touch-action: manipulation;
   }
 
-  /* Prevent iOS Safari auto-zoom on input focus (triggers whenever font-size < 16px on touch devices!) */
+  /* Clean, restrained placeholder typography across all viewports (never inherit bold input weights!) */
+  input::placeholder,
+  textarea::placeholder {
+    font-weight: 400;
+    color: rgba(113, 113, 122, 0.72);
+    text-overflow: ellipsis;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: rgba(161, 161, 170, 0.56);
+  }
+
+  /* Prevent iOS Safari auto-zoom on input focus (requires input >= 16px), while keeping placeholders crisp & proportionate (13px regular) */
   @media (max-width: 767px), (hover: none) and (pointer: coarse) {
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
     textarea,
     select {
       font-size: 16px !important;
       line-height: 1.4;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      font-size: 13px !important;
+      font-weight: 400 !important;
+      line-height: 1.45;
+      letter-spacing: 0;
     }
   }
 

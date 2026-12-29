@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Banknote,
   Bus,
@@ -17,6 +17,7 @@ import {
 import {
   D,
   computeMonthlyDailyBudgetSummary,
+  extractInlineMoneyMath,
   type DailyExpenseCategory,
   type DailyExpenseItem,
   type DailyExpensePayMethod,
@@ -30,6 +31,7 @@ import {
   getLocalTodayIso,
 } from '../../lib/format.js';
 import { usePreferences } from '../../lib/preferences.js';
+import { MoneyMathInput } from './MoneyMathInput.js';
 
 const CATEGORY_ICON: Record<DailyExpenseCategory, typeof Utensils> = {
   food: Utensils,
@@ -71,7 +73,7 @@ function guessPayMethodFromText(raw: string): DailyExpensePayMethod | null {
   return null;
 }
 
-/** Parses quick one-line daily expense text like "午饭 38", "聚餐 260 刷卡", "38.5", or "coffee 18 card" */
+/** Parses quick one-line daily expense text like "午饭 18+12", "聚餐 360/4 刷卡", "38.5", or "coffee 18 card" */
 export function parseQuickDailyExpense(
   raw: string,
   selectedCategory: DailyExpenseCategory,
@@ -83,18 +85,14 @@ export function parseQuickDailyExpense(
   note: string;
   category: DailyExpenseCategory;
   payMethod: DailyExpensePayMethod;
+  hadExpression: boolean;
 } | null {
-  const cleaned = raw.trim().replace(/[¥$€₩,，]/g, '');
-  if (!cleaned) return null;
-  const match = cleaned.match(/(\d+(?:\.\d{1,2})?)/);
-  if (!match) return null;
-  const numStr = match[1];
-  if (Number.isNaN(Number(numStr)) || Number(numStr) <= 0) return null;
-  const inferredPay = !payMethodTouched ? guessPayMethodFromText(cleaned) : null;
-  const noteRaw = cleaned
-    .replace(match[0], ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const extracted = extractInlineMoneyMath(trimmed);
+  if (!extracted || extracted.evaluated.value.lte(0)) return null;
+  const inferredPay = !payMethodTouched ? guessPayMethodFromText(trimmed) : null;
+  const noteRaw = extracted.remainingText;
   // Strip trailing/standalone channel words from note if descriptive words remain
   const strippedNote = noteRaw
     .replace(/(?:^|\s)(?:刷卡|信用卡|花呗|白条|现金|储蓄卡|credit\s*card|card|cash|debit|クレカ|カード|現金|신용카드|카드|현금)(?=\s|$)/gi, ' ')
@@ -103,10 +101,11 @@ export function parseQuickDailyExpense(
   const note = strippedNote || noteRaw;
   const inferredCat = !categoryTouched ? guessCategoryFromNote(note) : null;
   return {
-    amount: D(numStr).toFixed(2),
+    amount: extracted.evaluated.value.toFixed(2),
     note,
     category: inferredCat ?? selectedCategory,
     payMethod: inferredPay ?? selectedPayMethod,
+    hadExpression: extracted.evaluated.hadExpression,
   };
 }
 
@@ -140,7 +139,9 @@ export function DailyBudgetBar({
     [ledger, entries, currentMonthKey, today],
   );
 
+  const quickInputRef = useRef<HTMLInputElement>(null);
   const [quickInput, setQuickInput] = useState('');
+  const [quickFocused, setQuickFocused] = useState(false);
   const [category, setCategory] = useState<DailyExpenseCategory>('food');
   const [categoryTouched, setCategoryTouched] = useState(false);
   const [payMethod, setPayMethod] = useState<DailyExpensePayMethod>('cash');
@@ -309,16 +310,14 @@ export function DailyBudgetBar({
             <div className="flex flex-wrap items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-900/70">
               <span className="text-zinc-500">本月日常预算</span>
               <div className="relative inline-flex items-center">
-                <span className="pointer-events-none absolute left-2 text-xs text-zinc-400">
+                <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 text-xs text-zinc-400">
                   {currencySymbol}
                 </span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
+                <MoneyMathInput
+                  showMathBar={false}
                   value={budgetDraft}
-                  onChange={(e) => setBudgetDraft(e.target.value)}
-                  className="h-7 w-24 rounded-lg border border-zinc-200 bg-white pl-5 pr-2 text-xs font-semibold tabular-nums focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                  onValueChange={setBudgetDraft}
+                  className="h-8 w-28 rounded-lg border border-zinc-200 bg-white pl-5 pr-2 text-xs font-semibold tabular-nums focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
                 />
               </div>
               <button
@@ -353,11 +352,14 @@ export function DailyBudgetBar({
             <div className="flex items-center gap-1.5">
               <div className="relative min-w-0 flex-1">
                 <input
+                  ref={quickInputRef}
                   type="text"
                   value={quickInput}
+                  onFocus={() => setQuickFocused(true)}
+                  onBlur={() => setQuickFocused(false)}
                   onChange={(e) => setQuickInput(e.target.value)}
-                  placeholder="记花销，如：午饭 38 或 聚餐 260 刷卡"
-                  className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm sm:h-8 sm:rounded-lg sm:text-xs focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                  placeholder="如：午饭 18+12 或 360/4 刷卡"
+                  className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm sm:h-8 sm:rounded-lg sm:text-xs focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
                 />
               </div>
               <input
@@ -370,12 +372,53 @@ export function DailyBudgetBar({
               <button
                 type="submit"
                 disabled={!parsedPreview}
-                className="btn-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 sm:h-8 sm:rounded-lg"
+                className="btn-press inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 sm:h-8 sm:rounded-lg"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>记消费</span>
+                <span>
+                  {parsedPreview?.hadExpression ? `= ${fmtMoney(parsedPreview.amount)}` : '记消费'}
+                </span>
               </button>
             </div>
+
+            {(quickFocused || parsedPreview?.hadExpression) && (
+              <div
+                onMouseDown={(e) => e.preventDefault()}
+                className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-zinc-50 px-2 py-1 text-[11px] dark:bg-zinc-900/75"
+              >
+                <div className="flex items-center gap-1">
+                  {[
+                    { ins: '+', lbl: '+' },
+                    { ins: '-', lbl: '−' },
+                    { ins: '*', lbl: '×' },
+                    { ins: '/', lbl: '÷' },
+                  ].map((op) => (
+                    <button
+                      key={op.ins}
+                      type="button"
+                      tabIndex={-1}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setQuickInput((prev) => `${prev}${op.ins}`);
+                        quickInputRef.current?.focus();
+                      }}
+                      className="btn-press inline-flex h-6 w-6 items-center justify-center rounded-md bg-white text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
+                    >
+                      {op.lbl}
+                    </button>
+                  ))}
+                </div>
+                <span className="truncate text-[11px] tabular-nums text-zinc-400">
+                  {parsedPreview?.hadExpression ? (
+                    <span className="font-semibold text-teal-700 dark:text-teal-400">
+                      {`算式结果 ${fmtMoney(parsedPreview.amount)}`}
+                    </span>
+                  ) : (
+                    <span>支持四则运算，如 18+12 或 360/4</span>
+                  )}
+                </span>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex flex-wrap items-center gap-1">
