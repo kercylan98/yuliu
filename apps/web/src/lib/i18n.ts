@@ -4888,6 +4888,16 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     const out: Quad = [`共 ${n} 筆`, `${n} item(s)`, `計 ${n} 件`, `총 ${n}건`];
     return out[idx];
   }
+  if ((m = trimmed.match(/^合计\s*(-[^·（(]+)[（(]归入月度生活费预算[）)]$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `合計 ${amt}（歸入月度生活費預算）`,
+      `Total ${amt} (in monthly living pool)`,
+      `合計 ${amt}（今月の生活費予算に集計）`,
+      `합계 ${amt} (월 생활비 예산 합산)`,
+    ];
+    return out[idx];
+  }
   if ((m = trimmed.match(/^合计\s*(-[^·]+)$/))) {
     const [, amt] = m;
     const out: Quad = [`合計 ${amt}`, `Total ${amt}`, `合計 ${amt}`, `합계 ${amt}`];
@@ -4986,16 +4996,6 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
   if ((m = trimmed.match(/^剩余\s*(\d+)\s*天$/))) {
     const [, n] = m;
     const out: Quad = [`剩餘 ${n} 天`, `${n}d left`, `残り ${n}日`, `${n}일 남음`];
-    return out[idx];
-  }
-  if ((m = trimmed.match(/^合计\s*(-[^·（(]+)[（(]归入月度生活费预算[）)]$/))) {
-    const [, amt] = m;
-    const out: Quad = [
-      `合計 ${amt}（歸入月度生活費預算）`,
-      `Total ${amt} (in monthly living pool)`,
-      `合計 ${amt}（今月の生活費予算に集計）`,
-      `합계 ${amt} (월 생활비 예산 합산)`,
-    ];
     return out[idx];
   }
   if ((m = trimmed.match(/^费率折算\s+APR\s+~([\d.]+)%$/))) {
