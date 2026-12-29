@@ -33,7 +33,7 @@ import { downloadMonthlyCsv, type ShareableLedgerBundle } from './lib/compress.j
 import { resolveDefaultCalendarDate } from './lib/format.js';
 import { bundleToStoredLedger, computeLocalWorkspaceRun } from './lib/localStore.js';
 import { LANGUAGE_OPTIONS, usePreferences, type LangMode } from './lib/preferences.js';
-import { ChangeDiffBanner, IdentityPill } from './components/common/Badges.js';
+import { IdentityPill } from './components/common/Badges.js';
 import { BrandMark } from './components/common/BrandMark.js';
 import { SegmentedTabs } from './components/common/SegmentedTabs.js';
 import { Select } from './components/common/Select.js';
@@ -164,7 +164,6 @@ export function App() {
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [newEntryKind, setNewEntryKind] = useState<EntryKind | null>(null);
   const [modalTab, setModalTab] = useState<ModalTab | null>(null);
-  const [showDiffBanner, setShowDiffBanner] = useState(true);
   const [lastCreated, setLastCreated] = useState<{
     entryId: string;
     kind: EntryKind;
@@ -285,12 +284,6 @@ export function App() {
   }, [activeReadOnlyBundle]);
 
   const isPreviewMode = Boolean(previewWorkspace);
-
-  useEffect(() => {
-    if (ws.runData?.run.id) {
-      setShowDiffBanner(true);
-    }
-  }, [ws.runData?.run.id]);
 
   const activeLedger = previewWorkspace?.stored.ledger ?? ws.effective?.ledger ?? null;
   const activePrePeriod = previewWorkspace?.stored.prePeriod ?? ws.effective?.prePeriod ?? null;
@@ -732,8 +725,6 @@ export function App() {
           onExportPdf={() => void runExport('pdf')}
           onExportReadOnlyHtml={() => void runExport('html')}
           lastCreated={lastCreated}
-          showDiffBanner={showDiffBanner && !isPreviewMode}
-          onDismissDiffBanner={() => setShowDiffBanner(false)}
           onSwitchLedger={(id) => {
             setPreviewBundle(null);
             ws.switchLedger(id);
@@ -1252,18 +1243,6 @@ export function App() {
                 </button>
               </div>
             )}
-
-            {!isPreviewMode &&
-              runData.run.changeSummary &&
-              runData.run.changeSummary.hasChanges &&
-              showDiffBanner && (
-                <ChangeDiffBanner
-                  changeSummary={runData.run.changeSummary}
-                  triggerNote={runData.run.triggerNote}
-                  onRollback={(id) => ws.rollbackToRun(id)}
-                  onDismiss={() => setShowDiffBanner(false)}
-                />
-              )}
 
             <div key={desktopTab} className="animate-view-enter">
               <Suspense fallback={<ViewFallback />}>

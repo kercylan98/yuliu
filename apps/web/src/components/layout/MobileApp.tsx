@@ -97,7 +97,7 @@ import {
   NetWorthWealthChart,
   PensionTrajectoryChart,
 } from '../charts/MultiDimCharts.js';
-import { ChangeDiffBanner, IdentityPill } from '../common/Badges.js';
+import { IdentityPill } from '../common/Badges.js';
 import { BrandMark } from '../common/BrandMark.js';
 import { DailyBudgetBar, parseQuickDailyExpense } from '../common/DailyBudgetBar.js';
 import { Money } from '../common/Money.js';
@@ -137,8 +137,6 @@ interface MobileAppProps {
   onExportPdf?: () => void;
   onExportReadOnlyHtml?: () => void;
   lastCreated?: { entryId: string; kind: EntryKind; name: string; ts: number } | null;
-  showDiffBanner: boolean;
-  onDismissDiffBanner: () => void;
   onSwitchLedger: (id: string) => void;
   onCreateLedger: (input: {
     name: string;
@@ -304,8 +302,6 @@ export function MobileApp({
   onExportPdf,
   onExportReadOnlyHtml,
   lastCreated,
-  showDiffBanner,
-  onDismissDiffBanner,
   onSwitchLedger,
   onCreateLedger,
   onRenameLedger,
@@ -779,54 +775,6 @@ export function MobileApp({
       </header>
 
       <main className="duo-container safe-x mx-auto w-full max-w-[680px] flex-1 space-y-4 pt-4 md:max-w-[1040px]">
-        {/* Mobile Change Notification Banner (opens popup bottom-sheet modal for details!) */}
-        {tab !== 'profile' &&
-          showDiffBanner &&
-          run.changeSummary &&
-          run.changeSummary.hasChanges && (
-            <ChangeDiffBanner
-              changeSummary={run.changeSummary}
-              triggerNote={run.triggerNote}
-              actionLabel={tab !== 'ledger' && lastCreated ? '去账本看' : undefined}
-              onAction={tab !== 'ledger' && lastCreated ? () => setTab('ledger') : undefined}
-              onRollback={onRollbackRun}
-              onDismiss={onDismissDiffBanner}
-            />
-          )}
-
-        {/* Fallback save toast when a new entry has 0 immediate diff (e.g. blank amount) */}
-        {tab !== 'profile' &&
-          showDiffBanner &&
-          lastCreated &&
-          (!run.changeSummary || !run.changeSummary.hasChanges) && (
-            <div className="animate-recalc-flash surface-card flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-teal-500" />
-                <span className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
-                  已新增「{lastCreated.name}」
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {tab !== 'ledger' && (
-                  <button
-                    type="button"
-                    onClick={() => setTab('ledger')}
-                    className="inline-flex min-h-[32px] items-center gap-0.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-                  >
-                    <span>去账本看</span>
-                    <ChevronRight className="h-3 w-3" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onDismissDiffBanner}
-                  className="rounded-lg px-2 py-1 text-zinc-400"
-                >
-                  关闭
-                </button>
-              </div>
-            </div>
-          )}
         {/* Smooth Crossfade Tab Body */}
         <div key={tab} className="animate-view-enter">
         {/* ==================== TAB 1: OVERVIEW (Unified Living Timeline + Inline Calendar Switch) ==================== */}
