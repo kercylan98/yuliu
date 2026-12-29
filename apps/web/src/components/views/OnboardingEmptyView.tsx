@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Briefcase,
   ChevronDown,
+  ChevronRight,
   Cloud,
   FileText,
   Home,
@@ -43,34 +44,11 @@ interface OnboardingEmptyViewProps {
   cloudUserEmail?: string | null;
 }
 
-const TEMPLATE_STYLE: Record<
-  LifeTemplateMeta['accent'],
-  { icon: typeof Briefcase; badge: string; ring: string; iconBg: string }
-> = {
-  teal: {
-    icon: Briefcase,
-    badge: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
-    ring: 'hover:border-teal-300/90 dark:hover:border-teal-500/45',
-    iconBg: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
-  },
-  violet: {
-    icon: TrendingUp,
-    badge: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
-    ring: 'hover:border-violet-300/90 dark:hover:border-violet-500/45',
-    iconBg: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
-  },
-  amber: {
-    icon: Home,
-    badge: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-    ring: 'hover:border-amber-300/90 dark:hover:border-amber-500/45',
-    iconBg: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  },
-  sky: {
-    icon: Laptop,
-    badge: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-    ring: 'hover:border-sky-300/90 dark:hover:border-sky-500/45',
-    iconBg: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-  },
+const TEMPLATE_ICON: Record<LifeTemplateMeta['accent'], typeof Briefcase> = {
+  teal: Briefcase,
+  violet: TrendingUp,
+  amber: Home,
+  sky: Laptop,
 };
 
 const QUICK_HORIZONS = [
@@ -92,12 +70,18 @@ export function OnboardingEmptyView({
   onOpenLegal,
   cloudUserEmail,
 }: OnboardingEmptyViewProps) {
-  const { currencySymbol, tr } = usePreferences();
+  const { prefs, currencySymbol, tr } = usePreferences();
 
   const [mobileMode, setMobileMode] = useState<'create' | 'templates'>('create');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [name, setName] = useState(() => tr('我的现金流账本'));
+  const [nameEdited, setNameEdited] = useState(false);
+  useEffect(() => {
+    if (!nameEdited) {
+      setName(tr('我的现金流账本'));
+    }
+  }, [prefs.lang, nameEdited, tr]);
   const [startingCash, setStartingCash] = useState('');
   const [reserveAmount, setReserveAmount] = useState('');
   const [startDate, setStartDate] = useState(todayIso());
@@ -126,70 +110,9 @@ export function OnboardingEmptyView({
       : `${horizonNum} 个月`;
 
   return (
-    <div className="flex min-h-[calc(100vh-56px)] items-start justify-center px-4 py-5 sm:px-6 lg:items-center lg:py-8 xl:px-10">
-      <div className="animate-fade-up w-full max-w-[1160px]">
-        {/* Viral Quick Entry Spotlight Row (30s Fate Quiz + Early Retirement & Pension Planner) */}
-        {(onOpenFateQuiz || onOpenRetirement) && (
-          <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {onOpenFateQuiz && (
-              <button
-                type="button"
-                onClick={onOpenFateQuiz}
-                className="group btn-press flex w-full items-center justify-between gap-3 rounded-2xl border border-teal-200/90 bg-gradient-to-r from-teal-50/90 via-white to-violet-50/75 p-4 text-left shadow-xs transition hover:border-teal-400 hover:shadow-md dark:border-teal-500/30 dark:from-teal-500/12 dark:via-zinc-900/95 dark:to-violet-500/12 dark:hover:border-teal-400/60"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white shadow-sm">
-                    <Sparkles className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-50">
-                        30 秒测测你的财务命运签
-                      </span>
-                      <span className="rounded-full bg-teal-600/12 px-2 py-0.5 text-[10px] font-bold text-teal-700 dark:bg-teal-400/15 dark:text-teal-300">
-                        5 题出图 · 免建账
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                      测暗礁倒计时、资产跃阶日与裸辞续航，可一键转完整账本
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-teal-600 transition-transform group-hover:translate-x-0.5 dark:text-teal-400" />
-              </button>
-            )}
-
-            {onOpenRetirement && (
-              <button
-                type="button"
-                onClick={onOpenRetirement}
-                className="group btn-press flex w-full items-center justify-between gap-3 rounded-2xl border border-sky-200/90 bg-gradient-to-r from-sky-50/90 via-white to-indigo-50/75 p-4 text-left shadow-xs transition hover:border-sky-400 hover:shadow-md dark:border-sky-500/30 dark:from-sky-500/12 dark:via-zinc-900/95 dark:to-indigo-500/12 dark:hover:border-sky-400/60"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-500 text-white shadow-sm">
-                    <TrendingUp className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-50">
-                        早退与退休金规划
-                      </span>
-                      <span className="rounded-full bg-sky-600/12 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
-                        任意岁数 · 目标反推
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                      30–65 岁任意停工 · 算清领养老金空窗期与停工后资产维持
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-sky-600 transition-transform group-hover:translate-x-0.5 dark:text-sky-400" />
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Mobile-only compact header + mode switch (fits entire flow in 1 screen, zero long scroll!) */}
+    <div className="flex min-h-[calc(100vh-56px)] items-start justify-center px-4 py-6 sm:px-6 lg:items-center lg:py-10 xl:px-10">
+      <div className="animate-fade-up w-full max-w-[1040px]">
+        {/* Mobile Compact Header + Cloud Auth Card + Mode Switcher */}
         <div className="mb-4 space-y-3 lg:hidden">
           <div className="flex items-center gap-3">
             <BrandMark size="lg" />
@@ -198,10 +121,39 @@ export function OnboardingEmptyView({
                 从你的真实数字开始
               </h1>
               <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                本机隐私存储 · 日级余额推演 · 30 秒建账
+                填 2 个起点数字，看清未来每一天余额与拐点
               </p>
             </div>
           </div>
+
+          {onOpenAuth && !cloudUserEmail && (
+            <div className="surface-card flex items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 px-3.5 py-3 dark:border-zinc-800">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  云端账号 · 多设备同步
+                </div>
+                <div className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                  换设备登录自动同步账本
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('login')}
+                  className="btn-press rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                >
+                  登录
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('register')}
+                  className="btn-press rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                >
+                  免费注册
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 rounded-xl bg-zinc-200/70 p-1 dark:bg-zinc-900/90">
             <button
@@ -224,38 +176,32 @@ export function OnboardingEmptyView({
                   : 'text-zinc-500 dark:text-zinc-400'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
               <span>模板与示例</span>
             </button>
           </div>
         </div>
 
-        {/* Main Asymmetric 12-Column Grid on PC / Dual-Screen Hinge-Aware Split on Surface Duo & Foldables */}
+        {/* Calm, Balanced 2-Column Layout (Left: Create Ledger · Right: Cloud Auth + Quiet Template List) */}
         <div className="duo-split-grid grid items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
-          {/* LEFT COLUMN (5 cols): Brand Pitch + Streamlined Create Form */}
+          {/* LEFT COLUMN (6 cols): Headline + Clean Create Form */}
           <div
-            className={`flex flex-col justify-between lg:col-span-5 ${
-              mobileMode === 'create' ? 'block' : 'hidden lg:flex'
+            className={`flex flex-col justify-between lg:col-span-6 ${
+              mobileMode === 'create' ? 'flex' : 'hidden lg:flex'
             }`}
           >
-            {/* Desktop Hero Intro */}
+            {/* Desktop Clean Headline (Zero pill clutter) */}
             <div className="mb-5 hidden lg:block">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50/90 px-2.5 py-1 text-[11px] font-semibold text-teal-700 ring-1 ring-teal-200/70 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/20">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>纯本地计算 · 零推销 · 日级恒等核平</span>
-              </div>
-              <h1 className="mt-3 text-[28px] font-bold leading-tight tracking-tight text-zinc-900 dark:text-zinc-100">
+              <h1 className="text-[28px] leading-tight font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
                 从你的真实数字开始
               </h1>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                不预填陌生数据，填 2 个起点数字，立刻算出未来每一天的余额底线与自由拐点。
+              <p className="mt-2 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+                填 2 个起点数字，即可推演未来每一天的余额底线、还款释放拐点与资产趋势。
               </p>
             </div>
 
-            {/* Streamlined Create Form Card */}
             <form
               onSubmit={handleSubmit}
-              className="hero-ambient surface-card flex flex-1 flex-col justify-between rounded-2xl p-5 sm:p-6"
+              className="surface-card flex flex-1 flex-col justify-between rounded-2xl border border-zinc-200/80 p-5 sm:p-6 dark:border-zinc-800/90"
             >
               <div className="space-y-4">
                 <label className="block">
@@ -266,7 +212,10 @@ export function OnboardingEmptyView({
                     type="text"
                     required
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setNameEdited(true);
+                      setName(e.target.value);
+                    }}
                     placeholder={tr('我的现金流账本')}
                     className="mt-1.5 w-full rounded-xl border border-zinc-200/90 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-900 focus:border-zinc-500 dark:border-zinc-700/90 dark:bg-zinc-900/90 dark:text-zinc-100 dark:focus:border-zinc-500"
                   />
@@ -279,16 +228,16 @@ export function OnboardingEmptyView({
                       手头现有现金
                     </span>
                     <div className="relative mt-1.5">
-                      <span className="pointer-events-none absolute left-3 top-5.5 z-10 -translate-y-1/2 text-sm font-semibold text-zinc-400">
+                      <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-xs font-semibold text-zinc-400">
                         {currencySymbol}
                       </span>
                       <MoneyMathInput
                         required
                         autoFocus
-                        placeholder="如 5000 或 微信+银行卡"
+                        placeholder={tr('如 5000 或 微信+银行卡')}
                         value={startingCash}
                         onValueChange={setStartingCash}
-                        className="w-full rounded-xl border border-zinc-200/90 bg-white py-2.5 pl-8 pr-3 text-base font-semibold tabular-nums text-zinc-900 focus:border-zinc-500 dark:border-zinc-700/90 dark:bg-zinc-900/90 dark:text-zinc-100 dark:focus:border-zinc-500"
+                        className="w-full rounded-xl border border-zinc-200/90 bg-white py-2.5 pl-7 pr-3 text-base font-semibold tabular-nums text-zinc-900 focus:border-zinc-500 sm:text-sm dark:border-zinc-700/90 dark:bg-zinc-900/90 dark:text-zinc-100 dark:focus:border-zinc-500"
                       />
                     </div>
                   </label>
@@ -298,20 +247,20 @@ export function OnboardingEmptyView({
                       应急备用金（选填）
                     </span>
                     <div className="relative mt-1.5">
-                      <span className="pointer-events-none absolute left-3 top-5.5 z-10 -translate-y-1/2 text-sm font-semibold text-zinc-400">
+                      <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-xs font-semibold text-zinc-400">
                         {currencySymbol}
                       </span>
                       <MoneyMathInput
-                        placeholder="如 2000"
+                        placeholder={tr('如 2000')}
                         value={reserveAmount}
                         onValueChange={setReserveAmount}
-                        className="w-full rounded-xl border border-zinc-200/90 bg-white py-2.5 pl-8 pr-3 text-base font-semibold tabular-nums text-zinc-900 focus:border-zinc-500 dark:border-zinc-700/90 dark:bg-zinc-900/90 dark:text-zinc-100 dark:focus:border-zinc-500"
+                        className="w-full rounded-xl border border-zinc-200/90 bg-white py-2.5 pl-7 pr-3 text-base font-semibold tabular-nums text-zinc-900 focus:border-zinc-500 sm:text-sm dark:border-zinc-700/90 dark:bg-zinc-900/90 dark:text-zinc-100 dark:focus:border-zinc-500"
                       />
                     </div>
                   </label>
                 </div>
 
-                {/* Compact Single-Row Horizon Selector */}
+                {/* Horizon Selector */}
                 <div>
                   <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-500 dark:text-zinc-400">
                     <span>推演周期</span>
@@ -335,7 +284,7 @@ export function OnboardingEmptyView({
                   </div>
                 </div>
 
-                {/* Collapsible Advanced Row (Start Date, Payday, Custom Months) — keeps Mobile & PC crisp! */}
+                {/* Collapsible Advanced Row */}
                 <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/75 px-3 py-2 dark:border-zinc-800/80 dark:bg-zinc-900/50">
                   <button
                     type="button"
@@ -425,42 +374,29 @@ export function OnboardingEmptyView({
                 </div>
               </div>
 
-              {/* Primary CTA + Quiet Secondary Links */}
-              <div className="mt-5 space-y-3">
+              {/* Primary CTA + Quiet Utility Footer */}
+              <div className="mt-6 space-y-3">
                 <button
                   type="submit"
-                  className="btn-press flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-3 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                  className="btn-press flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-3 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
                 >
                   <span>创建账本，开始记账</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={onOpenImport}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                    >
-                      <Upload className="h-3.5 w-3.5" />
-                      <span>导入备份 / 分享码</span>
-                    </button>
-
-                    {onOpenAuth && !cloudUserEmail && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenAuth('login')}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-teal-50 px-2.5 py-1.5 font-medium text-teal-800 transition hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
-                      >
-                        <Cloud className="h-3.5 w-3.5" />
-                        <span>登录同步云端账本</span>
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenImport}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>导入备份 / 分享码</span>
+                  </button>
 
                   <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
                     <Lock className="h-3 w-3" />
-                    <span>{cloudUserEmail ? `已登录 ${cloudUserEmail}` : '数据仅留本机'}</span>
+                    <span>{cloudUserEmail ? `已登录 ${cloudUserEmail}` : '未登录时数据仅留本机'}</span>
                   </span>
                 </div>
 
@@ -489,136 +425,151 @@ export function OnboardingEmptyView({
             </form>
           </div>
 
-          {/* RIGHT COLUMN (7 cols): Featured 5-Year Sample Showcase + 2×2 Life Templates */}
+          {/* RIGHT COLUMN (6 cols): Prominent Cloud Account Card + Unified Calm Template List + Quiet Tools */}
           <div
-            className={`flex flex-col justify-between gap-3.5 lg:col-span-7 ${
+            className={`flex flex-col justify-between gap-4 lg:col-span-6 ${
               mobileMode === 'templates' ? 'flex' : 'hidden lg:flex'
             }`}
           >
-            {/* Header row */}
-            <div className="flex items-center justify-between px-0.5">
-              <div>
-                <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  不想从零填起？3 秒套用精选模板
-                </h2>
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  一键生成独立账本，全部金额、阶段与概率随时自由修改
-                </p>
+            {/* 1. Prominent Desktop Cloud Account Card (Impossible to miss!) */}
+            {onOpenAuth && !cloudUserEmail && (
+              <div className="surface-card hidden rounded-2xl border border-zinc-200/85 p-5 lg:block dark:border-zinc-800">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                      <Cloud className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        已有云端账本？登录或注册账号
+                      </h2>
+                      <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                        登录后支持多设备云端同步，自动合并本机已有账本，随时换机不丢数据。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('login')}
+                    className="btn-press inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white py-2 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    登录账号
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('register')}
+                    className="btn-press inline-flex items-center justify-center rounded-xl bg-teal-600 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-teal-700 dark:bg-teal-500 dark:text-zinc-950 dark:hover:bg-teal-400"
+                  >
+                    免费注册
+                  </button>
+                </div>
               </div>
-              <span className="hidden rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-medium text-zinc-500 sm:inline-block dark:bg-zinc-900 dark:text-zinc-400">
-                随时可删改
-              </span>
+            )}
+
+            {/* 2. Unified Calm Sample & Templates List Card (Replaces 5 noisy multi-color boxes!) */}
+            <div className="surface-card flex-1 overflow-hidden rounded-2xl border border-zinc-200/85 dark:border-zinc-800">
+              <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3 dark:border-zinc-800/80">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                  或从精选模板开始
+                </span>
+                <span className="text-[11px] text-zinc-400">一键生成 · 随时可改</span>
+              </div>
+
+              <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                {/* Featured Sample Ledger Row */}
+                <button
+                  type="button"
+                  onClick={onLoadDemo}
+                  className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-zinc-50/90 dark:hover:bg-zinc-800/40"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
+                          5 年资产跃迁（示例账本）
+                        </span>
+                        <span className="shrink-0 rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                          推荐体验
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                        完整体验决策沙盘、阶梯定投复利与概率分支
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-400">
+                    <span className="hidden sm:inline">载入</span>
+                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </button>
+
+                {/* 4 Clean Monochrome Life Template Rows */}
+                {onLoadTemplate &&
+                  LIFE_TEMPLATES.map((tpl) => {
+                    const Icon = TEMPLATE_ICON[tpl.accent];
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => onLoadTemplate(tpl.id)}
+                        className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-zinc-50/90 dark:hover:bg-zinc-800/40"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
+                                {tpl.title}
+                              </span>
+                              <span className="shrink-0 text-[11px] text-zinc-400 tabular-nums">
+                                {tpl.horizonLabel}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                              {tpl.subtitle}
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-all group-hover:translate-x-0.5 group-hover:text-zinc-600 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
 
-            {/* Spotlight Featured Card: Brand-New 5-Year Wealth Growth Sample */}
-            <button
-              type="button"
-              onClick={onLoadDemo}
-              className="group btn-press relative overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/85 via-white to-indigo-50/60 p-4 text-left shadow-xs transition hover:border-teal-400/80 hover:shadow-md dark:border-teal-500/25 dark:from-teal-950/45 dark:via-zinc-900/95 dark:to-indigo-950/35 dark:hover:border-teal-400/50"
-            >
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-semibold text-white dark:bg-teal-500 dark:text-zinc-950">
-                      <Sparkles className="h-2.5 w-2.5" />
-                      <span>先逛逛示例</span>
-                    </span>
-                    <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-800/80 dark:text-zinc-300 dark:ring-zinc-700">
-                      5 年 · 60 个月
-                    </span>
-                  </div>
-                  <h3 className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    5 年资产跃迁（示例账本）
-                  </h3>
-                  <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-                    体验完整决策沙盘、蒙特卡洛 500 次压测、阶梯定投复利与双概率分支
-                  </p>
-                </div>
-
-                {/* Decorative Rising Trajectory Mini-Visual */}
-                <div className="hidden shrink-0 flex-col items-end gap-1.5 sm:flex">
-                  <svg
-                    viewBox="0 0 112 42"
-                    className="h-10 w-28 overflow-visible"
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <linearGradient id="onboardSparkFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#14B8A6" stopOpacity="0.32" />
-                        <stop offset="100%" stopColor="#14B8A6" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M 2 36 C 22 35, 34 31, 48 26 C 64 20, 82 14, 110 4 L 110 40 L 2 40 Z"
-                      fill="url(#onboardSparkFill)"
-                    />
-                    <path
-                      d="M 2 36 C 22 35, 34 31, 48 26 C 64 20, 82 14, 110 4"
-                      fill="none"
-                      stroke="#14B8A6"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                    />
-                    <circle cx="110" cy="4" r="3" fill="#14B8A6" />
-                  </svg>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 transition-transform group-hover:translate-x-0.5 dark:text-teal-300">
-                    <span>一键载入体验</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </div>
-            </button>
-
-            {/* 2×2 Curated Life Templates Grid — Compact, Balanced, Always Above the Fold! */}
-            {onLoadTemplate && (
-              <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                {LIFE_TEMPLATES.map((tpl) => {
-                  const style = TEMPLATE_STYLE[tpl.accent];
-                  const Icon = style.icon;
-                  return (
+            {/* 3. Quiet Inline Utility Row (No giant competing banners!) */}
+            {(onOpenFateQuiz || onOpenRetirement) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/70 bg-zinc-50/60 px-4 py-2.5 text-xs dark:border-zinc-800/80 dark:bg-zinc-900/40">
+                <span className="text-zinc-500 dark:text-zinc-400">先不建账，快速试算：</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  {onOpenFateQuiz && (
                     <button
-                      key={tpl.id}
                       type="button"
-                      onClick={() => onLoadTemplate(tpl.id)}
-                      className={`group surface-card btn-press flex flex-col justify-between rounded-2xl border border-zinc-200/80 p-4 text-left transition-all duration-150 dark:border-zinc-800 ${style.ring}`}
+                      onClick={onOpenFateQuiz}
+                      className="inline-flex items-center gap-1 font-medium text-zinc-700 transition hover:text-teal-700 dark:text-zinc-300 dark:hover:text-teal-400"
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <div
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${style.iconBg}`}
-                          >
-                            <Icon className="h-4 w-4" />
-                          </div>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${style.badge}`}
-                          >
-                            {tpl.horizonLabel}
-                          </span>
-                        </div>
-                        <h3 className="mt-2.5 text-[13px] font-bold text-zinc-900 dark:text-zinc-100">
-                          {tpl.title}
-                        </h3>
-                        <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                          {tpl.subtitle}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
-                        <div className="flex flex-wrap gap-1">
-                          {tpl.tags.slice(0, 2).map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-300"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-900 dark:group-hover:text-zinc-100" />
-                      </div>
+                      <span>30 秒财务命运签</span>
+                      <ArrowRight className="h-3 w-3" />
                     </button>
-                  );
-                })}
+                  )}
+                  {onOpenRetirement && (
+                    <button
+                      type="button"
+                      onClick={onOpenRetirement}
+                      className="inline-flex items-center gap-1 font-medium text-zinc-700 transition hover:text-sky-700 dark:text-zinc-300 dark:hover:text-sky-400"
+                    >
+                      <span>早退与养老金试算</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>

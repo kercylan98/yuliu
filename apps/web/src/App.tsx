@@ -446,14 +446,33 @@ export function App() {
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAuthModalMode('login')}
-                className="btn-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-50 px-2.5 text-xs font-medium text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
-              >
-                <Cloud className="h-3.5 w-3.5" />
-                <span>{cloudAuth.user ? cloudAuth.user.displayName : '登录 / 注册'}</span>
-              </button>
+              {cloudAuth.user ? (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalMode('login')}
+                  className="btn-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-50 px-3 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
+                >
+                  <Cloud className="h-3.5 w-3.5" />
+                  <span>{cloudAuth.user.displayName}</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalMode('login')}
+                    className="btn-press inline-flex h-8 items-center rounded-lg border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    登录
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalMode('register')}
+                    className="btn-press inline-flex h-8 items-center rounded-lg bg-zinc-900 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                  >
+                    免费注册
+                  </button>
+                </div>
+              )}
               <Select
                 size="sm"
                 variant="subtle"
