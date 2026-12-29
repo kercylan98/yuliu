@@ -723,23 +723,13 @@ html[data-keyboard-open="true"] .mobile-bottom-nav {
     margin: 0 !important;
   }
 
-  /* Split 4-tab bottom nav cleanly across the physical Duo hinge (2 left tabs | hinge | 2 right tabs) */
+  /* Keep 3-tab bottom nav balanced cleanly on dual-screen Duo (never let middle tab sit under hinge!) */
   .duo-bottom-nav {
-    max-width: none !important;
-    padding-left: max(0.5rem, env(safe-area-inset-left)) !important;
-    padding-right: max(0.5rem, env(safe-area-inset-right)) !important;
-  }
-  .duo-bottom-nav > .grid.grid-cols-4 {
-    display: flex !important;
-  }
-  .duo-bottom-nav > .grid.grid-cols-4 > button {
-    flex: 1 1 0%;
-  }
-  .duo-bottom-nav > .grid.grid-cols-4 > button:nth-child(3) {
-    margin-left: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
-  }
-  .duo-bottom-pill {
-    display: none;
+    max-width: 560px !important;
+    margin-left: auto !important;
+    margin-right: max(1rem, env(safe-area-inset-right)) !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
   }
 }
 

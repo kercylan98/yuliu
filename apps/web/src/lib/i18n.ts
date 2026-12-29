@@ -2384,6 +2384,281 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '今日の実際の現金残高を入力すると、計画差と将来目標への波及効果が分かります。',
     '오늘 실제 계좌 잔액을 입력하면 예상과의 차이 및 미래 목표에 대한 나비효과를 바로 확인합니다.',
   ],
+  '资产归属（自动联动主图曲线）': [
+    '資產歸屬（自動聯動主圖曲線）',
+    'Asset Category (Auto-Linked to Chart)',
+    '資産区分（グラフに自動連動）',
+    '자산 분류 (메인 차트 자동 연동)',
+  ],
+  '资产归属（自动联动曲线）': [
+    '資產歸屬（自動聯動曲線）',
+    'Asset Category (Auto-Linked)',
+    '資産区分（自動連動）',
+    '자산 분류 (자동 연동)',
+  ],
+  '普通定投': ['普通定投', 'General DCA', '一般積立', '일반 적립'],
+  '养老保险': ['養老保險', 'Pension', '年金・老後', '연금·노후'],
+  '公积金储备': ['公積金儲備', 'Housing Fund', '住宅積立', '주택기금'],
+  '已归入养老账户：主图「养老金」曲线与可安全停工维持点将自动实时联动': [
+    '已歸入養老帳戶：主圖「養老金」曲線與可安全停工維持點將自動即時聯動',
+    'Linked to Pension: updates the main Pension curve & safe stop-work milestone live.',
+    '年金区分に連携済：メイングラフの年金推移と安全リタイア節目を自動更新します。',
+    '연금 계좌 연동됨: 메인 차트의 연금 곡선과 안전 은퇴 시점이 실시간 반영됩니다.',
+  ],
+  '已归入公积金储备：可在主图与风险防线中单独追踪累积余额': [
+    '已歸入公積金儲備：可在主圖與風險防線中單獨追蹤累積餘額',
+    'Linked to Housing Fund: tracked separately across charts & liquidity defenses.',
+    '住宅積立に連携済：グラフや防衛ラインで残高を個別追跡できます。',
+    '주택기금으로 분류됨: 차트와 유동성 방어선에서 별도 추적됩니다.',
+  ],
+  '提前结清省息测算（当前条目）': [
+    '提前結清省息測算（目前項目）',
+    'Early Payoff Savings (This Loan)',
+    '繰上完済の利息節約（この項目）',
+    '중도완납 이자 절감 (현재 항목)',
+  ],
+  '金额变动敏感度影响（当前条目）': [
+    '金額變動敏感度影響（目前項目）',
+    'Amount Sensitivity Impact (This Entry)',
+    '金額変動の感度テスト（この項目）',
+    '금액 변동 민감도 영향 (현재 항목)',
+  ],
+  '展开测算': ['展開測算', 'Analyze', '試算を開く', '시산 펼치기'],
+  '收起': ['收起', 'Hide', '閉じる', '접기'],
+  '测试结清月份': ['測試結清月份', 'Payoff Month', '完済テスト月', '완납 테스트 월'],
+  '一次性结清金额': ['一次性結清金額', 'Lump-Sum Payoff', '一括完済額', '일시 완납 금액'],
+  '该月份无剩余未还本金': [
+    '該月份無剩餘未還本金',
+    'No remaining principal in this month',
+    'この月に残元本はありません',
+    '해당 월에 남은 원금이 없습니다',
+  ],
+  '当前条目暂无金额敏感度曲线': [
+    '目前項目暫無金額敏感度曲線',
+    'No sensitivity range available for this entry',
+    'この項目の感度データはありません',
+    '이 항목의 민감도 곡선이 없습니다',
+  ],
+  '一句话快记 / CSV': ['一句話快記 / CSV', 'Quick NLP / CSV', '一言入力 / CSV', '한줄입력 / CSV'],
+  '如：职工社保养老 / 个人养老金': [
+    '如：職工社保養老 / 個人養老金',
+    'e.g. Public Pension / Personal IRA / 401(k)',
+    '例：厚生年金 / iDeCo 個人年金',
+    '예: 국민연금 / 개인연금저축 / IRP',
+  ],
+  '如：住房公积金账户': [
+    '如：住房公積金帳戶',
+    'e.g. Housing Provident Fund',
+    '例：財形住宅貯蓄・住宅積立',
+    '예: 주택청약·주택기금 계좌',
+  ],
+  '核对今日余额': ['核對今日餘額', 'Check-In Balance', '今日の残高を照合', '오늘 잔액 보정'],
+  '走势': ['走勢', 'Chart', '推移', '추이'],
+  '晒图': ['曬圖', 'Share Card', 'シェア画像', '카드 공유'],
+  '养老金': ['養老金', 'Pension', '年金', '연금'],
+  '抗压波动': ['抗壓波動', 'Stress Band', '変動帯', '변동성 대역'],
+  '抗压': ['抗壓', 'Stress', '耐性', '압력'],
+  '养老金线': ['養老金線', 'Pension Line', '年金ライン', '연금선'],
+  '自动节点': ['自動節點', 'Milestones', '自動節目', '자동 시점'],
+  '暗礁解危': ['暗礁解危', 'Rescue Buffers', '危機回避策', '위기 방어'],
+  '调整岁数与社保反推': [
+    '調整歲數與社保反推',
+    'Tune Ages & Reverse Solver',
+    '年齢・年金条件を調整',
+    '연령·연금 조건 조정',
+  ],
+  '调整参数': ['調整參數', 'Tune', '条件調整', '조건 조정'],
+  '假设花一笔': ['假設花一筆', 'What-If Spend', 'もし出費したら', '가정 지출'],
+  '输入金额叠加虚线': [
+    '輸入金額疊加虛線',
+    'Amount to preview line',
+    '金額で破線比較',
+    '금액 입력 시 점선 비교',
+  ],
+  '输入金额实时叠虚线': [
+    '輸入金額即時疊虛線',
+    'Enter amount to preview',
+    '金額を入力して比較',
+    '금액 입력 후 즉시 비교',
+  ],
+  '记入账本': ['記入帳本', 'Add to Ledger', '帳簿に記録', '장부에 기록'],
+  '分期/刷卡反推': ['分期/刷卡反推', 'Card / Split Check', '分割・カード判定', '할부·카드 역산'],
+  '买车/裸辞沙盘': ['買車/裸辭沙盤', 'Car / Gap Sandbox', '購入・休職比較', '차량·퇴사 시나리오'],
+  '防线缓冲': ['防線緩衝', 'Safety Pool', '防衛プール', '방어 버퍼'],
+  '假设方案余额': ['假設方案餘額', 'What-If Balance', '仮定後の残高', '가정 시 잔액'],
+  '养老金账户余额': ['養老金帳戶餘額', 'Pension Account', '年金口座残高', '연금 계좌 잔액'],
+  '养老金账户': ['養老金帳戶', 'Pension Account', '年金口座', '연금 계좌'],
+  '剩余净资产 (今日现值)': [
+    '剩餘淨資產 (今日現值)',
+    'Remaining Assets (Today $)',
+    '残余純資産（現在価値）',
+    '잔여 순자산 (오늘 가치)',
+  ],
+  '月领养老金 (今日现值)': [
+    '月領養老金 (今日現值)',
+    'Monthly Pension (Today $)',
+    '月額年金（現在価値）',
+    '월 연금 (오늘 가치)',
+  ],
+  '未到领龄': ['未到領齡', 'Not Yet Claimable', '受給開始前', '수령 연령 전'],
+  '积累期': ['積累期', 'Accumulating', '積立期', '적립기'],
+  '空窗桥接期': ['空窗橋接期', 'Bridge Gap', '年金前の橋渡し期', '연금 공백기'],
+  '养老金领取期': ['養老金領取期', 'Pension Phase', '年金受給期', '연금 수령기'],
+  '核对今日真实余额（1 分钟现实校准）': [
+    '核對今日真實餘額（1 分鐘現實校準）',
+    'Verify Today’s Real Cash (1-Min Check-In)',
+    '今日の実際残高を照合（1分較正）',
+    '오늘 실제 잔액 확인 (1분 현실 보정)',
+  ],
+  '全程守住备用金底线': [
+    '全程守住備用金底線',
+    'Stays above emergency reserve throughout',
+    '全期間で予備費ラインを維持',
+    '전 기간 비상금 기준선 유지',
+  ],
+  '临时试算支出': ['臨時試算支出', 'What-If Spend', '仮定支出', '가정 지출'],
+  '波动区间 (P10–P90)': [
+    '波動區間 (P10–P90)',
+    'Volatility Band (P10–P90)',
+    '変動幅 (P10–P90)',
+    '변동성 구간 (P10–P90)',
+  ],
+  '年终奖 / 多薪奖金': [
+    '年終獎 / 多薪獎金',
+    'Year-End / Multi-Month Bonus',
+    '年末賞与・ボーナス',
+    '연말 상여금 / 보너스',
+  ],
+  '房租 / 物业 / 房贷杂费': [
+    '房租 / 物業 / 房貸雜費',
+    'Rent / HOA / Housing',
+    '家賃・管理費・住居費',
+    '월세 / 관리비 / 주거비',
+  ],
+  '日常消费 / 餐饮生活费': [
+    '日常消費 / 餐飲生活費',
+    'Daily Living / Dining / Groceries',
+    '食費・日用品・生活費',
+    '식비 / 일상 생활비',
+  ],
+  '交通 / 通勤 / 养车': [
+    '交通 / 通勤 / 養車',
+    'Commute / Transit / Auto',
+    '交通費・通勤・車両費',
+    '교통비 / 통근 / 차량 유지',
+  ],
+  '订阅 / 通信 / 其他固定': [
+    '訂閱 / 通信 / 其他固定',
+    'Subscriptions / Bills / Other',
+    '通信・サブスク・その他固定費',
+    '구독 / 통신 / 기타 고정비',
+  ],
+  '大额账单 / 保险 / 体检': [
+    '大額帳單 / 保險 / 體檢',
+    'Bills / Insurance / Health',
+    '大型請求・保険・健診',
+    '대형 청구서 / 보험 / 검진',
+  ],
+  '旅游 / 出行 / 交通': [
+    '旅遊 / 出行 / 交通',
+    'Travel / Trips / Transit',
+    '旅行・レジャー・移動',
+    '여행 / 이동 / 교통',
+  ],
+  '人情 / 红包 / 礼金': [
+    '人情 / 紅包 / 禮金',
+    'Gifts / Holidays / Family',
+    '慶弔・贈答・お年玉',
+    '경조사 / 선물 / 용돈',
+  ],
+  '购物 / 教育 / 其他计划': [
+    '購物 / 教育 / 其他計畫',
+    'Shopping / Education / Other',
+    '買い物・教育・その他予定',
+    '쇼핑 / 교육 / 기타 계획',
+  ],
+  '出行': ['出行', 'Travel', '旅行', '여행'],
+  '人情': ['人情', 'Gifts', '贈答', '선물'],
+  '计划': ['計畫', 'Plan', '予定', '계획'],
+  '支出分类': ['支出分類', 'Expense Category', '支出カテゴリ', '지출 분류'],
+  '剩余总待还估算': ['剩餘總待還估算', 'Est. Remaining Total', '残返済総額（目安）', '잔여 총 상환 예상'],
+  '机构 / 信用卡（选填）': ['機構 / 信用卡（選填）', 'Bank / Card (Opt.)', '金融機関・カード（任意）', '은행 / 카드사 (선택)'],
+  '如：招行信用卡 / 房贷 / 花呗': [
+    '如：銀行信用卡 / 房貸 / 分期',
+    'e.g. Chase / Mortgage / Apple Card',
+    '例：楽天カード / 住宅ローン',
+    '예: 신한카드 / 주담대 / 할부',
+  ],
+  '如：招行 / 花呗 / 房贷': [
+    '如：信用卡 / 房貸 / 車貸',
+    'e.g. Card / Mortgage / Auto Loan',
+    '例：カード / ローン',
+    '예: 카드 / 주담대 / 대출',
+  ],
+  '0 表示免息': ['0 表示免息', '0 = Interest-Free', '0 で無利息', '0 입력 시 무이자'],
+  '0 表示免息，如 4.5': [
+    '0 表示免息，如 4.5',
+    '0 = 0% APR, e.g. 4.5',
+    '0 で無利息（例：4.5）',
+    '0 = 무이자, 예: 4.5',
+  ],
+  '预计总利息参考': ['預計總利息參考', 'Est. Total Interest', '総利息の目安', '예상 총 이자 참고'],
+  '每月还款日': ['每月還款日', 'Payment Day', '毎月返済日', '매월 상환일'],
+  '银行固定月供覆写（选填 · 若按固定月供/费率报价可直接填此项）': [
+    '銀行固定月供覆寫（選填 · 若按固定月供/費率報價可直接填此項）',
+    'Fixed Monthly Payment Override (Opt. — overrides APR)',
+    '固定返済額の上書き（任意・定額提示がある場合）',
+    '고정 월납 직접 입력 (선택 · APR 계산 대신 적용)',
+  ],
+  '留空则按上方 APR 自动计算': [
+    '留空則按上方 APR 自動計算',
+    'Leave blank to compute from APR above',
+    '空欄なら上の APR から自動計算',
+    '비워두면 위 APR로 자동 계산',
+  ],
+  '进阶规划（免息期 / 计划提前结清 / 违约金）': [
+    '進階規劃（免息期 / 計畫提前結清 / 違約金）',
+    'Advanced (Grace / Early Payoff / Penalty)',
+    '詳細設定（無利息・繰上完済・手数料）',
+    '고급 설정 (무이자 / 중도완납 / 수수료)',
+  ],
+  '提前结清违约金 (%)': ['提前結清違約金 (%)', 'Early Payoff Penalty (%)', '繰上完済手数料 (%)', '중도상환 수수료 (%)'],
+  '可退/报销': ['可退/報銷', 'Refundable', '返金/精算可', '환급/정산 가능'],
+  '手动月供覆写（选填）': ['手動月供覆寫（選填）', 'Fixed Payment (Opt.)', '固定月額上書（任意）', '월납 직접입력 (선택)'],
+  '留空按 APR 算': ['留空按 APR 算', 'Auto from APR', '空欄はAPR計算', '비우면 APR 계산'],
+  '预计月供': ['預計月供', 'Est. Monthly Payment', '月額返済の目安', '예상 월 상환액'],
+  '进阶规划（免息期 / 提前结清 / 违约金 · 可选）': [
+    '進階規劃（免息期 / 提前結清 / 違約金 · 可選）',
+    'Advanced (Grace / Early Payoff / Penalty · Opt.)',
+    '詳細設定（無利息・繰上完済・手数料・任意）',
+    '고급 설정 (무이자 / 중도완납 / 수수료 · 선택)',
+  ],
+  '进阶规划（分阶段调薪 / 起止月 · 可选）': [
+    '進階規劃（分階段調薪 / 起止月 · 可選）',
+    'Advanced (Stages / Active Months · Opt.)',
+    '詳細設定（段階昇給・有効期間・任意）',
+    '고급 설정 (단계 변동 / 기간 · 선택)',
+  ],
+  '进阶规划（阶段调价 / 通胀联动 / 起止月 · 可选）': [
+    '進階規劃（階段調價 / 通膨聯動 / 起止月 · 可選）',
+    'Advanced (Stages / Inflation / Months · Opt.)',
+    '詳細設定（段階変動・インフレ・期間・任意）',
+    '고급 설정 (단계 변동 / 물가 / 기간 · 선택)',
+  ],
+  '含起止月': ['含起止月', 'Date Range', '期間指定', '기간 지정'],
+  '月均收入': ['月均收入', 'Avg Monthly Income', '月平均収入', '월평균 수입'],
+  '月固定与还债': ['月固定與還債', 'Fixed & Debt / Mo', '固定費・返済/月', '월 고정·상환'],
+  '月定投储备': ['月定投儲備', 'Invest & Pension / Mo', '積立・年金/月', '월 적립·연금'],
+  '月均净留存': ['月均淨留存', 'Net Monthly Surplus', '月平均純余剰', '월평균 순여유'],
+  '收入来源': ['收入來源', 'Income Sources', '収入源', '수입원'],
+  '固定开支与负债': ['固定開支與負債', 'Fixed Expenses & Debt', '固定費・ローン返済', '고정 지출 및 부채'],
+  '单笔大额计划': ['單筆大額計畫', 'One-Off & Major Plans', '単発・大型予定', '단건 대형 계획'],
+  '投资与长期储备': ['投資與長期儲備', 'Investments & Reserves', '投資・年金・積立', '투자 및 장기 적립'],
+  '添加收入': ['新增收入', 'Add Income', '収入を追加', '수입 추가'],
+  '固定开支': ['固定開支', 'Fixed', '固定費', '고정지출'],
+  '定投 / 养老': ['定投 / 養老', 'DCA / Pension', '積立・年金', '적립·연금'],
+  '固定月供': ['固定月供', 'Fixed Payment', '固定返済額', '고정 월납'],
+  '费率计息': ['費率計息', 'Rate Quoted', '料率計算', '요율 계산'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -4323,6 +4598,218 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `${n} check-in(s)`,
       `較正 ${n} 回済`,
       `보정 ${n}회 완료`,
+    ];
+    return out[idx];
+  }
+  // Unified living timeline & organic milestone dynamic patterns
+  if ((m = trimmed.match(/^核对余额\s*\(([\d-]+)\)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`核對餘額 (${dt})`, `Check-In (${dt})`, `残高照合 (${dt})`, `잔액 보정 (${dt})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^核对今日余额（上次校准\s*([\d-]+)）$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `核對今日餘額（上次校準 ${dt}）`,
+      `Check-In Today (Last ${dt})`,
+      `今日の残高を照合（前回 ${dt}）`,
+      `오늘 잔액 확인 (최근 ${dt})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可停工维持\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `可停工維持 ${age}歲`,
+      `Stop-Work @ ${age}`,
+      `リタイア可能 ${age}歳`,
+      `은퇴 가능 ${age}세`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^停工\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [`停工 ${age}歲`, `Retire @ ${age}`, `退職 ${age}歳`, `은퇴 ${age}세`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^领养老金\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [`領養老金 ${age}歲`, `Pension @ ${age}`, `年金開始 ${age}歳`, `연금 개시 ${age}세`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可安全停工\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [`可安全停工 ${age}歲`, `Safe @ ${age}`, `安全退職 ${age}歳`, `안전 은퇴 ${age}세`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*岁\s*\((\d{4})\)$/))) {
+    const [, age, yr] = m;
+    const out: Quad = [`${age}歲 (${yr})`, `Age ${age} (${yr})`, `${age}歳 (${yr})`, `${age}세 (${yr})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [`${age}歲`, `Age ${age}`, `${age}歳`, `${age}세`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*岁停工可月领$/))) {
+    const [, age] = m;
+    const out: Quad = [`${age}歲停工可月領`, `Retire @ ${age}: `, `${age}歳退職月額 `, `${age}세 은퇴 월액 `];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*岁起领养老金$/))) {
+    const [, age] = m;
+    const out: Quad = [`${age}歲起領養老金`, `Pension @ ${age}: `, `${age}歳〜年金 `, `${age}세~ 연금 `];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*岁停工月领\s+([^·]+)$/))) {
+    const [, age, amt] = m;
+    const out: Quad = [
+      `${age}歲停工月領 ${amt}`,
+      `Retire @ ${age}: ${amt}/mo`,
+      `${age}歳退職 ${amt}/月`,
+      `${age}세 은퇴 ${amt}/월`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^胜率\s*(\d+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`勝率 ${pct}%`, `Odds ${pct}%`, `生存率 ${pct}%`, `생존율 ${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^抗压\s*([A-Z][+-]?)级$/))) {
+    const [, grade] = m;
+    const out: Quad = [`抗壓 ${grade}級`, `Resilience ${grade}`, `耐性 ${grade}`, `회복력 ${grade}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^假设花\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`假設花 ${amt}`, `What-If ${amt}`, `仮定支出 ${amt}`, `가정 지출 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^假设后最低可花\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `假設後最低可花 ${amt}`,
+      `Min After: ${amt}`,
+      `仮定後の最低余剰 ${amt}`,
+      `가정 후 최저 가용 ${amt}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^计划支出\s*\(([\d-]+)\)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`計畫支出 (${dt})`, `Planned Spend (${dt})`, `予定支出 (${dt})`, `예정 지출 (${dt})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^现值\s*\(-([\d.]+)%\)$/))) {
+    const [, pct] = m;
+    const out: Quad = [`現值 (-${pct}%)`, `Real (-${pct}%)`, `実質 (-${pct}%)`, `실질 (-${pct}%)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^未来\s*(\d+)\s*个月安全运行$/))) {
+    const [, mo] = m;
+    const out: Quad = [
+      `未來 ${mo} 個月安全運行`,
+      `Safe over next ${mo} mo`,
+      `今後 ${mo} ヶ月は安全推移`,
+      `향후 ${mo}개월 안전 운행`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^预计\s*(\d+)\s*岁\s*起可安全停工维持$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `預計 ${age}歲 起可安全停工維持`,
+      `Projected safe stop-work @ Age ${age}`,
+      `${age}歳から安全リタイア可能見込`,
+      `${age}세부터 안전 은퇴 유지 예상`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^预警：([\d-]+)\s*将触及现金底线，点下方红点查看缓冲方案$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `預警：${dt} 將觸及現金底線，點下方紅點查看緩衝方案`,
+      `Alert: Cash breaches safety floor on ${dt} — tap red pill for rescue buffers`,
+      `警戒：${dt} に限界線へ到達します。下の赤い節目をタップして防衛策を確認`,
+      `경고: ${dt}에 현금 한계선에 도달합니다. 아래 빨간 시점을 눌러 방어안을 확인하세요`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^注意：([\d-]+)\s*余额低于应急备用金，其余月份平稳运行$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `注意：${dt} 餘額低於應急備用金，其餘月份平穩運行`,
+      `Notice: Below emergency reserve on ${dt}; remaining months stay steady`,
+      `注意：${dt} に予備費を下回りますが、他の月は安定推移します`,
+      `주의: ${dt}에 비상금 아래로 내려가며 나머지 기간은 안정적입니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)月释放\s*\+([^·]+)$/))) {
+    const [, mo, amt] = m;
+    const out: Quad = [
+      `${mo}月釋放 +${amt}`,
+      `M${mo} Relief +${amt}`,
+      `${mo}ヶ月目解放 +${amt}`,
+      `${mo}개월 여력 +${amt}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^余额\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`餘額 (${n})`, `Cash (${n})`, `残高 (${n})`, `잔액 (${n})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^意外\s*(-[^·]+)\/月$/))) {
+    const [, amt] = m;
+    const out: Quad = [`意外 ${amt}/月`, `Shock ${amt}/mo`, `突発 ${amt}/月`, `돌발 ${amt}/월`];
+    return out[idx];
+  }
+  // Grouped P&L Ledger subtotals & financing details
+  if ((m = trimmed.match(/^月均\s*([+-][^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`月均 ${amt}`, `Avg ${amt}/mo`, `月平均 ${amt}`, `월평균 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^待还\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`待還 ${amt}`, `Owed ${amt}`, `残債 ${amt}`, `잔액 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^共\s*(\d+)\s*笔$/))) {
+    const [, n] = m;
+    const out: Quad = [`共 ${n} 筆`, `${n} item(s)`, `計 ${n} 件`, `총 ${n}건`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^合计\s*(-[^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`合計 ${amt}`, `Total ${amt}`, `合計 ${amt}`, `합계 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月投\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`月投 ${amt}`, `${amt}/mo`, `月積立 ${amt}`, `월 적립 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^持仓\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`持倉 ${amt}`, `Holdings ${amt}`, `保有 ${amt}`, `보유 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^免息(\d+)期$/))) {
+    const [, n] = m;
+    const out: Quad = [`免息${n}期`, `${n} mo 0%`, `無利息${n}回`, `무이자 ${n}회`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^每月\s*(\d+)\s*日还\s+([^·]+)$/))) {
+    const [, day, amt] = m;
+    const out: Quad = [
+      `每月 ${day} 日還 ${amt}`,
+      `Day ${day} · ${amt}/mo`,
+      `毎月${day}日 ${amt}`,
+      `매월 ${day}일 ${amt}`,
     ];
     return out[idx];
   }

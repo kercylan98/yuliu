@@ -17,8 +17,10 @@ import {
 import {
   D,
   toChartNumber,
+  type MonteCarloPoint,
   type MonthlyColumnMeta,
   type MonthlyView,
+  type RetirementPlanReport,
   type RunSummary,
 } from '@yuliu/shared';
 import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
@@ -30,11 +32,13 @@ import { usePreferences } from '../../lib/preferences.js';
 export function NetWorthWealthChart({
   monthlyViews,
   summary,
+  stressBandSeries = null,
   height = 345,
   onSelectPeriod,
 }: {
   monthlyViews: MonthlyView[];
   summary: RunSummary;
+  stressBandSeries?: MonteCarloPoint[] | null;
   height?: number | string;
   onSelectPeriod?: (mv: MonthlyView) => void;
 }) {
@@ -43,27 +47,34 @@ export function NetWorthWealthChart({
   const [pinnedPeriod, setPinnedPeriod] = useState<number | null>(null);
 
   const hasInv = Boolean(summary.investmentSummary?.hasInvestments);
+  const hasPension = Boolean(summary.investmentSummary?.hasPensionEntries);
   const overallTarget = summary.investmentSummary?.overallTargetAmount
     ? toChartNumber(summary.investmentSummary.overallTargetAmount)
     : null;
 
-  const data = monthlyViews.map((mv) => {
+  const data = monthlyViews.map((mv, idx) => {
     const cash = toChartNumber(mv.closingBalance);
     const invBal = toChartNumber(mv.endingInvestmentBalance ?? '0');
+    const pensionBal = toChartNumber(mv.endingPensionBalance ?? '0');
     const invPrincipal = toChartNumber(mv.endingInvestmentPrincipal ?? '0');
     const invGain = toChartNumber(mv.endingInvestmentGain ?? '0');
     const debt = toChartNumber(mv.endingFinancingDebt);
     const netWorth = toChartNumber(mv.endingNetWorth ?? mv.closingBalance);
+    const mcPt = stressBandSeries?.[idx];
     return {
       shortLabel: mv.periodIndex === 0 ? '过渡' : `${mv.periodIndex}月`,
       label: mv.label,
       cash: Math.max(0, cash),
       rawCash: cash,
       invBal,
+      pensionBal,
       invPrincipal,
       invGain,
       debt,
       netWorth,
+      stressBand: mcPt
+        ? ([Math.min(mcPt.p10NetWorth, mcPt.p90NetWorth), Math.max(mcPt.p10NetWorth, mcPt.p90NetWorth)] as [number, number])
+        : null,
       raw: mv,
     };
   });
@@ -177,6 +188,20 @@ export function NetWorthWealthChart({
                         </div>
                       </>
                     )}
+                    {hasPension && pt.pensionBal > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-sky-600 dark:text-sky-400">养老金账户</span>
+                        <span className="font-semibold text-sky-600 dark:text-sky-400">
+                          {fmtMoney(pt.pensionBal)}
+                        </span>
+                      </div>
+                    )}
+                    {pt.stressBand && (
+                      <div className="flex justify-between text-[11px] text-violet-500 dark:text-violet-300">
+                        <span>波动区间 (P10–P90)</span>
+                        <span>{`${fmtCompactMoney(pt.stressBand[0])} ~ ${fmtCompactMoney(pt.stressBand[1])}`}</span>
+                      </div>
+                    )}
                     {pt.debt > 0 && (
                       <div className="flex justify-between border-t border-zinc-100 pt-1.5 dark:border-zinc-800">
                         <span className="text-rose-500">融资欠款</span>
@@ -216,6 +241,20 @@ export function NetWorthWealthChart({
                 fontSize: 10,
                 fontWeight: 600,
               }}
+            />
+          )}
+
+          {stressBandSeries && stressBandSeries.length > 0 && (
+            <Area
+              type="monotone"
+              dataKey="stressBand"
+              fill={invColor}
+              fillOpacity={isDark ? 0.14 : 0.1}
+              stroke={invColor}
+              strokeOpacity={0.35}
+              strokeDasharray="3 3"
+              strokeWidth={1}
+              isAnimationActive={false}
             />
           )}
 
@@ -629,6 +668,183 @@ export function ExpenseBreakdownChart({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+// ================= 4. Integrated Lifelong Pension & Self-Sustaining Trajectory Chart =================
+
+export function PensionTrajectoryChart({
+  report,
+  height = 345,
+}: {
+  report: RetirementPlanReport;
+  height?: number | string;
+}) {
+  const { resolvedTheme } = usePreferences();
+  const isDark = resolvedTheme === 'dark';
+  const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';
+  const axisColor = isDark ? '#71717A' : '#A1A1AA';
+  const assetColor = isDark ? '#2DD4BF' : '#0F766E';
+  const pensionColor = isDark ? '#38BDF8' : '#0284C7';
+  const bandColor = isDark ? '#818CF8' : '#6366F1';
+  const amberColor = isDark ? '#FBBF24' : '#D97706';
+
+  const data = report.trajectory.map((pt) => ({
+    age: pt.age,
+    ageLabel: `${pt.age}岁`,
+    year: pt.calendarYear,
+    assetsReal: Math.round(pt.endAssetsReal),
+    annualPensionReal: Math.round(pt.annualPensionReal),
+    monthlyPensionReal: Math.round(pt.annualPensionReal / 12),
+    mcBand: [Math.round(Math.min(pt.p10Real, pt.p90Real)), Math.round(Math.max(pt.p10Real, pt.p90Real))] as [
+      number,
+      number,
+    ],
+    phase: pt.phase,
+  }));
+
+  const safeAge = report.reversePlan.earliestSafeRetireAge;
+
+  return (
+    <div style={{ width: '100%', height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data} margin={{ top: 20, right: 18, left: 0, bottom: 8 }}>
+          <defs>
+            <linearGradient id="pensionAssetGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={assetColor} stopOpacity={isDark ? 0.28 : 0.22} />
+              <stop offset="100%" stopColor={assetColor} stopOpacity={0.02} />
+            </linearGradient>
+            <linearGradient id="pensionBandGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={bandColor} stopOpacity={isDark ? 0.2 : 0.14} />
+              <stop offset="100%" stopColor={bandColor} stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
+
+          <CartesianGrid strokeDasharray="2 4" stroke={gridStroke} vertical={false} />
+          <XAxis
+            dataKey="ageLabel"
+            minTickGap={26}
+            interval="preserveStartEnd"
+            tick={{ fontSize: 11, fill: axisColor }}
+            tickLine={false}
+            axisLine={{ stroke: gridStroke }}
+          />
+          <YAxis
+            tickFormatter={(v) => fmtCompactMoney(v)}
+            tick={{ fontSize: 11, fill: axisColor }}
+            tickLine={false}
+            axisLine={false}
+            width={64}
+          />
+
+          <Tooltip
+            content={({ active, payload }) => {
+              if (!active || !payload || payload.length === 0) return null;
+              const pt = payload[0].payload as (typeof data)[number];
+              return (
+                <div className="surface-elevated min-w-[210px] rounded-xl p-3 text-xs tabular-nums">
+                  <div className="flex items-center justify-between border-b border-zinc-100 pb-1.5 font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
+                    <span>{`${pt.age}岁 (${pt.year})`}</span>
+                    <span className="text-[10px] font-medium text-zinc-400">
+                      {pt.phase === 'accumulating'
+                        ? '积累期'
+                        : pt.phase === 'bridge'
+                          ? '空窗桥接期'
+                          : '养老金领取期'}
+                    </span>
+                  </div>
+                  <div className="mt-2 space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="text-zinc-400">剩余净资产 (今日现值)</span>
+                      <span className="font-bold text-teal-700 dark:text-teal-400">
+                        {fmtMoney(pt.assetsReal)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-400">月领养老金 (今日现值)</span>
+                      <span className="font-semibold text-sky-600 dark:text-sky-400">
+                        {pt.monthlyPensionReal > 0 ? `+${fmtMoney(pt.monthlyPensionReal)}/月` : '未到领龄'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[11px] text-zinc-400">
+                      <span>波动区间 (P10–P90)</span>
+                      <span>{`${fmtCompactMoney(pt.mcBand[0])} ~ ${fmtCompactMoney(pt.mcBand[1])}`}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            }}
+          />
+
+          <Area
+            type="monotone"
+            dataKey="mcBand"
+            fill="url(#pensionBandGrad)"
+            stroke="none"
+            isAnimationActive={false}
+          />
+          <Area
+            type="monotone"
+            dataKey="assetsReal"
+            fill="url(#pensionAssetGrad)"
+            stroke={assetColor}
+            strokeWidth={2.2}
+            isAnimationActive={false}
+          />
+          <Line
+            type="monotone"
+            dataKey="annualPensionReal"
+            stroke={pensionColor}
+            strokeWidth={1.8}
+            strokeDasharray="5 3"
+            dot={false}
+            isAnimationActive={false}
+          />
+
+          <ReferenceLine
+            x={`${report.input.retireAge}岁`}
+            stroke={amberColor}
+            strokeDasharray="4 3"
+            strokeWidth={1.4}
+            label={{
+              value: `停工 ${report.input.retireAge}岁`,
+              position: 'insideTopRight',
+              fill: amberColor,
+              fontSize: 10,
+              fontWeight: 700,
+            }}
+          />
+          <ReferenceLine
+            x={`${report.input.pensionStartAge}岁`}
+            stroke={pensionColor}
+            strokeDasharray="4 3"
+            strokeWidth={1.4}
+            label={{
+              value: `领养老金 ${report.input.pensionStartAge}岁`,
+              position: 'insideTopLeft',
+              fill: pensionColor,
+              fontSize: 10,
+              fontWeight: 700,
+            }}
+          />
+          {safeAge !== null && safeAge !== report.input.retireAge && (
+            <ReferenceLine
+              x={`${safeAge}岁`}
+              stroke={assetColor}
+              strokeDasharray="3 3"
+              strokeWidth={1.2}
+              label={{
+                value: `可安全停工 ${safeAge}岁`,
+                position: 'insideBottomRight',
+                fill: assetColor,
+                fontSize: 10,
+                fontWeight: 700,
+              }}
+            />
+          )}
+        </ComposedChart>
+      </ResponsiveContainer>
     </div>
   );
 }

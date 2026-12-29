@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import {
   toChartNumber,
+  type MonteCarloPoint,
   type MonthlyView,
   type ProbabilityBranch,
   type ProbabilityBranchReport,
@@ -30,6 +31,10 @@ interface BalanceCurveChartProps {
   highlightedBranchId?: string | null;
   unexpectedOverlayViews?: MonthlyView[] | null;
   ownPoolOverlayViews?: MonthlyView[] | null;
+  whatIfOverlayViews?: MonthlyView[] | null;
+  whatIfLabel?: string;
+  pensionOverlayValues?: number[] | null;
+  stressBandSeries?: MonteCarloPoint[] | null;
   killLineFloor?: string;
   height?: number | string;
   onSelectPeriod?: (mv: MonthlyView) => void;
@@ -50,6 +55,11 @@ interface ChartPoint {
   selectedBranchClosing: number | null;
   unexpectedClosing: number | null;
   ownPoolClosing: number | null;
+  whatIfClosing: number | null;
+  pensionBalance: number | null;
+  stressBandRange: [number, number] | null;
+  stressP10: number | null;
+  stressP90: number | null;
   ownInflow: number;
   finInflow: number;
   outflow: number;
@@ -67,6 +77,10 @@ export function BalanceCurveChart({
   highlightedBranchId,
   unexpectedOverlayViews = null,
   ownPoolOverlayViews = null,
+  whatIfOverlayViews = null,
+  whatIfLabel = '假设方案余额',
+  pensionOverlayValues = null,
+  stressBandSeries = null,
   killLineFloor = '0',
   height = 350,
   onSelectPeriod,
@@ -116,6 +130,22 @@ export function BalanceCurveChart({
       ownPoolClosing: ownPoolOverlayViews?.[i]
         ? toChartNumber(ownPoolOverlayViews[i].closingBalance)
         : null,
+      whatIfClosing: whatIfOverlayViews?.[i]
+        ? toChartNumber(whatIfOverlayViews[i].closingBalance)
+        : null,
+      pensionBalance:
+        pensionOverlayValues && pensionOverlayValues[i] !== undefined
+          ? pensionOverlayValues[i]
+          : null,
+      stressBandRange:
+        stressBandSeries && stressBandSeries[i]
+          ? [
+              Math.min(stressBandSeries[i].p10NetWorth, stressBandSeries[i].p90NetWorth),
+              Math.max(stressBandSeries[i].p10NetWorth, stressBandSeries[i].p90NetWorth),
+            ]
+          : null,
+      stressP10: stressBandSeries?.[i]?.p10NetWorth ?? null,
+      stressP90: stressBandSeries?.[i]?.p90NetWorth ?? null,
       ownInflow: toChartNumber(mv.ownInflowTotal),
       finInflow: toChartNumber(mv.financingInflowTotal),
       outflow: toChartNumber(mv.totalOutflow),
@@ -173,6 +203,7 @@ export function BalanceCurveChart({
   const indigoColor = isDark ? '#818CF8' : '#4F46E5';
   const amberColor = isDark ? '#FBBF24' : '#D97706';
   const violetColor = isDark ? '#A78BFA' : '#7C3AED';
+  const skyColor = isDark ? '#38BDF8' : '#0284C7';
 
   // Ensure Y-axis always keeps Kill-Line clearly visible inside the plot & computes danger zone bottom
   const allYValues: number[] = [killVal];
@@ -180,6 +211,10 @@ export function BalanceCurveChart({
     allYValues.push(pt.closing, pt.pessimisticClosing, pt.optimisticClosing);
     if (pt.unexpectedClosing !== null) allYValues.push(pt.unexpectedClosing);
     if (pt.ownPoolClosing !== null) allYValues.push(pt.ownPoolClosing);
+    if (pt.whatIfClosing !== null) allYValues.push(pt.whatIfClosing);
+    if (pt.pensionBalance !== null) allYValues.push(pt.pensionBalance);
+    if (pt.stressP10 !== null) allYValues.push(pt.stressP10);
+    if (pt.stressP90 !== null) allYValues.push(pt.stressP90);
   }
   const dataMinY = Math.min(...allYValues);
   const dataMaxY = Math.max(...allYValues, reserveVal);
@@ -227,6 +262,10 @@ export function BalanceCurveChart({
             <linearGradient id="branchFanGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={pineColor} stopOpacity={isDark ? 0.22 : 0.18} />
               <stop offset="100%" stopColor={indigoColor} stopOpacity={isDark ? 0.1 : 0.07} />
+            </linearGradient>
+            <linearGradient id="stressFanGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={violetColor} stopOpacity={isDark ? 0.24 : 0.18} />
+              <stop offset="100%" stopColor={indigoColor} stopOpacity={isDark ? 0.06 : 0.05} />
             </linearGradient>
           </defs>
 
@@ -383,6 +422,26 @@ export function BalanceCurveChart({
                       <div className="mt-1 flex justify-between border-t border-zinc-100 pt-1.5 text-violet-700 dark:border-zinc-800 dark:text-violet-300">
                         <span>含自有缓冲余额</span>
                         <span className="font-bold">{fmtMoney(pt.ownPoolClosing)}</span>
+                      </div>
+                    )}
+                    {pt.whatIfClosing !== null && (
+                      <div className="mt-1 flex justify-between border-t border-zinc-100 pt-1.5 text-sky-700 dark:border-zinc-800 dark:text-sky-300">
+                        <span>{whatIfLabel}</span>
+                        <span className="font-bold">{fmtMoney(pt.whatIfClosing)}</span>
+                      </div>
+                    )}
+                    {pt.pensionBalance !== null && (
+                      <div className="mt-1 flex justify-between border-t border-zinc-100 pt-1.5 text-sky-600 dark:border-zinc-800 dark:text-sky-400">
+                        <span>养老金账户余额</span>
+                        <span className="font-bold">{fmtMoney(pt.pensionBalance)}</span>
+                      </div>
+                    )}
+                    {pt.stressP10 !== null && pt.stressP90 !== null && (
+                      <div className="mt-1 flex justify-between border-t border-zinc-100 pt-1.5 text-violet-600 dark:border-zinc-800 dark:text-violet-300">
+                        <span>波动区间 (P10–P90)</span>
+                        <span className="font-semibold">
+                          {`${fmtCompactMoney(pt.stressP10)} ~ ${fmtCompactMoney(pt.stressP90)}`}
+                        </span>
                       </div>
                     )}
                     {onSelectPeriod && (
@@ -557,6 +616,19 @@ export function BalanceCurveChart({
             />
           )}
 
+          {!hasBranches && stressBandSeries && stressBandSeries.length > 0 && (
+            <Area
+              type="monotone"
+              dataKey="stressBandRange"
+              fill="url(#stressFanGrad)"
+              stroke={violetColor}
+              strokeOpacity={0.3}
+              strokeDasharray="3 3"
+              strokeWidth={1}
+              isAnimationActive={false}
+            />
+          )}
+
           {!hasBranches && (
             <Area
               type="monotone"
@@ -603,6 +675,31 @@ export function BalanceCurveChart({
               strokeDasharray="4 3"
               dot={false}
               activeDot={{ r: 4, fill: violetColor, stroke: isDark ? '#141418' : '#FFFFFF', strokeWidth: 1.5 }}
+              isAnimationActive={false}
+            />
+          )}
+
+          {whatIfOverlayViews && whatIfOverlayViews.length > 0 && (
+            <Line
+              type="monotone"
+              dataKey="whatIfClosing"
+              stroke={skyColor}
+              strokeWidth={2.2}
+              strokeDasharray="6 4"
+              dot={false}
+              activeDot={{ r: 4.5, fill: skyColor, stroke: isDark ? '#141418' : '#FFFFFF', strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
+          )}
+
+          {pensionOverlayValues && pensionOverlayValues.length > 0 && (
+            <Line
+              type="monotone"
+              dataKey="pensionBalance"
+              stroke={skyColor}
+              strokeWidth={1.9}
+              dot={false}
+              activeDot={{ r: 4, fill: skyColor, stroke: isDark ? '#141418' : '#FFFFFF', strokeWidth: 1.5 }}
               isAnimationActive={false}
             />
           )}

@@ -4,6 +4,8 @@ import {
   Eye,
   EyeOff,
   GitBranch,
+  Plus,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -16,6 +18,7 @@ import {
   formatRateStagesSummary,
   getEffectiveRecurringAmount,
   resolveEntryBranchMode,
+  resolveInvestmentCategory,
   type Entry,
   type EntryKind,
   type FinancingPayload,
@@ -29,7 +32,18 @@ import {
   type RecurringPayload,
   type ReservePayload,
 } from '@yuliu/shared';
-import { ENTRY_KIND_META, INCOME_SUBKIND_LABEL, fmtMoney } from '../../lib/format.js';
+import {
+  ENTRY_KIND_META,
+  INCOME_SUBKIND_LABEL,
+  ONEOFF_SUBKIND_LABEL,
+  RECURRING_SUBKIND_LABEL,
+  fmtCompactMoney,
+  fmtMoney,
+} from '../../lib/format.js';
+import {
+  buildSemanticLedgerGroups,
+  computeLedgerMonthlyStructure,
+} from '../../lib/ledgerStructure.js';
 import { Money } from '../common/Money.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
@@ -45,13 +59,30 @@ const FILTER_TABS: Array<{ key: 'all' | Exclude<EntryKind, 'reserve'>; label: st
 ];
 
 const KIND_DOT: Record<EntryKind, string> = {
-  income: 'bg-teal-600 dark:bg-teal-400',
-  recurring: 'bg-zinc-500',
+  income: 'bg-teal-500 dark:bg-teal-400',
+  recurring: 'bg-zinc-400 dark:bg-zinc-500',
   liability: 'bg-rose-500',
   oneoff: 'bg-amber-500',
-  financing: 'bg-indigo-600 dark:bg-indigo-400',
-  investment: 'bg-violet-600 dark:bg-violet-400',
+  financing: 'bg-indigo-500 dark:bg-indigo-400',
+  investment: 'bg-violet-500 dark:bg-violet-400',
   reserve: 'bg-amber-500',
+};
+
+type InlineTone = 'neutral' | 'inflow' | 'outflow' | 'amber' | 'wealth' | 'loan';
+
+const TONE_WRAP_CLASS: Record<InlineTone, string> = {
+  neutral:
+    'bg-zinc-100/80 hover:bg-zinc-200/60 dark:bg-zinc-800/80 dark:hover:bg-zinc-800 text-zinc-900 dark:text-zinc-100',
+  inflow:
+    'bg-teal-50/85 hover:bg-teal-100/80 dark:bg-teal-500/15 dark:hover:bg-teal-500/25 text-teal-800 dark:text-teal-300',
+  outflow:
+    'bg-rose-50/70 hover:bg-rose-100/70 dark:bg-rose-500/12 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-300',
+  amber:
+    'bg-amber-50/80 hover:bg-amber-100/80 dark:bg-amber-500/12 dark:hover:bg-amber-500/20 text-amber-800 dark:text-amber-300',
+  wealth:
+    'bg-violet-50/80 hover:bg-violet-100/80 dark:bg-violet-500/15 dark:hover:bg-violet-500/25 text-violet-800 dark:text-violet-300',
+  loan:
+    'bg-indigo-50/80 hover:bg-indigo-100/80 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-800 dark:text-indigo-300',
 };
 
 function InlineNumber({
@@ -60,6 +91,7 @@ function InlineNumber({
   suffix = '',
   placeholder = '0',
   widthClass = 'w-24',
+  tone = 'neutral',
   disabled,
   onCommit,
 }: {
@@ -68,6 +100,7 @@ function InlineNumber({
   suffix?: string;
   placeholder?: string;
   widthClass?: string;
+  tone?: InlineTone;
   disabled?: boolean;
   onCommit: (val: string) => void;
 }) {
@@ -85,17 +118,21 @@ function InlineNumber({
 
   if (disabled) {
     return (
-      <span className="inline-flex items-center rounded-lg bg-zinc-100/70 px-2 py-1 text-xs font-semibold text-zinc-800 tabular-nums dark:bg-zinc-800/70 dark:text-zinc-200">
-        {prefix && <span className="mr-0.5 text-[11px] font-normal text-zinc-400">{prefix}</span>}
+      <span
+        className={`inline-flex items-center rounded-lg px-2 py-1 text-xs font-semibold tabular-nums ${TONE_WRAP_CLASS[tone]}`}
+      >
+        {prefix && <span className="mr-0.5 text-[11px] font-medium opacity-75">{prefix}</span>}
         <span>{strVal || placeholder}</span>
-        {suffix && <span className="ml-0.5 text-[11px] font-normal text-zinc-400">{suffix}</span>}
+        {suffix && <span className="ml-0.5 text-[11px] font-normal opacity-75">{suffix}</span>}
       </span>
     );
   }
 
   return (
-    <label className="inline-flex items-center rounded-lg bg-zinc-100/80 px-2 py-1 ring-1 ring-transparent transition-all duration-150 focus-within:bg-white focus-within:ring-zinc-400/90 hover:bg-zinc-200/60 dark:bg-zinc-800/80 dark:focus-within:bg-zinc-900 dark:focus-within:ring-zinc-500 dark:hover:bg-zinc-800">
-      {prefix && <span className="mr-0.5 text-[11px] text-zinc-400">{prefix}</span>}
+    <label
+      className={`inline-flex items-center rounded-lg px-2 py-1 ring-1 ring-transparent transition-all duration-150 focus-within:bg-white focus-within:ring-zinc-400/90 dark:focus-within:bg-zinc-900 dark:focus-within:ring-zinc-500 ${TONE_WRAP_CLASS[tone]}`}
+    >
+      {prefix && <span className="mr-0.5 text-[11px] font-medium opacity-75">{prefix}</span>}
       <input
         type="number"
         step="any"
@@ -112,9 +149,9 @@ function InlineNumber({
             (e.currentTarget as HTMLInputElement).blur();
           }
         }}
-        className={`${widthClass} bg-transparent text-right text-xs font-semibold text-zinc-900 tabular-nums focus:outline-none dark:text-zinc-100`}
+        className={`${widthClass} bg-transparent text-right text-xs font-semibold tabular-nums focus:outline-none`}
       />
-      {suffix && <span className="ml-0.5 text-[11px] text-zinc-400">{suffix}</span>}
+      {suffix && <span className="ml-0.5 text-[11px] opacity-75">{suffix}</span>}
     </label>
   );
 }
@@ -126,6 +163,9 @@ interface LedgerManageViewProps {
   runData: FullRunResponse;
   lastCreated?: { entryId: string; kind: EntryKind; ts: number } | null;
   disabled?: boolean;
+  latestCheckInDate?: string | null;
+  onOpenCheckIn?: () => void;
+  onAddEntry?: (kind: EntryKind) => void;
   onUpdateLedger: (patch: Partial<Ledger>) => void;
   onUpdatePrePeriod: (patch: Partial<PrePeriod>) => void;
   onUpdateReserve: (amount: string, checkFrom?: string) => void;
@@ -147,6 +187,9 @@ export function LedgerManageView({
   runData,
   lastCreated,
   disabled,
+  latestCheckInDate,
+  onOpenCheckIn,
+  onAddEntry,
   onUpdateLedger,
   onUpdatePrePeriod,
   onUpdateReserve,
@@ -172,7 +215,6 @@ export function LedgerManageView({
   }, [lastCreated]);
 
   const { summary } = runData.run;
-  const cp = summary.checkpoints;
 
   // Elevate reserve out of transaction list into top account baseline bar
   const reserveEntry = entries.find((e) => e.kind === 'reserve' && e.isActive) ?? null;
@@ -181,6 +223,11 @@ export function LedgerManageView({
   const cashflowEntries = useMemo(
     () => entries.filter((e) => e.kind !== 'reserve'),
     [entries],
+  );
+
+  const monthlyStruct = useMemo(
+    () => computeLedgerMonthlyStructure(cashflowEntries),
+    [cashflowEntries],
   );
 
   const inactiveCount = cashflowEntries.filter((e) => !e.isActive).length;
@@ -202,6 +249,12 @@ export function LedgerManageView({
     });
   }, [cashflowEntries, kindFilter, query, onlyProb, showInactive]);
 
+  const semanticGroups = useMemo(() => buildSemanticLedgerGroups(filtered), [filtered]);
+  const visibleGroups = useMemo(
+    () => semanticGroups.filter((g) => g.entries.length > 0),
+    [semanticGroups],
+  );
+
   const countByKind = useMemo(() => {
     const m: Record<string, number> = { all: 0 };
     for (const e of cashflowEntries) {
@@ -213,10 +266,11 @@ export function LedgerManageView({
   }, [cashflowEntries, showInactive]);
 
   const isBufferSafe = D(summary.globalMinAvailableBuffer).gte(0);
+  const netSurplusPositive = monthlyStruct.monthlyNetSurplus.gte(0);
 
   return (
     <div className="space-y-4">
-      {/* Account Baseline Strip: Starting Cash + Pre-Period + Emergency Reserve + Live KPIs */}
+      {/* 1. Account Baseline Strip: Starting Cash + Pre-Period + Reserve + Reality Check-In */}
       <section className="surface-card rounded-2xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 text-xs">
@@ -267,7 +321,7 @@ export function LedgerManageView({
                 <Select
                   size="sm"
                   variant="subtle"
-                  className="w-[100px]"
+                  className="w-[104px]"
                   value={String(ledger.horizonMonths)}
                   onChange={(v) => onUpdateLedger({ horizonMonths: Number(v) })}
                   options={[
@@ -284,13 +338,27 @@ export function LedgerManageView({
             </div>
 
             {!disabled && (
-              <button
-                type="button"
-                onClick={onSelectPrePeriod}
-                className="btn-press rounded-lg px-2 py-1 text-[11px] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-              >
-                基准设置
-              </button>
+              <div className="flex items-center gap-1.5">
+                {onOpenCheckIn && (
+                  <button
+                    type="button"
+                    onClick={onOpenCheckIn}
+                    className="btn-press inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>
+                      {latestCheckInDate ? `核对余额 (${latestCheckInDate.slice(5)})` : '核对今日余额'}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onSelectPrePeriod}
+                  className="btn-press rounded-lg px-2 py-1 text-[11px] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                >
+                  基准设置
+                </button>
+              </div>
             )}
           </div>
 
@@ -306,13 +374,6 @@ export function LedgerManageView({
                 }`}
               />
             </div>
-            <div>
-              <span className="mr-1.5 text-zinc-400">首薪账单后</span>
-              <Money
-                value={cp.jan5AfterBills ?? summary.checkpoints.prePeriodEnd}
-                className="font-semibold text-zinc-900 dark:text-zinc-100"
-              />
-            </div>
             <div className="hidden sm:block">
               <span className="mr-1.5 text-zinc-400">期末余额</span>
               <Money
@@ -324,7 +385,81 @@ export function LedgerManageView({
         </div>
       </section>
 
-      {/* Smooth Sliding Category Filter Bar + Stable-Width Search */}
+      {/* 2. Monthly Cashflow P&L Equation Strip (0.5-Second Structural Glance!) */}
+      {cashflowEntries.length > 0 && (
+        <section className="surface-card rounded-2xl p-4 space-y-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
+            <div>
+              <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                <span className="h-2 w-2 rounded-full bg-teal-500" />
+                <span>月均收入</span>
+              </div>
+              <div className="mt-1 text-base font-bold text-teal-700 dark:text-teal-400">
+                {`+${fmtMoney(monthlyStruct.monthlyIncome.toFixed(2))}`}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                <span>月固定与还债</span>
+              </div>
+              <div className="mt-1 text-base font-bold text-rose-600 dark:text-rose-400">
+                {`-${fmtMoney(monthlyStruct.monthlyFixedAndDebt.toFixed(2))}`}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                <span className="h-2 w-2 rounded-full bg-violet-500" />
+                <span>月定投储备</span>
+              </div>
+              <div className="mt-1 text-base font-bold text-violet-700 dark:text-violet-400">
+                {`↗${fmtMoney(monthlyStruct.monthlyInvest.toFixed(2))}`}
+              </div>
+            </div>
+
+            <div className="sm:border-l sm:border-zinc-100 sm:pl-4 dark:sm:border-zinc-800">
+              <div className="text-[11px] text-zinc-400">月均净留存</div>
+              <div
+                className={`mt-1 text-base font-extrabold ${
+                  netSurplusPositive
+                    ? 'text-zinc-900 dark:text-zinc-50'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {`${netSurplusPositive ? '+' : ''}${fmtMoney(monthlyStruct.monthlyNetSurplus.toFixed(2))}`}
+              </div>
+            </div>
+          </div>
+
+          {/* 4px Proportional Cashflow Allocation Bar */}
+          {monthlyStruct.monthlyIncome.gt(0) && (
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+              {monthlyStruct.fixedDebtPct > 0 && (
+                <div
+                  className="bg-rose-500/80 transition-all duration-300"
+                  style={{ width: `${monthlyStruct.fixedDebtPct}%` }}
+                />
+              )}
+              {monthlyStruct.investPct > 0 && (
+                <div
+                  className="bg-violet-500/85 transition-all duration-300"
+                  style={{ width: `${monthlyStruct.investPct}%` }}
+                />
+              )}
+              {monthlyStruct.surplusPct > 0 && (
+                <div
+                  className="bg-teal-500/85 transition-all duration-300"
+                  style={{ width: `${monthlyStruct.surplusPct}%` }}
+                />
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 3. Filter Bar + Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedTabs
           variant="filter"
@@ -380,409 +515,533 @@ export function LedgerManageView({
         </div>
       </div>
 
-      {/* Inline-Editable Cashflow Entries List */}
-      <section className="surface-card overflow-hidden rounded-2xl">
-        {filtered.length === 0 ? (
-          <div className="py-16 text-center text-xs text-zinc-400">
-            {cashflowEntries.length === 0
-              ? '还没有收支条目，点击顶部右上角「+ 记一笔」添加你的收入或支出'
-              : '没有匹配的条目'}
-          </div>
-        ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-            {filtered.map((entry) => {
-              const meta = ENTRY_KIND_META[entry.kind];
-              const bMode = resolveEntryBranchMode(entry);
-              const isChoice = bMode === 'choice';
-              const isProb = bMode === 'probability';
-              const incSubLabel =
-                entry.kind === 'income'
-                  ? INCOME_SUBKIND_LABEL[(entry.payload as IncomePayload).subKind ?? 'salary']
-                  : null;
+      {/* 4. Semantic P&L Grouped Cards (Zero Hunting, Instant Directional Recognition!) */}
+      {visibleGroups.length === 0 ? (
+        <section className="surface-card rounded-2xl py-16 text-center text-xs text-zinc-400">
+          {cashflowEntries.length === 0
+            ? '还没有收支条目，点击顶部右上角「+ 记一笔」添加你的收入或支出'
+            : '没有匹配的条目'}
+        </section>
+      ) : (
+        <div className="space-y-4">
+          {visibleGroups.map((group) => {
+            const groupSubtotalText = (() => {
+              if (group.key === 'income') {
+                return `月均 +${fmtMoney(monthlyStruct.monthlyIncome.toFixed(2))}`;
+              }
+              if (group.key === 'fixed_debt') {
+                const base = `月均 -${fmtMoney(monthlyStruct.monthlyFixedAndDebt.toFixed(2))}`;
+                return monthlyStruct.totalRemainingDebt.gt(0)
+                  ? `${base} · 待还 ${fmtCompactMoney(monthlyStruct.totalRemainingDebt.toFixed(2))}`
+                  : base;
+              }
+              if (group.key === 'oneoff') {
+                return `共 ${group.entries.length} 笔 · 合计 -${fmtMoney(monthlyStruct.oneoffTotal.toFixed(2))}`;
+              }
+              const base = `月投 ${fmtMoney(monthlyStruct.monthlyInvest.toFixed(2))}`;
+              return monthlyStruct.totalInitialHoldings.gt(0)
+                ? `${base} · 持仓 ${fmtCompactMoney(monthlyStruct.totalInitialHoldings.toFixed(2))}`
+                : base;
+            })();
 
-              const isJustCreated = lastCreated?.entryId === entry.id;
-
-              return (
-                <div
-                  key={entry.id}
-                  className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition hover:bg-zinc-50/75 dark:hover:bg-zinc-800/35 ${
-                    !entry.isActive ? 'opacity-45' : ''
-                  } ${isJustCreated ? 'animate-recalc-flash bg-teal-50/35 dark:bg-teal-500/10' : ''}`}
-                >
-                  <div className="flex min-w-[200px] flex-1 items-center gap-3">
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${KIND_DOT[entry.kind]}`} />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {disabled ? (
-                          <span
-                            className={`truncate font-semibold text-zinc-900 dark:text-zinc-100 ${
-                              !entry.isActive ? 'line-through' : ''
-                            }`}
-                          >
-                            {entry.name}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onSelectEntry(entry)}
-                            className={`truncate font-semibold text-zinc-900 hover:underline dark:text-zinc-100 ${
-                              !entry.isActive ? 'line-through' : ''
-                            }`}
-                          >
-                            {entry.name}
-                          </button>
-                        )}
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-                          {incSubLabel && (entry.payload as IncomePayload).subKind !== 'salary'
-                            ? incSubLabel
-                            : meta.short}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 truncate text-[11px] text-zinc-400">
-                        {entry.kind === 'income' && (() => {
-                          const ip = entry.payload as IncomePayload;
-                          const stageStr = formatAmountStagesSummary(ip.amountStages, ip.growthStages);
-                          if (ip.frequency === 'once') return `${ip.date ?? ''} 单次入账`;
-                          const freqStr =
-                            ip.frequency === 'yearly'
-                              ? `每年 ${ip.payMonth ?? 12} 月 ${ip.dayOfMonth ?? 5} 日`
-                              : ip.frequency === 'quarterly'
-                                ? `每季 ${ip.dayOfMonth ?? 5} 日`
-                                : `每月 ${ip.dayOfMonth ?? 5} 日`;
-                          return `${freqStr}入账${stageStr ? ` · 阶段：${stageStr}` : ''}`;
-                        })()}
-                        {entry.kind === 'liability' && (() => {
-                          const lp = entry.payload as LiabilityPayload;
-                          const prepCount = lp.prepayments?.length ?? 0;
-                          const stStr = formatAmountStagesSummary(lp.paymentStages);
-                          return `${lp.startMonth} 起 · 每月 ${lp.dayOfMonth ?? 5} 日${
-                            prepCount > 0 ? ` · ${prepCount} 次提前还本` : ''
-                          }${stStr ? ` · 调供：${stStr}` : ''}`;
-                        })()}
-                        {entry.kind === 'recurring' && (() => {
-                          const rp = entry.payload as RecurringPayload;
-                          const stageStr = formatAmountStagesSummary(rp.amountStages, rp.growthStages);
-                          const freqStr =
-                            rp.frequency === 'yearly'
-                              ? `每年 ${rp.chargeMonth ?? 1} 月 ${rp.dayOfMonth ?? 5} 日`
-                              : rp.frequency === 'quarterly'
-                                ? `每季 ${rp.dayOfMonth ?? 5} 日`
-                                : `每月 ${rp.dayOfMonth ?? 5} 日`;
-                          return `${freqStr}扣款${
-                            stageStr
-                              ? ` · 阶段：${stageStr}`
-                              : rp.adjustWithInflation
-                                ? ` · 通胀 +${rp.inflationRateAnnual ?? '2.5'}%/年`
-                                : ''
-                          }`;
-                        })()}
-                        {entry.kind === 'oneoff' && (() => {
-                          const op = entry.payload as OneoffPayload;
-                          const msCount = op.milestones?.length ?? 0;
-                          return `${msCount > 0 ? `分 ${msCount} 笔节点付款` : op.date}${
-                            op.useCreditCard
-                              ? ` · 刷卡 (${op.creditCardRepayMonth || '下月'} 还)`
-                              : ' · 现金支出'
-                          }${op.priceGrowthAnnual ? ` · 调价 ${op.priceGrowthAnnual}%/年` : ''}`;
-                        })()}
-                        {entry.kind === 'financing' && (() => {
-                          const fp = entry.payload as FinancingPayload;
-                          const methodLabel =
-                            fp.repaymentMethod === 'interest_only'
-                              ? '先息后本'
-                              : fp.repaymentMethod === 'equal_principal'
-                                ? '等额本金'
-                                : '等额本息';
-                          return `${fp.drawdownDate} 提款 · ${methodLabel} · 月供 ${fmtMoney(
-                            computeFinancingMonthlyPayment(fp).toFixed(2),
-                          )}${fp.plannedSettlementMonth ? ` · ${fp.plannedSettlementMonth} 结清` : ''}`;
-                        })()}
-                        {entry.kind === 'investment' && (() => {
-                          const ip = entry.payload as InvestmentPayload;
-                          const stageStr = formatRateStagesSummary(ip.returnStages);
-                          const contribStr = formatAmountStagesSummary(ip.contributionStages);
-                          const rates = computeInvestmentRates(ip.returnRate, ip.returnRatePeriod ?? 'annual');
-                          const freqStr =
-                            ip.frequency === 'yearly'
-                              ? `每年 ${ip.investMonth ?? 1} 月投入`
-                              : `每月 ${ip.dayOfMonth ?? 10} 日定投`;
-                          return `${freqStr}${contribStr ? ` (${contribStr})` : ''} · ${
-                            stageStr
-                              ? `收益：${stageStr}`
-                              : `年化 ${rates.effectiveAnnualRatePct}%`
-                          }${(ip.oneoffEvents?.length ?? 0) > 0 ? ` · ${ip.oneoffEvents!.length} 事件` : ''}${
-                            ip.pauseWhenBelowReserve ? ' · 缺口保护' : ''
-                          }${
-                            ip.withdrawalMode && ip.withdrawalMode !== 'none' && ip.withdrawalStartMonth
-                              ? ` · ${ip.withdrawalStartMonth} 起提取`
-                              : ''
-                          }${ip.targetAmount ? ` · 目标 ${fmtMoney(ip.targetAmount)}` : ''}`;
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Direct Inline Inputs */}
+            return (
+              <section key={group.key} className="surface-card overflow-hidden rounded-2xl">
+                {/* Semantic Group Header with Live Subtotal + Contextual + Add */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-zinc-50/65 px-4 py-2.5 dark:border-zinc-800/80 dark:bg-zinc-900/50">
                   <div className="flex flex-wrap items-center gap-2">
-                    {entry.kind === 'income' && (
-                      <InlineNumber
-                        value={(entry.payload as IncomePayload).amount}
-                        disabled={disabled}
-                        onCommit={(v) =>
-                          onUpdateEntry(entry.id, { payload: { amount: v === '' ? null : v } }, true)
-                        }
-                      />
-                    )}
-                    {entry.kind === 'liability' && (
-                      <>
-                        <InlineNumber
-                          value={(entry.payload as LiabilityPayload).monthly}
-                          disabled={disabled}
-                          onCommit={(v) =>
-                            onUpdateEntry(entry.id, { payload: { monthly: v === '' ? null : v } }, true)
-                          }
-                        />
-                        <InlineNumber
-                          value={(entry.payload as LiabilityPayload).remainingPeriods}
-                          prefix="剩"
-                          suffix="期"
-                          widthClass="w-10"
-                          disabled={disabled}
-                          onCommit={(v) =>
-                            onUpdateEntry(
-                              entry.id,
-                              { payload: { remainingPeriods: v === '' ? null : Math.max(0, Number(v)) } },
-                              true,
-                            )
-                          }
-                        />
-                      </>
-                    )}
-                    {entry.kind === 'recurring' && (() => {
-                      const p = entry.payload as RecurringPayload;
-                      const eff = getEffectiveRecurringAmount(p);
-                      return (
-                        <>
-                          {p.subKind === 'living' && (
-                            <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 text-[11px] dark:bg-zinc-800">
-                              <button
-                                type="button"
-                                disabled={disabled}
-                                onClick={() =>
-                                  onUpdateEntry(
-                                    entry.id,
-                                    { payload: { tierMode: 'low', amount: p.lowTierAmount ?? '1400' } },
-                                    true,
-                                  )
-                                }
-                                className={`rounded-md px-2 py-0.5 font-medium transition ${
-                                  p.tierMode === 'low'
-                                    ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
-                                    : 'text-zinc-500'
-                                }`}
-                              >
-                                低档
-                              </button>
-                              <button
-                                type="button"
-                                disabled={disabled}
-                                onClick={() =>
-                                  onUpdateEntry(
-                                    entry.id,
-                                    { payload: { tierMode: 'high', amount: p.highTierAmount ?? '2100' } },
-                                    true,
-                                  )
-                                }
-                                className={`rounded-md px-2 py-0.5 font-medium transition ${
-                                  p.tierMode === 'high'
-                                    ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
-                                    : 'text-zinc-500'
-                                }`}
-                              >
-                                高档
-                              </button>
-                            </div>
-                          )}
-                          <InlineNumber
-                            value={eff.toFixed(0)}
-                            disabled={disabled}
-                            onCommit={(v) =>
-                              onUpdateEntry(
-                                entry.id,
-                                {
-                                  payload: {
-                                    amount: v === '' ? null : v,
-                                    ...(p.tierMode === 'low' ? { lowTierAmount: v || null } : {}),
-                                    ...(p.tierMode === 'high' ? { highTierAmount: v || null } : {}),
-                                  },
-                                },
-                                true,
-                              )
-                            }
-                          />
-                        </>
-                      );
-                    })()}
-                    {entry.kind === 'oneoff' && (
-                      <InlineNumber
-                        value={(entry.payload as OneoffPayload).amount}
-                        disabled={disabled}
-                        onCommit={(v) =>
-                          onUpdateEntry(entry.id, { payload: { amount: v === '' ? null : v } }, true)
-                        }
-                      />
-                    )}
-                    {entry.kind === 'financing' && (
-                      <>
-                        <InlineNumber
-                          value={(entry.payload as FinancingPayload).principal}
-                          prefix="借 ¥"
-                          disabled={disabled}
-                          onCommit={(v) =>
-                            onUpdateEntry(entry.id, { payload: { principal: v === '' ? null : v } }, true)
-                          }
-                        />
-                        <InlineNumber
-                          value={(entry.payload as FinancingPayload).periods}
-                          prefix=""
-                          suffix="期"
-                          widthClass="w-10"
-                          disabled={disabled}
-                          onCommit={(v) =>
-                            onUpdateEntry(
-                              entry.id,
-                              { payload: { periods: v === '' ? null : Math.max(1, Number(v)) } },
-                              true,
-                            )
-                          }
-                        />
-                      </>
-                    )}
-                    {entry.kind === 'investment' && (() => {
-                      const ip = entry.payload as InvestmentPayload;
-                      return (
-                        <>
-                          <InlineNumber
-                            value={ip.amount}
-                            prefix="投 ¥"
-                            suffix={ip.frequency === 'yearly' ? '/年' : '/月'}
-                            disabled={disabled}
-                            onCommit={(v) =>
-                              onUpdateEntry(entry.id, { payload: { amount: v === '' ? null : v } }, true)
-                            }
-                          />
-                          <InlineNumber
-                            value={ip.returnRate}
-                            prefix={ip.returnRatePeriod === 'monthly' ? '月化' : '年化'}
-                            suffix="%"
-                            widthClass="w-12"
-                            disabled={disabled}
-                            onCommit={(v) =>
-                              onUpdateEntry(entry.id, { payload: { returnRate: v === '' ? '0' : v } }, true)
-                            }
-                          />
-                        </>
-                      );
-                    })()}
+                    <span className={`h-2 w-2 rounded-full ${group.dotClass}`} />
+                    <h3 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                      {group.title}
+                    </h3>
+                    <span className="rounded-full bg-zinc-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">
+                      {group.entries.length}
+                    </span>
+                    <span className={`text-[11px] font-semibold tabular-nums ${group.accentTextClass}`}>
+                      {groupSubtotalText}
+                    </span>
                   </div>
 
-                  {/* Right: Branch Mode Pill (Certain / Choice / Probability) + Row Actions */}
-                  <div className="flex items-center gap-1">
-                    {disabled ? (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
-                          isChoice
-                            ? 'bg-violet-50 text-violet-800 ring-1 ring-violet-200 dark:bg-violet-500/20 dark:text-violet-300 dark:ring-violet-500/30'
-                            : isProb
-                              ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-500/20 dark:text-teal-300 dark:ring-teal-500/30'
-                              : 'text-zinc-400'
-                        }`}
-                      >
-                        <GitBranch className="h-3 w-3" />
-                        <span>{isChoice ? '做/不做' : isProb ? `${entry.probability}%` : '100%'}</span>
-                      </span>
-                    ) : (
-                      <>
+                  {!disabled && onAddEntry && (
+                    <div className="flex items-center gap-1">
+                      {group.addKinds.map((ak) => (
                         <button
+                          key={ak.kind}
                           type="button"
-                          onClick={() =>
-                            onUpdateEntry(
-                              entry.id,
-                              isChoice
-                                ? { branchMode: 'probability', probability: 50, confirmedStatus: 'assumed' }
-                                : isProb
-                                  ? { branchMode: 'certain', probability: 100, confirmedStatus: 'confirmed' }
-                                  : { branchMode: 'choice', probability: 50, confirmedStatus: 'assumed' },
-                              true,
-                            )
-                          }
-                          className={`btn-press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
-                            isChoice
-                              ? 'bg-violet-50 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-100/80 dark:bg-violet-500/20 dark:text-violet-300 dark:ring-violet-500/30'
-                              : isProb
-                                ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-200 hover:bg-teal-100/80 dark:bg-teal-500/20 dark:text-teal-300 dark:ring-teal-500/30'
-                                : 'text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
-                          }`}
-                          title={
-                            isChoice
-                              ? '点击切换为概率分支项'
-                              : isProb
-                                ? '点击切换为 100% 确定项'
-                                : '点击设为「做/不做」抉择分支'
-                          }
+                          onClick={() => onAddEntry(ak.kind)}
+                          className="btn-press inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 hover:bg-white hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                         >
-                          <GitBranch className="h-3 w-3" />
-                          <span>{isChoice ? '做/不做' : isProb ? `${entry.probability}%` : '100%'}</span>
+                          <Plus className="h-3 w-3" />
+                          <span>{ak.label.replace(/^\+\s*/, '')}</span>
                         </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onSelectEntry(entry)}
-                          className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                          title="详情与分支设置"
-                        >
-                          <SlidersHorizontal className="h-3.5 w-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onCloneEntry(entry)}
-                          className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                          title="复制"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateEntry(entry.id, { isActive: !entry.isActive }, true)
-                          }
-                          className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                          title={entry.isActive ? '停用' : '启用'}
-                        >
-                          {entry.isActive ? (
-                            <EyeOff className="h-3.5 w-3.5" />
-                          ) : (
-                            <Eye className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteEntry(entry)}
-                          className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
-                          title="删除"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+
+                {/* Group Entries */}
+                <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                  {group.entries.map((entry) => {
+                    const meta = ENTRY_KIND_META[entry.kind];
+                    const bMode = resolveEntryBranchMode(entry);
+                    const isChoice = bMode === 'choice';
+                    const isProb = bMode === 'probability';
+                    const subBadge = (() => {
+                      if (entry.kind === 'income') {
+                        const sub = (entry.payload as IncomePayload).subKind ?? 'salary';
+                        return sub !== 'salary' ? INCOME_SUBKIND_LABEL[sub] : meta.short;
+                      }
+                      if (entry.kind === 'recurring') {
+                        const sub = (entry.payload as RecurringPayload).subKind ?? 'other';
+                        return RECURRING_SUBKIND_LABEL[sub] ?? meta.short;
+                      }
+                      if (entry.kind === 'oneoff') {
+                        const sub = (entry.payload as OneoffPayload).subKind ?? 'other';
+                        return ONEOFF_SUBKIND_LABEL[sub] ?? meta.short;
+                      }
+                      if (entry.kind === 'investment') {
+                        const cat = resolveInvestmentCategory(
+                          entry.name,
+                          entry.payload as InvestmentPayload,
+                        );
+                        return cat === 'pension'
+                          ? '养老保险'
+                          : cat === 'provident_fund'
+                            ? '公积金'
+                            : meta.short;
+                      }
+                      return meta.short;
+                    })();
+
+                    const isJustCreated = lastCreated?.entryId === entry.id;
+
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition hover:bg-zinc-50/75 dark:hover:bg-zinc-800/35 ${
+                          !entry.isActive ? 'opacity-45' : ''
+                        } ${isJustCreated ? 'animate-recalc-flash bg-teal-50/35 dark:bg-teal-500/10' : ''}`}
+                      >
+                        <div className="flex min-w-[200px] flex-1 items-center gap-3">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${KIND_DOT[entry.kind]}`} />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {disabled ? (
+                                <span
+                                  className={`truncate font-semibold text-zinc-900 dark:text-zinc-100 ${
+                                    !entry.isActive ? 'line-through' : ''
+                                  }`}
+                                >
+                                  {entry.name}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectEntry(entry)}
+                                  className={`truncate font-semibold text-zinc-900 hover:underline dark:text-zinc-100 ${
+                                    !entry.isActive ? 'line-through' : ''
+                                  }`}
+                                >
+                                  {entry.name}
+                                </button>
+                              )}
+                              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                {subBadge}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 truncate text-[11px] text-zinc-400">
+                              {entry.kind === 'income' && (() => {
+                                const ip = entry.payload as IncomePayload;
+                                const stageStr = formatAmountStagesSummary(ip.amountStages, ip.growthStages);
+                                if (ip.frequency === 'once') return `${ip.date ?? ''} 单次入账`;
+                                const freqStr =
+                                  ip.frequency === 'yearly'
+                                    ? `每年 ${ip.payMonth ?? 12} 月 ${ip.dayOfMonth ?? 5} 日`
+                                    : ip.frequency === 'quarterly'
+                                      ? `每季 ${ip.dayOfMonth ?? 5} 日`
+                                      : `每月 ${ip.dayOfMonth ?? 5} 日`;
+                                return `${freqStr}入账${stageStr ? ` · 阶段：${stageStr}` : ''}`;
+                              })()}
+                              {entry.kind === 'liability' && (() => {
+                                const lp = entry.payload as LiabilityPayload;
+                                const prepCount = lp.prepayments?.length ?? 0;
+                                const stStr = formatAmountStagesSummary(lp.paymentStages);
+                                const inst = lp.institution ? `${lp.institution} · ` : '';
+                                return `${inst}${lp.startMonth} 起 · 每月 ${lp.dayOfMonth ?? 5} 日${
+                                  prepCount > 0 ? ` · ${prepCount} 次提前还本` : ''
+                                }${stStr ? ` · 调供：${stStr}` : ''}`;
+                              })()}
+                              {entry.kind === 'recurring' && (() => {
+                                const rp = entry.payload as RecurringPayload;
+                                const stageStr = formatAmountStagesSummary(rp.amountStages, rp.growthStages);
+                                const freqStr =
+                                  rp.frequency === 'yearly'
+                                    ? `每年 ${rp.chargeMonth ?? 1} 月 ${rp.dayOfMonth ?? 5} 日`
+                                    : rp.frequency === 'quarterly'
+                                      ? `每季 ${rp.dayOfMonth ?? 5} 日`
+                                      : `每月 ${rp.dayOfMonth ?? 5} 日`;
+                                return `${freqStr}扣款${
+                                  stageStr
+                                    ? ` · 阶段：${stageStr}`
+                                    : rp.adjustWithInflation
+                                      ? ` · 通胀 +${rp.inflationRateAnnual ?? '2.5'}%/年`
+                                      : ''
+                                }`;
+                              })()}
+                              {entry.kind === 'oneoff' && (() => {
+                                const op = entry.payload as OneoffPayload;
+                                const msCount = op.milestones?.length ?? 0;
+                                return `${msCount > 0 ? `分 ${msCount} 笔节点付款` : op.date}${
+                                  op.useCreditCard
+                                    ? ` · 刷卡 (${op.creditCardRepayMonth || '下月'} 还)`
+                                    : ' · 现金支出'
+                                }${op.priceGrowthAnnual ? ` · 调价 ${op.priceGrowthAnnual}%/年` : ''}`;
+                              })()}
+                              {entry.kind === 'financing' && (() => {
+                                const fp = entry.payload as FinancingPayload;
+                                const methodLabel =
+                                  fp.repaymentMethod === 'interest_only'
+                                    ? '先息后本'
+                                    : fp.repaymentMethod === 'equal_principal'
+                                      ? '等额本金'
+                                      : '等额本息';
+                                const rateText = fp.monthlyPaymentOverride
+                                  ? '固定月供'
+                                  : fp.annualInterestRate !== null && fp.annualInterestRate !== undefined
+                                    ? `APR ${fp.annualInterestRate}%`
+                                    : '费率计息';
+                                return `${fp.drawdownDate} 提款 · ${methodLabel} · ${rateText} · 每月 ${fp.paymentDayOfMonth ?? 5} 日还 ${fmtMoney(
+                                  computeFinancingMonthlyPayment(fp).toFixed(2),
+                                )}${fp.plannedSettlementMonth ? ` · ${fp.plannedSettlementMonth} 结清` : ''}`;
+                              })()}
+                              {entry.kind === 'investment' && (() => {
+                                const ip = entry.payload as InvestmentPayload;
+                                const stageStr = formatRateStagesSummary(ip.returnStages);
+                                const contribStr = formatAmountStagesSummary(ip.contributionStages);
+                                const rates = computeInvestmentRates(
+                                  ip.returnRate,
+                                  ip.returnRatePeriod ?? 'annual',
+                                );
+                                const freqStr =
+                                  ip.frequency === 'yearly'
+                                    ? `每年 ${ip.investMonth ?? 1} 月投入`
+                                    : `每月 ${ip.dayOfMonth ?? 10} 日定投`;
+                                return `${freqStr}${contribStr ? ` (${contribStr})` : ''} · ${
+                                  stageStr
+                                    ? `收益：${stageStr}`
+                                    : `年化 ${rates.effectiveAnnualRatePct}%`
+                                }${(ip.oneoffEvents?.length ?? 0) > 0 ? ` · ${ip.oneoffEvents!.length} 事件` : ''}${
+                                  ip.pauseWhenBelowReserve ? ' · 缺口保护' : ''
+                                }${
+                                  ip.withdrawalMode && ip.withdrawalMode !== 'none' && ip.withdrawalStartMonth
+                                    ? ` · ${ip.withdrawalStartMonth} 起提取`
+                                    : ''
+                                }${ip.targetAmount ? ` · 目标 ${fmtMoney(ip.targetAmount)}` : ''}`;
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Directional Color-Coded Inline Inputs */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {entry.kind === 'income' && (
+                            <InlineNumber
+                              tone="inflow"
+                              prefix="+¥"
+                              value={(entry.payload as IncomePayload).amount}
+                              disabled={disabled}
+                              onCommit={(v) =>
+                                onUpdateEntry(entry.id, { payload: { amount: v === '' ? null : v } }, true)
+                              }
+                            />
+                          )}
+                          {entry.kind === 'liability' && (
+                            <>
+                              <InlineNumber
+                                tone="outflow"
+                                prefix="-¥"
+                                value={(entry.payload as LiabilityPayload).monthly}
+                                disabled={disabled}
+                                onCommit={(v) =>
+                                  onUpdateEntry(entry.id, { payload: { monthly: v === '' ? null : v } }, true)
+                                }
+                              />
+                              <InlineNumber
+                                value={(entry.payload as LiabilityPayload).remainingPeriods}
+                                prefix="剩"
+                                suffix="期"
+                                widthClass="w-10"
+                                disabled={disabled}
+                                onCommit={(v) =>
+                                  onUpdateEntry(
+                                    entry.id,
+                                    { payload: { remainingPeriods: v === '' ? null : Math.max(0, Number(v)) } },
+                                    true,
+                                  )
+                                }
+                              />
+                            </>
+                          )}
+                          {entry.kind === 'recurring' && (() => {
+                            const p = entry.payload as RecurringPayload;
+                            const eff = getEffectiveRecurringAmount(p);
+                            return (
+                              <>
+                                {p.subKind === 'living' && (
+                                  <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 text-[11px] dark:bg-zinc-800">
+                                    <button
+                                      type="button"
+                                      disabled={disabled}
+                                      onClick={() =>
+                                        onUpdateEntry(
+                                          entry.id,
+                                          { payload: { tierMode: 'low', amount: p.lowTierAmount ?? '1400' } },
+                                          true,
+                                        )
+                                      }
+                                      className={`rounded-md px-2 py-0.5 font-medium transition ${
+                                        p.tierMode === 'low'
+                                          ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
+                                          : 'text-zinc-500'
+                                      }`}
+                                    >
+                                      低档
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={disabled}
+                                      onClick={() =>
+                                        onUpdateEntry(
+                                          entry.id,
+                                          { payload: { tierMode: 'high', amount: p.highTierAmount ?? '2100' } },
+                                          true,
+                                        )
+                                      }
+                                      className={`rounded-md px-2 py-0.5 font-medium transition ${
+                                        p.tierMode === 'high'
+                                          ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
+                                          : 'text-zinc-500'
+                                      }`}
+                                    >
+                                      高档
+                                    </button>
+                                  </div>
+                                )}
+                                <InlineNumber
+                                  tone="outflow"
+                                  prefix="-¥"
+                                  value={eff.toFixed(0)}
+                                  disabled={disabled}
+                                  onCommit={(v) =>
+                                    onUpdateEntry(
+                                      entry.id,
+                                      {
+                                        payload: {
+                                          amount: v === '' ? null : v,
+                                          ...(p.tierMode === 'low' ? { lowTierAmount: v || null } : {}),
+                                          ...(p.tierMode === 'high' ? { highTierAmount: v || null } : {}),
+                                        },
+                                      },
+                                      true,
+                                    )
+                                  }
+                                />
+                              </>
+                            );
+                          })()}
+                          {entry.kind === 'oneoff' && (
+                            <InlineNumber
+                              tone="amber"
+                              prefix="-¥"
+                              value={(entry.payload as OneoffPayload).amount}
+                              disabled={disabled}
+                              onCommit={(v) =>
+                                onUpdateEntry(entry.id, { payload: { amount: v === '' ? null : v } }, true)
+                              }
+                            />
+                          )}
+                          {entry.kind === 'financing' && (() => {
+                            const fp = entry.payload as FinancingPayload;
+                            return (
+                              <>
+                                <InlineNumber
+                                  tone="loan"
+                                  value={fp.principal}
+                                  prefix="借 ¥"
+                                  disabled={disabled}
+                                  onCommit={(v) =>
+                                    onUpdateEntry(entry.id, { payload: { principal: v === '' ? null : v } }, true)
+                                  }
+                                />
+                                <InlineNumber
+                                  value={fp.annualInterestRate ?? ''}
+                                  prefix="APR"
+                                  suffix="%"
+                                  placeholder="0"
+                                  widthClass="w-11"
+                                  disabled={disabled}
+                                  onCommit={(v) =>
+                                    onUpdateEntry(
+                                      entry.id,
+                                      {
+                                        payload: {
+                                          annualInterestRate: v === '' ? '0' : v,
+                                          monthlyPaymentOverride: null,
+                                          ratePerYuanNumerator: null,
+                                          ratePerYuanDenominator: null,
+                                        },
+                                      },
+                                      true,
+                                    )
+                                  }
+                                />
+                                <InlineNumber
+                                  value={fp.periods}
+                                  prefix=""
+                                  suffix="期"
+                                  widthClass="w-10"
+                                  disabled={disabled}
+                                  onCommit={(v) =>
+                                    onUpdateEntry(
+                                      entry.id,
+                                      { payload: { periods: v === '' ? null : Math.max(1, Number(v)) } },
+                                      true,
+                                    )
+                                  }
+                                />
+                              </>
+                            );
+                          })()}
+                          {entry.kind === 'investment' && (() => {
+                            const ip = entry.payload as InvestmentPayload;
+                            return (
+                              <>
+                                <InlineNumber
+                                  tone="wealth"
+                                  value={ip.amount}
+                                  prefix="↗¥"
+                                  suffix={ip.frequency === 'yearly' ? '/年' : '/月'}
+                                  disabled={disabled}
+                                  onCommit={(v) =>
+                                    onUpdateEntry(entry.id, { payload: { amount: v === '' ? null : v } }, true)
+                                  }
+                                />
+                                <InlineNumber
+                                  value={ip.returnRate}
+                                  prefix={ip.returnRatePeriod === 'monthly' ? '月化' : '年化'}
+                                  suffix="%"
+                                  widthClass="w-12"
+                                  disabled={disabled}
+                                  onCommit={(v) =>
+                                    onUpdateEntry(entry.id, { payload: { returnRate: v === '' ? '0' : v } }, true)
+                                  }
+                                />
+                              </>
+                            );
+                          })()}
+                        </div>
+
+                        {/* Right: Branch Mode Pill + Row Actions */}
+                        <div className="flex items-center gap-1">
+                          {disabled ? (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                                isChoice
+                                  ? 'bg-violet-50 text-violet-800 ring-1 ring-violet-200 dark:bg-violet-500/20 dark:text-violet-300 dark:ring-violet-500/30'
+                                  : isProb
+                                    ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-500/20 dark:text-teal-300 dark:ring-teal-500/30'
+                                    : 'text-zinc-400'
+                              }`}
+                            >
+                              <GitBranch className="h-3 w-3" />
+                              <span>{isChoice ? '做/不做' : isProb ? `${entry.probability}%` : '100%'}</span>
+                            </span>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateEntry(
+                                    entry.id,
+                                    isChoice
+                                      ? { branchMode: 'probability', probability: 50, confirmedStatus: 'assumed' }
+                                      : isProb
+                                        ? { branchMode: 'certain', probability: 100, confirmedStatus: 'confirmed' }
+                                        : { branchMode: 'choice', probability: 50, confirmedStatus: 'assumed' },
+                                    true,
+                                  )
+                                }
+                                className={`btn-press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                                  isChoice
+                                    ? 'bg-violet-50 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-100/80 dark:bg-violet-500/20 dark:text-violet-300 dark:ring-violet-500/30'
+                                    : isProb
+                                      ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-200 hover:bg-teal-100/80 dark:bg-teal-500/20 dark:text-teal-300 dark:ring-teal-500/30'
+                                      : 'text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                                }`}
+                                title={
+                                  isChoice
+                                    ? '点击切换为概率分支项'
+                                    : isProb
+                                      ? '点击切换为 100% 确定项'
+                                      : '点击设为「做/不做」抉择分支'
+                                }
+                              >
+                                <GitBranch className="h-3 w-3" />
+                                <span>{isChoice ? '做/不做' : isProb ? `${entry.probability}%` : '100%'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => onSelectEntry(entry)}
+                                className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                title="详情与分支设置"
+                              >
+                                <SlidersHorizontal className="h-3.5 w-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => onCloneEntry(entry)}
+                                className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                title="复制"
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateEntry(entry.id, { isActive: !entry.isActive }, true)
+                                }
+                                className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                title={entry.isActive ? '停用' : '启用'}
+                              >
+                                {entry.isActive ? (
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => onDeleteEntry(entry)}
+                                className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
+                                title="删除"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

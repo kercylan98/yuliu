@@ -1,4 +1,11 @@
-import { D, type EntryKind, type FlowType, type IncomePayload } from '@yuliu/shared';
+import {
+  D,
+  type EntryKind,
+  type FlowType,
+  type IncomePayload,
+  type OneoffPayload,
+  type RecurringPayload,
+} from '@yuliu/shared';
 import type { LangMode } from './i18n.js';
 
 export const INCOME_SUBKIND_OPTIONS: Array<{
@@ -7,7 +14,7 @@ export const INCOME_SUBKIND_OPTIONS: Array<{
   short: string;
 }> = [
   { value: 'salary', label: '工资薪金', short: '工资' },
-  { value: 'bonus', label: '年终奖 / 13薪', short: '年终奖' },
+  { value: 'bonus', label: '年终奖 / 多薪奖金', short: '年终奖' },
   { value: 'project_bonus', label: '项目奖金 / 绩效提成', short: '项目奖金' },
   { value: 'side_income', label: '副业 / 咨询 / 兼职', short: '副业' },
   { value: 'dividend', label: '股息 / 利息 / 分红', short: '分红' },
@@ -20,6 +27,38 @@ export const INCOME_SUBKIND_OPTIONS: Array<{
 export const INCOME_SUBKIND_LABEL: Record<IncomePayload['subKind'], string> = Object.fromEntries(
   INCOME_SUBKIND_OPTIONS.map((o) => [o.value, o.short]),
 ) as Record<IncomePayload['subKind'], string>;
+
+export const RECURRING_SUBKIND_OPTIONS: Array<{
+  value: RecurringPayload['subKind'];
+  label: string;
+  short: string;
+}> = [
+  { value: 'rent', label: '房租 / 物业 / 房贷杂费', short: '房租' },
+  { value: 'living', label: '日常消费 / 餐饮生活费', short: '生活费' },
+  { value: 'commute', label: '交通 / 通勤 / 养车', short: '通勤' },
+  { value: 'other', label: '订阅 / 通信 / 其他固定', short: '固定支出' },
+];
+
+export const RECURRING_SUBKIND_LABEL: Record<RecurringPayload['subKind'], string> =
+  Object.fromEntries(RECURRING_SUBKIND_OPTIONS.map((o) => [o.value, o.short])) as Record<
+    RecurringPayload['subKind'],
+    string
+  >;
+
+export const ONEOFF_SUBKIND_OPTIONS: Array<{
+  value: OneoffPayload['subKind'];
+  label: string;
+  short: string;
+}> = [
+  { value: 'bill', label: '大额账单 / 保险 / 体检', short: '账单' },
+  { value: 'transport', label: '旅游 / 出行 / 交通', short: '出行' },
+  { value: 'red_envelope', label: '人情 / 红包 / 礼金', short: '人情' },
+  { value: 'other', label: '购物 / 教育 / 其他计划', short: '计划' },
+];
+
+export const ONEOFF_SUBKIND_LABEL: Record<OneoffPayload['subKind'], string> = Object.fromEntries(
+  ONEOFF_SUBKIND_OPTIONS.map((o) => [o.value, o.short]),
+) as Record<OneoffPayload['subKind'], string>;
 
 const CURRENCY_MAP: Record<string, string> = {
   CNY: '¥',

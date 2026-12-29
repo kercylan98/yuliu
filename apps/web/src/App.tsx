@@ -13,7 +13,6 @@ import {
   Sparkles,
   TrendingUp,
   Undo2,
-  Zap,
 } from 'lucide-react';
 import {
   calculateEarlySettlement,
@@ -44,7 +43,7 @@ import {
 import type { LegalDocTab } from './components/modals/LegalDocsModal.js';
 import type { ModalTab } from './components/views/AssumptionsAndRunsModal.js';
 import { OnboardingEmptyView } from './components/views/OnboardingEmptyView.js';
-import { OverviewView } from './components/views/OverviewView.js';
+import { OverviewView, type OverviewCanvasMode } from './components/views/OverviewView.js';
 
 // Code-split secondary views, mobile shell, and modals for snappy initial load
 const MobileApp = lazy(() =>
@@ -53,18 +52,6 @@ const MobileApp = lazy(() =>
 const LedgerManageView = lazy(() =>
   import('./components/views/LedgerManageView.js').then((m) => ({ default: m.LedgerManageView })),
 );
-const DayTimelineView = lazy(() =>
-  import('./components/views/DayTimelineView.js').then((m) => ({ default: m.DayTimelineView })),
-);
-const MonthlyTableView = lazy(() =>
-  import('./components/views/MonthlyTableView.js').then((m) => ({ default: m.MonthlyTableView })),
-);
-const GlobalAnalysisView = lazy(() =>
-  import('./components/views/GlobalAnalysisView.js').then((m) => ({
-    default: m.GlobalAnalysisView,
-  })),
-);
-import type { GlobalAnalysisLens } from './components/views/GlobalAnalysisView.js';
 const PersonalView = lazy(() =>
   import('./components/views/PersonalView.js').then((m) => ({ default: m.PersonalView })),
 );
@@ -135,7 +122,7 @@ const LegalDocsModal = lazy(() =>
   })),
 );
 
-type DesktopTab = 'overview' | 'ledger' | 'timeline' | 'table' | 'tools' | 'profile';
+type DesktopTab = 'overview' | 'ledger' | 'profile';
 
 function ViewFallback() {
   return (
@@ -165,10 +152,11 @@ export function App() {
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
 
   const [desktopTab, setDesktopTab] = useState<DesktopTab>('overview');
-  const [analysisLens, setAnalysisLens] = useState<GlobalAnalysisLens>('retire');
-  const openGlobalAnalysis = (lens: GlobalAnalysisLens = 'retire') => {
-    setAnalysisLens(lens);
-    setDesktopTab('tools');
+  const [overviewCanvasMode, setOverviewCanvasMode] = useState<OverviewCanvasMode>('chart');
+  const jumpToTimelineDate = (date: string) => {
+    setSelectedDate(date);
+    setOverviewCanvasMode('timeline');
+    setDesktopTab('overview');
   };
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -745,6 +733,7 @@ export function App() {
           onCloneEntry={(e) => !isPreviewMode && ws.cloneEntry(e.id)}
           onDeleteEntry={(e) => !isPreviewMode && ws.deleteEntry(e.id)}
           onOpenNewEntry={(kind) => !isPreviewMode && setNewEntryKind(kind)}
+          onSaveInlineWhatIf={isPreviewMode ? undefined : handleSolidifyUnexpectedBuffer}
           onOpenQuickSpendCheck={() => setShowQuickSpendCheck(true)}
           onOpenKillLineRescue={() => setShowKillLineRescue(true)}
           onSolidifyUnexpectedBuffer={isPreviewMode ? undefined : handleSolidifyUnexpectedBuffer}
@@ -777,6 +766,7 @@ export function App() {
             defaultDate={ledger.startDate}
             firstMonthKey={firstMonthKey}
             paydayDay={ledger.paydayDay}
+            onSwitchToQuickCommand={() => setQuickCmdTab('nlp')}
             onCancel={() => setNewEntryKind(null)}
             onCreate={async (input) => {
               const id = ws.createEntry(input);
@@ -851,10 +841,7 @@ export function App() {
               setShowStressCheckup(false);
               setShowPoster(true);
             }}
-            onJumpToDate={(date) => {
-              setSelectedDate(date);
-              setDesktopTab('timeline');
-            }}
+            onJumpToDate={jumpToTimelineDate}
             onClose={() => setShowStressCheckup(false)}
           />
         )}
@@ -906,10 +893,7 @@ export function App() {
             unexpectedBuffer={ledger.unexpectedBuffer ?? null}
             readOnly={isPreviewMode}
             onSaveEntry={isPreviewMode ? undefined : handleSaveQuickSpend}
-            onJumpToDate={(date) => {
-              setSelectedDate(date);
-              setDesktopTab('timeline');
-            }}
+            onJumpToDate={jumpToTimelineDate}
             onClose={() => setShowQuickSpendCheck(false)}
           />
         )}
@@ -958,6 +942,9 @@ export function App() {
         {retireModalState && !retireModalState.standalone && (
           <RetirementPlannerModal
             existingLedger={{ ledger, prePeriod, entries }}
+            onSaveProfile={
+              isPreviewMode ? undefined : (retirementProfile) => ws.updateLedger({ retirementProfile })
+            }
             onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
             onClose={handleCloseRetirement}
           />
@@ -1002,26 +989,23 @@ export function App() {
             )}
           </div>
 
-          {/* Center: Hardware-Accelerated Sliding Segmented Nav */}
+          {/* Center: 3 Ultra-Clean Cohesive Primary Views (总览 · 账本 · 我的) */}
           <SegmentedTabs
             variant="nav"
             value={isStrictReadOnly && desktopTab === 'profile' ? 'overview' : desktopTab}
-            onChange={setDesktopTab}
+            onChange={(next) => {
+              setDesktopTab(next);
+              if (next === 'overview') setOverviewCanvasMode('chart');
+            }}
             items={
               isStrictReadOnly
                 ? [
                     { id: 'overview', label: t('navOverview') },
                     { id: 'ledger', label: t('navLedger') },
-                    { id: 'timeline', label: t('navTimeline') },
-                    { id: 'table', label: t('navTable') },
-                    { id: 'tools', label: t('navTools') },
                   ]
                 : [
                     { id: 'overview', label: t('navOverview') },
                     { id: 'ledger', label: t('navLedger') },
-                    { id: 'timeline', label: t('navTimeline') },
-                    { id: 'table', label: t('navTable') },
-                    { id: 'tools', label: t('navTools') },
                     {
                       id: 'profile',
                       label: t('navProfile'),
@@ -1125,12 +1109,14 @@ export function App() {
               </button>
             )}
 
-            <div className="hidden xl:inline-flex">
-              <IdentityPill
-                report={runData.run.identityCheck}
-                onClick={() => setModalTab('identity')}
-              />
-            </div>
+            {!runData.run.identityCheck.passed && (
+              <div className="inline-flex">
+                <IdentityPill
+                  report={runData.run.identityCheck}
+                  onClick={() => setModalTab('identity')}
+                />
+              </div>
+            )}
 
             {isStrictReadOnly ? (
               <div className="flex items-center gap-1.5">
@@ -1161,28 +1147,15 @@ export function App() {
               </div>
             ) : (
               !isPreviewMode && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setQuickCmdTab('nlp')}
-                    title="一句话极速建模 / 微信支付宝账单 CSV 导入 (Ctrl+K)"
-                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200/90 bg-zinc-50 px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 xl:px-2.5 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                  >
-                    <Zap className="h-3.5 w-3.5 text-amber-500" />
-                    <span className="hidden xl:inline">{t('quickCmd')}</span>
-                    <kbd className="hidden rounded bg-zinc-200/80 px-1 py-0.2 font-mono text-[10px] text-zinc-500 2xl:inline dark:bg-zinc-800 dark:text-zinc-400">
-                      ⌘K
-                    </kbd>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNewEntryKind('oneoff')}
-                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-xs font-medium text-white hover:bg-zinc-800 lg:px-3.5 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span className="hidden md:inline">{t('addEntry')}</span>
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => setNewEntryKind('oneoff')}
+                  title="记一笔 / 支持 Ctrl+K 一句话快记与 CSV 导入"
+                  className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-xs font-medium text-white hover:bg-zinc-800 lg:px-3.5 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">{t('addEntry')}</span>
+                </button>
               )
             )}
           </div>
@@ -1268,25 +1241,31 @@ export function App() {
                     entries={entries}
                     runData={runData}
                     probabilityReport={probabilityReport}
+                    canvasMode={overviewCanvasMode}
+                    onCanvasModeChange={setOverviewCanvasMode}
+                    selectedDate={selectedDate || ledger.startDate}
+                    onSelectDate={setSelectedDate}
+                    onExportCsv={() => downloadMonthlyCsv(ledger, runData)}
+                    onExportExcel={() => void runExport('excel')}
+                    onExportPdf={() => void runExport('pdf')}
+                    onExportReadOnlyHtml={() => void runExport('html')}
                     onSelectPrePeriod={() => !isPreviewMode && setSelectedEntryId('__pre_period__')}
                     onOpenLedger={() => setDesktopTab('ledger')}
-                    onJumpToDate={(date) => {
-                      setSelectedDate(date);
-                      setDesktopTab('timeline');
-                    }}
+                    onJumpToDate={jumpToTimelineDate}
                     onAddEntry={(kind) => !isPreviewMode && setNewEntryKind(kind)}
+                    onSaveInlineWhatIf={isPreviewMode ? undefined : handleSolidifyUnexpectedBuffer}
                     onOpenQuickSpendCheck={() => setShowQuickSpendCheck(true)}
                     onOpenKillLineRescue={() => setShowKillLineRescue(true)}
-                    onOpenDecisionSandbox={isStrictReadOnly ? undefined : () => setShowDecisionSandbox(true)}
+                    onOpenDecisionSandbox={
+                      isStrictReadOnly ? undefined : () => setShowDecisionSandbox(true)
+                    }
                     onOpenStressCheckup={() => setShowStressCheckup(true)}
-                    onOpenQuickCommand={isPreviewMode ? undefined : (tab = 'nlp') => setQuickCmdTab(tab)}
-                    onOpenCheckIn={isPreviewMode ? undefined : () => setShowCheckIn(true)}
+                    onOpenRetirement={() => setRetireModalState({})}
+                    onOpenFateQuiz={(m = 'ledger') => setFateQuizState({ mode: m })}
                     onOpenPoster={() => {
                       setPosterStressSeed(null);
                       setShowPoster(true);
                     }}
-                    onOpenAnalysis={openGlobalAnalysis}
-                    checkInCount={ws.checkIns.length}
                     readOnly={isPreviewMode}
                     onUpdateHorizon={(horizonMonths) =>
                       !isPreviewMode && ws.updateLedger({ horizonMonths })
@@ -1325,6 +1304,9 @@ export function App() {
                     runData={runData}
                     disabled={isPreviewMode}
                     lastCreated={isPreviewMode ? null : lastCreated}
+                    latestCheckInDate={ws.checkIns[ws.checkIns.length - 1]?.date ?? null}
+                    onOpenCheckIn={isPreviewMode ? undefined : () => setShowCheckIn(true)}
+                    onAddEntry={isPreviewMode ? undefined : (kind) => setNewEntryKind(kind)}
                     onUpdateLedger={(patch) => ws.updateLedger(patch)}
                     onUpdatePrePeriod={(patch) => ws.updatePrePeriod(patch)}
                     onUpdateReserve={(amt, checkFrom) => ws.upsertReserve(amt, checkFrom)}
@@ -1333,64 +1315,6 @@ export function App() {
                     onSelectPrePeriod={() => !isPreviewMode && setSelectedEntryId('__pre_period__')}
                     onCloneEntry={(e) => ws.cloneEntry(e.id)}
                     onDeleteEntry={(e) => ws.deleteEntry(e.id)}
-                  />
-                )}
-
-                {desktopTab === 'timeline' && (
-                  <DayTimelineView
-                    runData={runData}
-                    selectedDate={selectedDate || ledger.startDate}
-                    onSelectDate={setSelectedDate}
-                  />
-                )}
-
-                {desktopTab === 'table' && (
-                  <MonthlyTableView
-                    runData={runData}
-                    onExportCsv={() => downloadMonthlyCsv(ledger, runData)}
-                    onExportExcel={() => void runExport('excel')}
-                    onExportPdf={() => void runExport('pdf')}
-                    onExportReadOnlyHtml={() => void runExport('html')}
-                    onJumpToDate={(date) => {
-                      setSelectedDate(date);
-                      setDesktopTab('timeline');
-                    }}
-                  />
-                )}
-
-                {desktopTab === 'tools' && (
-                  <GlobalAnalysisView
-                    key={analysisLens}
-                    initialLens={analysisLens}
-                    ledger={ledger}
-                    prePeriod={prePeriod}
-                    entries={entries}
-                    runData={runData}
-                    checkIns={ws.checkIns}
-                    readOnly={isPreviewMode}
-                    getSensitivity={activeGetSensitivity}
-                    getEntrySensitivity={activeGetEntrySensitivity}
-                    getEarlySettlement={activeGetEarlySettlement}
-                    onSaveRetirementProfile={
-                      isPreviewMode
-                        ? undefined
-                        : (retirementProfile) => ws.updateLedger({ retirementProfile })
-                    }
-                    onApplyRetirementToLedger={
-                      isPreviewMode ? undefined : handleApplyRetirementToLedger
-                    }
-                    onOpenQuickSpendCheck={() => setShowQuickSpendCheck(true)}
-                    onOpenKillLineRescue={() => setShowKillLineRescue(true)}
-                    onOpenDecisionSandbox={
-                      isStrictReadOnly ? undefined : () => setShowDecisionSandbox(true)
-                    }
-                    onOpenStressCheckup={() => setShowStressCheckup(true)}
-                    onOpenCheckIn={isPreviewMode ? undefined : () => setShowCheckIn(true)}
-                    onOpenFateQuiz={(m = 'ledger') => setFateQuizState({ mode: m })}
-                    onOpenPoster={() => {
-                      setPosterStressSeed(null);
-                      setShowPoster(true);
-                    }}
                   />
                 )}
 
@@ -1471,11 +1395,16 @@ export function App() {
                 <EntryEditor
                   entry={selectedEntry}
                   firstMonthKey={firstMonthKey}
+                  monthKeys={runData.monthlyViews
+                    .filter((m) => m.periodIndex > 0)
+                    .map((m) => m.monthKey)}
                   ledger={ledger}
                   prePeriod={prePeriod}
                   runSummary={runData.run.summary}
                   disabled={isPreviewMode}
                   saving={false}
+                  getEntrySensitivity={activeGetEntrySensitivity}
+                  getEarlySettlement={activeGetEarlySettlement}
                   onUpdateEntry={(id, patch, imm) => ws.updateEntry(id, patch, imm)}
                   onCloneEntry={(e) => ws.cloneEntry(e.id)}
                   onDeleteEntry={(e) => {
@@ -1497,6 +1426,7 @@ export function App() {
           defaultDate={ledger.startDate}
           firstMonthKey={firstMonthKey}
           paydayDay={ledger.paydayDay}
+          onSwitchToQuickCommand={() => setQuickCmdTab('nlp')}
           onCancel={() => setNewEntryKind(null)}
           onCreate={async (input) => {
             const id = ws.createEntry(input);
@@ -1572,10 +1502,7 @@ export function App() {
               setShowStressCheckup(false);
               setShowPoster(true);
             }}
-            onJumpToDate={(date) => {
-              setSelectedDate(date);
-              setDesktopTab('timeline');
-            }}
+            onJumpToDate={jumpToTimelineDate}
             onClose={() => setShowStressCheckup(false)}
           />
         )}
@@ -1627,10 +1554,7 @@ export function App() {
             unexpectedBuffer={ledger.unexpectedBuffer ?? null}
             readOnly={isPreviewMode}
             onSaveEntry={isPreviewMode ? undefined : handleSaveQuickSpend}
-            onJumpToDate={(date) => {
-              setSelectedDate(date);
-              setDesktopTab('timeline');
-            }}
+            onJumpToDate={jumpToTimelineDate}
             onClose={() => setShowQuickSpendCheck(false)}
           />
         )}
@@ -1645,10 +1569,7 @@ export function App() {
               isPreviewMode ? undefined : (liquidityPool) => ws.updateLedger({ liquidityPool })
             }
             onApplyEntries={isPreviewMode ? undefined : handleApplyKillLineRescue}
-            onJumpToDate={(date) => {
-              setSelectedDate(date);
-              setDesktopTab('timeline');
-            }}
+            onJumpToDate={jumpToTimelineDate}
             onClose={() => setShowKillLineRescue(false)}
           />
         )}
@@ -1683,6 +1604,9 @@ export function App() {
         {retireModalState && !retireModalState.standalone && (
           <RetirementPlannerModal
             existingLedger={{ ledger, prePeriod, entries }}
+            onSaveProfile={
+              isPreviewMode ? undefined : (retirementProfile) => ws.updateLedger({ retirementProfile })
+            }
             onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
             onClose={handleCloseRetirement}
           />

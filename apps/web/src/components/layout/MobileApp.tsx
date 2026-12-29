@@ -40,6 +40,7 @@ import {
   getDayView,
   getEffectiveRecurringAmount,
   resolveEntryBranchMode,
+  resolveInvestmentCategory,
   type Entry,
   type EntryKind,
   type FinancingPayload,
@@ -67,7 +68,11 @@ import type { CloudAuthController } from '../../hooks/useCloudAuth.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import type { ShareableLedgerBundle } from '../../lib/compress.js';
 import { formatPosterAmount } from '../../lib/fateCopy.js';
-import { ENTRY_KIND_META, FLOW_TYPE_META, fmtDelta, fmtMoney } from '../../lib/format.js';
+import { FLOW_TYPE_META, fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
+import {
+  buildSemanticLedgerGroups,
+  computeLedgerMonthlyStructure,
+} from '../../lib/ledgerStructure.js';
 import type { StoredLedgerData } from '../../lib/localStore.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { MiniSparkline } from '../charts/MiniSparkline.js';
@@ -75,6 +80,7 @@ import {
   ExpenseBreakdownChart,
   MonthlyCashflowBarChart,
   NetWorthWealthChart,
+  PensionTrajectoryChart,
 } from '../charts/MultiDimCharts.js';
 import { ChangeDiffBanner, IdentityPill } from '../common/Badges.js';
 import { BrandMark } from '../common/BrandMark.js';
@@ -86,10 +92,9 @@ import { EntryEditor, PrePeriodEditor } from '../ledger/EntryEditorDrawer.js';
 import type { LegalDocTab } from '../modals/LegalDocsModal.js';
 import { MonthDrilldownModal } from '../modals/MonthDrilldownModal.js';
 import type { ModalTab } from '../views/AssumptionsAndRunsModal.js';
-import { GlobalAnalysisView, type GlobalAnalysisLens } from '../views/GlobalAnalysisView.js';
 import { PersonalView } from '../views/PersonalView.js';
 
-type MobileTab = 'overview' | 'ledger' | 'timeline' | 'profile' | 'analysis';
+type MobileTab = 'overview' | 'ledger' | 'profile';
 
 interface MobileAppProps {
   ledgers: Ledger[];
@@ -143,6 +148,9 @@ interface MobileAppProps {
   onCloneEntry: (entry: Entry) => void;
   onDeleteEntry: (entry: Entry) => void;
   onOpenNewEntry: (kind: EntryKind) => void;
+  onSaveInlineWhatIf?: (
+    entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
+  ) => void;
   onOpenQuickSpendCheck?: () => void;
   onOpenKillLineRescue?: () => void;
   onSolidifyUnexpectedBuffer?: (
@@ -226,14 +234,21 @@ function getEntrySubtitle(entry: Entry): string {
   }
   if (entry.kind === 'financing') {
     const p = entry.payload as FinancingPayload;
-    return `月供 ${fmtMoney(computeFinancingMonthlyPayment(p).toFixed(2))} · ${p.periods ?? 0} 期${p.plannedSettlementMonth ? ` · ${p.plannedSettlementMonth}结清` : ''}`;
+    const rateTag = p.monthlyPaymentOverride
+      ? '固定月供'
+      : p.annualInterestRate !== null && p.annualInterestRate !== undefined
+        ? `APR ${p.annualInterestRate}%`
+        : '费率计息';
+    return `${rateTag} · 月供 ${fmtMoney(computeFinancingMonthlyPayment(p).toFixed(2))} · ${p.periods ?? 0} 期${p.plannedSettlementMonth ? ` · ${p.plannedSettlementMonth}结清` : ''}`;
   }
   if (entry.kind === 'investment') {
     const p = entry.payload as InvestmentPayload;
+    const cat = resolveInvestmentCategory(entry.name, p);
+    const catTag = cat === 'pension' ? '养老保险 · ' : cat === 'provident_fund' ? '公积金 · ' : '';
     const st = formatRateStagesSummary(p.returnStages);
     const cs = formatAmountStagesSummary(p.contributionStages);
     const r = computeInvestmentRates(p.returnRate, p.returnRatePeriod ?? 'annual');
-    return `${cs ? `投入 ${cs} · ` : ''}${
+    return `${catTag}${cs ? `投入 ${cs} · ` : ''}${
       st ? `收益 ${st}` : `年化 ${r.effectiveAnnualRatePct}%`
     }${p.targetAmount ? ` · 目标 ${fmtMoney(p.targetAmount)}` : ''}`;
   }
@@ -281,28 +296,25 @@ export function MobileApp({
   onCloneEntry,
   onDeleteEntry,
   onOpenNewEntry,
+  onSaveInlineWhatIf,
   onOpenQuickSpendCheck,
   onOpenKillLineRescue,
   onSolidifyUnexpectedBuffer,
   onOpenDecisionSandbox,
   onOpenStressCheckup,
-  onOpenQuickCommand,
   onOpenCheckIn,
   onOpenPoster,
   onOpenFateQuiz,
   onOpenRetirement,
   checkIns = [],
-  getSensitivity,
   getEntrySensitivity,
   getEarlySettlement,
-  onSaveRetirementProfile,
-  onApplyRetirementToLedger,
   onOpenModal,
   onRollbackRun,
   onClearAllData,
 }: MobileAppProps) {
   const [tab, setTab] = useState<MobileTab>('overview');
-  const [analysisLens, setAnalysisLens] = useState<GlobalAnalysisLens>('retire');
+  const [overviewSubView, setOverviewSubView] = useState<'chart' | 'timeline'>('chart');
   const [bouncingTab, setBouncingTab] = useState<MobileTab | null>(null);
   const lastTabTapRef = useRef<{ id: MobileTab; ts: number }>({ id: 'overview', ts: 0 });
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
@@ -321,7 +333,9 @@ export function MobileApp({
   const [ledgerFilter, setLedgerFilter] = useState<'all' | Exclude<EntryKind, 'reserve'>>('all');
   const [selectedTimelineDate, setSelectedTimelineDate] = useState<string | null>(null);
   const [drilldownPeriod, setDrilldownPeriod] = useState<number | null>(null);
-  const [mobileChartMode, setMobileChartMode] = useState<'balance' | 'networth' | 'cashflow' | 'breakdown'>('balance');
+  const [mobileChartMode, setMobileChartMode] = useState<'balance' | 'networth' | 'pension' | 'cashflow' | 'breakdown'>('balance');
+  const [showMobileStressBand, setShowMobileStressBand] = useState(false);
+  const [mobileWhatIfAmount, setMobileWhatIfAmount] = useState('');
   const [showMobileUnexpected, setShowMobileUnexpected] = useState(false);
   const [readOnlyUnexpected, setReadOnlyUnexpected] = useState<UnexpectedBufferConfig>({
     enabled: false,
@@ -352,11 +366,55 @@ export function MobileApp({
       runData.run.summary.firstNegativeDate,
     ],
   );
-  const openMobileAnalysis = (lens: GlobalAnalysisLens = 'retire') => {
-    setAnalysisLens(lens);
-    setTab('analysis');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const mobileInlineWhatIf = useMemo(() => {
+    const clean = mobileWhatIfAmount.trim();
+    if (!clean || Number.isNaN(Number(clean)) || Number(clean) <= 0) return null;
+    const spendAmt = D(clean);
+    const synthetic: Entry = {
+      id: '__mobile_inline_what_if__',
+      ledgerId: ledger.id,
+      code: 'inline_what_if',
+      kind: 'oneoff',
+      name: `计划支出 (${ledger.startDate})`,
+      source: '',
+      isActive: true,
+      confirmedStatus: 'assumed',
+      branchMode: 'certain',
+      probability: 100,
+      altAmount: null,
+      effectiveDate: null,
+      endDate: null,
+      notes: '',
+      sortOrder: 9999,
+      payload: {
+        subKind: 'other',
+        amount: spendAmt.toFixed(2),
+        date: ledger.startDate,
+        canUseCreditCard: false,
+        useCreditCard: false,
+        refundable: false,
+      },
+      createdAt: ledger.createdAt,
+      updatedAt: ledger.updatedAt,
+    };
+    const calc = calculateCashflow(ledger, prePeriod, [...entries, synthetic]);
+    const views = infOn
+      ? calc.monthlyViews.map((mv) => ({
+          ...mv,
+          closingBalance: deflateByInflation(mv.closingBalance, mv.periodIndex, infRate),
+        }))
+      : calc.monthlyViews;
+    return {
+      amount: spendAmt.toFixed(2),
+      views,
+      minAvailAfter: calc.summary.globalMinAvailableBuffer,
+      hitsZero: calc.summary.firstNegativeDate !== null,
+      breachesReserve: D(calc.summary.globalMinAvailableBuffer).lt(0),
+      synthetic,
+    };
+  }, [mobileWhatIfAmount, ledger, prePeriod, entries, infOn, infRate]);
+  const latestCheckIn = checkIns[checkIns.length - 1] ?? null;
+  const mobileEarliestRetireAge = mobileGlobalSnapshot.retirement.reversePlan.earliestSafeRetireAge;
 
   // When a new entry is saved on Mobile, immediately ensure it is visible (never hidden by a stale filter!)
   useEffect(() => {
@@ -415,6 +473,10 @@ export function MobileApp({
   const cashflowEntries = useMemo(
     () => entries.filter((e) => e.kind !== 'reserve'),
     [entries],
+  );
+  const mobileMonthlyStruct = useMemo(
+    () => computeLedgerMonthlyStructure(cashflowEntries),
+    [cashflowEntries],
   );
 
   const countByKind = useMemo(() => {
@@ -554,11 +616,7 @@ export function MobileApp({
       ? ledger.name
       : tab === 'ledger'
         ? '收支账本'
-        : tab === 'timeline'
-          ? '每日流水'
-          : tab === 'analysis'
-            ? '账本全局分析'
-            : '我的与设置';
+        : '我的与设置';
 
   return (
     <div className="min-h-app-screen flex flex-col bg-[var(--canvas)] pb-[calc(6rem+env(safe-area-inset-bottom))]">
@@ -720,11 +778,109 @@ export function MobileApp({
           )}
         {/* Smooth Crossfade Tab Body */}
         <div key={tab} className="animate-view-enter">
-        {/* ==================== TAB 1: OVERVIEW (Balanced 2-col Duo Bento + Full-Width Collapsible Monthly Grid) ==================== */}
+        {/* ==================== TAB 1: OVERVIEW (Unified Living Timeline + Inline Calendar Switch) ==================== */}
         {tab === 'overview' && (
           <div className="space-y-4 md:space-y-5">
+            {/* Compact Top View Switch (走势 | 日历) + Share Poster Icon */}
+            <div className="flex items-center justify-between gap-2">
+              <SegmentedTabs
+                variant="nav"
+                value={overviewSubView}
+                onChange={setOverviewSubView}
+                items={[
+                  { id: 'chart', label: '走势' },
+                  { id: 'timeline', label: '日历' },
+                ]}
+              />
+              {onOpenPoster && (
+                <button
+                  type="button"
+                  onClick={() => (onOpenFateQuiz ? onOpenFateQuiz('ledger') : onOpenPoster())}
+                  className="btn-press inline-flex h-8 items-center gap-1 rounded-xl border border-zinc-200/80 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                >
+                  <ImageDown className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                  <span>晒图</span>
+                </button>
+              )}
+            </div>
+
+            {overviewSubView === 'timeline' ? (
+              <div className="space-y-3.5">
+                <div className="surface-card rounded-2xl p-4">
+                  <MiniSparkline
+                    monthlyViews={monthlyViews}
+                    reserveAmount={summary.reserveAmount}
+                    height={86}
+                  />
+                </div>
+
+                {timelineGroups.length === 0 ? (
+                  <div className="surface-card rounded-2xl py-14 text-center text-sm text-zinc-400">
+                    添加收支条目后，这里会按日期展示每日进出账流水
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {timelineGroups.map(([date, dayEvs]) => {
+                      const lastEv = dayEvs[dayEvs.length - 1];
+                      const isExpanded = selectedTimelineDate === date;
+                      return (
+                        <div key={date} className="surface-card overflow-hidden rounded-2xl">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTimelineDate(isExpanded ? null : date)}
+                            className="flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left tabular-nums"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                                {date}
+                              </div>
+                              <div className="mt-0.5 truncate text-xs text-zinc-400">
+                                {dayEvs.map((e) => e.title).join(' · ')}
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <div className="text-[15px] font-bold text-zinc-900 dark:text-zinc-100">
+                                {fmtMoney(lastEv.balanceAfter)}
+                              </div>
+                              <ChevronRight
+                                className={`h-4 w-4 text-zinc-400 transition-transform duration-200 ease-out ${
+                                  isExpanded ? 'rotate-90 text-zinc-700 dark:text-zinc-200' : ''
+                                }`}
+                              />
+                            </div>
+                          </button>
+                          <div className="collapse-grid" data-open={isExpanded ? 'true' : 'false'}>
+                            <div className="collapse-inner">
+                              {selectedDayView && isExpanded && (
+                                <div className="space-y-2 border-t border-zinc-100 bg-zinc-50/80 px-4 py-3 text-sm tabular-nums dark:border-zinc-800 dark:bg-zinc-900/60">
+                                  {selectedDayView.events.map((ev) => {
+                                    const fm = FLOW_TYPE_META[ev.flowType];
+                                    return (
+                                      <div
+                                        key={ev.id}
+                                        className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 dark:bg-zinc-900"
+                                      >
+                                        <span className="truncate pr-2 font-medium">{ev.title}</span>
+                                        <span className={`shrink-0 font-bold ${fm.textClass}`}>
+                                          {fmtDelta(ev.signedCashDelta)}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+            <>
             <div className="duo-split-grid grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start md:gap-5">
-              {/* Left Pane (Left Screen on Duo): Hero KPI + Quick Actions + Power Strip */}
+              {/* Left Pane (Left Screen on Duo): Hero KPI + Organic Milestones + Inline What-If */}
               <div className="min-w-0 space-y-4">
             {/* Generous Dark Fintech Hero Card */}
             <div className="rounded-3xl bg-zinc-900 p-5 text-white shadow-lg dark:ring-1 dark:ring-zinc-800">
@@ -776,143 +932,167 @@ export function MobileApp({
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-400">
-                <IdentityPill
-                  alwaysShowLabel
-                  report={run.identityCheck}
-                  onClick={() => onOpenModal('identity')}
-                />
-                <span className="tabular-nums">{`期末 ${fmtMoney(summary.finalBalance)}`}</span>
-              </div>
+              {!run.identityCheck.passed && (
+                <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-400">
+                  <IdentityPill
+                    alwaysShowLabel
+                    report={run.identityCheck}
+                    onClick={() => onOpenModal('identity')}
+                  />
+                  <span className="tabular-nums">{`期末 ${fmtMoney(summary.finalBalance)}`}</span>
+                </div>
+              )}
             </div>
 
-            {/* Unified Mobile Ledger Global Analysis Card (Replaces 8 scattered popup tiles!) */}
-            <div className="surface-card rounded-2xl p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50">
-                    账本全局分析
+            {/* Organic Life Milestones Strip (Replaces old 8-card popup box! Same level as Debt-Free!) */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(mobileHitsKillLine || !isBufferSafe) && onOpenKillLineRescue && (
+                <button
+                  type="button"
+                  onClick={onOpenKillLineRescue}
+                  className="btn-press inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/35"
+                >
+                  <LifeBuoy className="h-3.5 w-3.5" />
+                  <span>暗礁解危</span>
+                </button>
+              )}
+              {mobileEarliestRetireAge !== null && (
+                <button
+                  type="button"
+                  onClick={() => (onOpenRetirement ? onOpenRetirement() : setMobileChartMode('pension'))}
+                  className="btn-press inline-flex items-center gap-1 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 tabular-nums"
+                >
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  <span>{`可停工维持 ${mobileEarliestRetireAge}岁`}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenStressCheckup ? onOpenStressCheckup() : setShowMobileStressBand((v) => !v)
+                }
+                className="btn-press inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-300 tabular-nums"
+              >
+                <Dice5 className="h-3.5 w-3.5" />
+                <span>{`抗压 ${mobileGlobalSnapshot.grade}级 · ${mobileGlobalSnapshot.runwayDays}天`}</span>
+              </button>
+              {nextTp && (
+                <button
+                  type="button"
+                  onClick={() => setDrilldownPeriod(nextTp.periodIndex)}
+                  className="btn-press inline-flex items-center gap-1 rounded-full bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 dark:bg-teal-500/15 dark:text-teal-300 tabular-nums"
+                >
+                  <span>{`${nextTp.periodIndex}月释放 +${fmtMoney(nextTp.releasedAmount)}`}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Compact Mobile Inline "What-If" Spend Overlay Bar */}
+            <div className="surface-card rounded-2xl p-3 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                  <Sparkles className="h-3.5 w-3.5 text-sky-500" />
+                  <span>假设花一笔</span>
+                </span>
+                <div className="relative flex-1">
+                  <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-xs text-zinc-400">
+                    {currencySymbol}
                   </span>
-                  <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-                    实时联动
-                  </span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    value={mobileWhatIfAmount}
+                    onChange={(e) => {
+                      setMobileWhatIfAmount(e.target.value);
+                      if (mobileChartMode !== 'balance') setMobileChartMode('balance');
+                    }}
+                    placeholder="输入金额实时叠虚线"
+                    className="h-9 w-full rounded-xl border border-zinc-200 bg-white pl-6 pr-2 text-sm font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                  />
                 </div>
-                <div className="flex items-center gap-2">
-                  {onOpenQuickCommand && !isPreviewMode && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenQuickCommand('nlp')}
-                      className="btn-press inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-                    >
-                      <Zap className="h-3 w-3" />
-                      <span>一句话记</span>
-                    </button>
-                  )}
+                {mobileInlineWhatIf && (
                   <button
                     type="button"
-                    onClick={() => openMobileAnalysis('retire')}
-                    className="btn-press inline-flex items-center gap-0.5 text-[11px] font-bold text-teal-700 dark:text-teal-400"
+                    onClick={() => setMobileWhatIfAmount('')}
+                    className="shrink-0 rounded-lg px-2 py-1 text-xs text-zinc-400"
                   >
-                    <span>全部</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    清除
                   </button>
-                </div>
+                )}
               </div>
 
-              {/* 3 Live Computed Global Coordinates */}
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => openMobileAnalysis('risk')}
-                  className="btn-press rounded-xl bg-zinc-50/90 p-2.5 text-left dark:bg-zinc-900/70"
-                >
-                  <div className="text-[10px] text-zinc-400">斩杀线</div>
-                  <div
-                    className={`mt-0.5 truncate text-xs font-extrabold ${
-                      mobileGlobalSnapshot.hitsKillLine
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-teal-700 dark:text-teal-400'
+              {mobileInlineWhatIf ? (
+                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                  <span
+                    className={`rounded-lg px-2 py-1 font-semibold ${
+                      mobileInlineWhatIf.hitsZero
+                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                        : mobileInlineWhatIf.breachesReserve
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                          : 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300'
                     }`}
                   >
-                    {mobileGlobalSnapshot.hitsKillLine ? '触及预警' : '安全通过'}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openMobileAnalysis('retire')}
-                  className="btn-press rounded-xl bg-zinc-50/90 p-2.5 text-left dark:bg-zinc-900/70"
-                >
-                  <div className="text-[10px] text-zinc-400">
-                    {`${mobileGlobalSnapshot.retirement.input.retireAge}岁月领`}
-                  </div>
-                  <div className="mt-0.5 truncate text-xs font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">
-                    {formatPosterAmount(
-                      mobileGlobalSnapshot.retirement.atRetire.sustainableMonthlyToday,
-                      'full_amount',
-                      prefs.lang,
-                      currencySymbol,
-                    )}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openMobileAnalysis('risk')}
-                  className="btn-press rounded-xl bg-zinc-50/90 p-2.5 text-left dark:bg-zinc-900/70"
-                >
-                  <div className="text-[10px] text-zinc-400">续航 / 评级</div>
-                  <div className="mt-0.5 truncate text-xs font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">
-                    {`${mobileGlobalSnapshot.runwayDays}天 · ${mobileGlobalSnapshot.grade}`}
-                  </div>
-                </button>
-              </div>
-
-              {/* 4 Clean Direct Lens Pills */}
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => openMobileAnalysis('retire')}
-                  className="btn-press flex items-center justify-between rounded-xl border border-zinc-200/75 bg-white px-3 py-2 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
-                >
-                  <span className="inline-flex items-center gap-1.5 truncate">
-                    <TrendingUp className="h-3.5 w-3.5 shrink-0 text-sky-500" />
-                    <span className="truncate">退休与终局</span>
+                    {`假设后最低可花 ${fmtMoney(mobileInlineWhatIf.minAvailAfter)}`}
                   </span>
-                  <ChevronRight className="h-3 w-3 shrink-0 text-zinc-400" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openMobileAnalysis('risk')}
-                  className="btn-press flex items-center justify-between rounded-xl border border-zinc-200/75 bg-white px-3 py-2 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
-                >
-                  <span className="inline-flex items-center gap-1.5 truncate">
-                    <LifeBuoy className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-                    <span className="truncate">斩杀线与压测</span>
-                  </span>
-                  <ChevronRight className="h-3 w-3 shrink-0 text-zinc-400" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openMobileAnalysis('decisions')}
-                  className="btn-press flex items-center justify-between rounded-xl border border-zinc-200/75 bg-white px-3 py-2 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
-                >
-                  <span className="inline-flex items-center gap-1.5 truncate">
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
-                    <span className="truncate">能花吗 · 沙盘</span>
-                  </span>
-                  <ChevronRight className="h-3 w-3 shrink-0 text-zinc-400" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openMobileAnalysis('share')}
-                  className="btn-press flex items-center justify-between rounded-xl border border-zinc-200/75 bg-white px-3 py-2 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200"
-                >
-                  <span className="inline-flex items-center gap-1.5 truncate">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                    <span className="truncate">校准 · 命运签</span>
-                  </span>
-                  <ChevronRight className="h-3 w-3 shrink-0 text-zinc-400" />
-                </button>
-              </div>
+                  {!isReadOnly && onSaveInlineWhatIf && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const s = mobileInlineWhatIf.synthetic;
+                        onSaveInlineWhatIf({
+                          kind: s.kind,
+                          name: s.name,
+                          source: '',
+                          isActive: true,
+                          confirmedStatus: 'assumed',
+                          branchMode: 'certain',
+                          probability: 100,
+                          altAmount: null,
+                          effectiveDate: null,
+                          endDate: null,
+                          notes: '',
+                          payload: s.payload,
+                        });
+                        setMobileWhatIfAmount('');
+                      }}
+                      className="btn-press rounded-lg bg-teal-600 px-2.5 py-1 font-semibold text-white"
+                    >
+                      记入账本
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {onOpenQuickSpendCheck && (
+                    <button
+                      type="button"
+                      onClick={onOpenQuickSpendCheck}
+                      className="btn-press rounded-lg bg-zinc-100 px-2.5 py-1 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                    >
+                      分期/刷卡反推
+                    </button>
+                  )}
+                  {onOpenDecisionSandbox && (
+                    <button
+                      type="button"
+                      onClick={onOpenDecisionSandbox}
+                      className="btn-press rounded-lg bg-zinc-100 px-2.5 py-1 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                    >
+                      买车/裸辞沙盘
+                    </button>
+                  )}
+                  {onOpenKillLineRescue && (
+                    <button
+                      type="button"
+                      onClick={onOpenKillLineRescue}
+                      className="btn-press rounded-lg bg-zinc-100 px-2.5 py-1 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                    >
+                      防线缓冲
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Empty Quick-Add Prompt if user hasn't added any items yet */}
@@ -1121,11 +1301,26 @@ export function MobileApp({
                   items={[
                     { id: 'balance', label: '余额' },
                     { id: 'networth', label: '净资产' },
+                    { id: 'pension', label: '养老金' },
                     { id: 'cashflow', label: '收支' },
                     { id: 'breakdown', label: '去向' },
                   ]}
                 />
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(mobileChartMode === 'balance' || mobileChartMode === 'networth') && (
+                    <button
+                      type="button"
+                      onClick={() => setShowMobileStressBand((v) => !v)}
+                      className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
+                        showMobileStressBand
+                          ? 'bg-violet-100 text-violet-900 dark:bg-violet-500/20 dark:text-violet-300'
+                          : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                      }`}
+                    >
+                      <Dice5 className="h-3.5 w-3.5" />
+                      <span>抗压</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => updatePrefs({ inflationEnabled: !infOn })}
@@ -1307,6 +1502,8 @@ export function MobileApp({
                     killLineFloor={mobileAutoKill.killLineAmount}
                     unexpectedOverlayViews={mobileUnexpected.views}
                     ownPoolOverlayViews={mobileOwnPoolViews}
+                    whatIfOverlayViews={mobileInlineWhatIf?.views ?? null}
+                    stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
                     height={204}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
                   />
@@ -1315,9 +1512,34 @@ export function MobileApp({
                   <NetWorthWealthChart
                     monthlyViews={mobileChartViews}
                     summary={summary}
+                    stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
                     height={200}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
                   />
+                )}
+                {mobileChartMode === 'pension' && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-sky-50/75 px-3 py-2 text-[11px] dark:bg-sky-500/10">
+                      <span className="truncate font-medium text-zinc-700 dark:text-zinc-200 tabular-nums">
+                        {`${mobileGlobalSnapshot.retirement.input.retireAge}岁停工月领 ${formatPosterAmount(
+                          mobileGlobalSnapshot.retirement.atRetire.sustainableMonthlyToday,
+                          'full_amount',
+                          prefs.lang,
+                          currencySymbol,
+                        )} · 胜率 ${mobileGlobalSnapshot.retirement.survival.monteCarlo.survivalRatePct}%`}
+                      </span>
+                      {onOpenRetirement && (
+                        <button
+                          type="button"
+                          onClick={onOpenRetirement}
+                          className="shrink-0 rounded-lg bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+                        >
+                          调整参数
+                        </button>
+                      )}
+                    </div>
+                    <PensionTrajectoryChart report={mobileGlobalSnapshot.retirement} height={210} />
+                  </div>
                 )}
                 {mobileChartMode === 'cashflow' && (
                   <MonthlyCashflowBarChart
@@ -1522,40 +1744,118 @@ export function MobileApp({
                 </button>
               )}
             </div>
+            </>
+            )}
           </div>
         )}
 
         {/* ==================== TAB 2: LEDGER ==================== */}
         {tab === 'ledger' && (
           <div className="space-y-4">
-            {/* Baseline Settings Card (Starting Cash + Pre-Period + Emergency Reserve) */}
-            {isReadOnly ? (
-              <div className="surface-card flex min-h-[72px] w-full items-center justify-between rounded-2xl px-4 py-4 text-left tabular-nums">
-                <div>
-                  <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
-                    账户基准与应急备用金
-                  </div>
-                  <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    {`起算 ${fmtMoney(ledger.startingCash)} · 过渡期 -${fmtMoney(prePeriod.actualSpent)} · 备用金 ${fmtMoney(summary.reserveAmount)}`}
+            {/* Baseline Settings Card + Inline Reality Check-In Strip */}
+            <div className="space-y-2.5">
+              {isReadOnly ? (
+                <div className="surface-card flex min-h-[72px] w-full items-center justify-between rounded-2xl px-4 py-4 text-left tabular-nums">
+                  <div>
+                    <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                      账户基准与应急备用金
+                    </div>
+                    <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      {`起算 ${fmtMoney(ledger.startingCash)} · 过渡期 -${fmtMoney(prePeriod.actualSpent)} · 备用金 ${fmtMoney(summary.reserveAmount)}`}
+                    </div>
                   </div>
                 </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingPre(true)}
+                  className="surface-card flex min-h-[72px] w-full items-center justify-between rounded-2xl px-4 py-4 text-left tabular-nums active:scale-[0.99]"
+                >
+                  <div>
+                    <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                      账户基准与应急备用金
+                    </div>
+                    <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      {`起算 ${fmtMoney(ledger.startingCash)} · 过渡期 -${fmtMoney(prePeriod.actualSpent)} · 备用金 ${fmtMoney(summary.reserveAmount)}`}
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400" />
+                </button>
+              )}
+
+              {!isReadOnly && onOpenCheckIn && (
+                <button
+                  type="button"
+                  onClick={onOpenCheckIn}
+                  className="btn-press flex w-full items-center justify-between rounded-2xl border border-sky-200/80 bg-sky-50/60 px-4 py-2.5 text-xs font-semibold text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>
+                      {latestCheckIn
+                        ? `核对今日余额（上次校准 ${latestCheckIn.date.slice(5)}）`
+                        : '核对今日真实余额（1 分钟现实校准）'}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 opacity-70" />
+                </button>
+              )}
+            </div>
+
+            {/* Mobile Monthly Cashflow P&L Equation Card (0.5-Second Scan!) */}
+            {cashflowEntries.length > 0 && (
+              <div className="surface-card rounded-2xl p-3.5 space-y-2.5 tabular-nums">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-teal-50/70 py-2 px-1.5 dark:bg-teal-500/10">
+                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400">月均收入</div>
+                    <div className="mt-0.5 truncate text-xs font-bold text-teal-700 dark:text-teal-400">
+                      {`+${fmtCompactMoney(mobileMonthlyStruct.monthlyIncome.toFixed(2))}`}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-rose-50/70 py-2 px-1.5 dark:bg-rose-500/10">
+                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400">月固定与还债</div>
+                    <div className="mt-0.5 truncate text-xs font-bold text-rose-600 dark:text-rose-400">
+                      {`-${fmtCompactMoney(mobileMonthlyStruct.monthlyFixedAndDebt.toFixed(2))}`}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-zinc-100/80 py-2 px-1.5 dark:bg-zinc-800/80">
+                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400">月均净留存</div>
+                    <div
+                      className={`mt-0.5 truncate text-xs font-extrabold ${
+                        mobileMonthlyStruct.monthlyNetSurplus.gte(0)
+                          ? 'text-zinc-900 dark:text-zinc-50'
+                          : 'text-rose-600 dark:text-rose-400'
+                      }`}
+                    >
+                      {`${mobileMonthlyStruct.monthlyNetSurplus.gte(0) ? '+' : ''}${fmtCompactMoney(
+                        mobileMonthlyStruct.monthlyNetSurplus.toFixed(2),
+                      )}`}
+                    </div>
+                  </div>
+                </div>
+                {mobileMonthlyStruct.monthlyIncome.gt(0) && (
+                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                    {mobileMonthlyStruct.fixedDebtPct > 0 && (
+                      <div
+                        className="bg-rose-500/80"
+                        style={{ width: `${mobileMonthlyStruct.fixedDebtPct}%` }}
+                      />
+                    )}
+                    {mobileMonthlyStruct.investPct > 0 && (
+                      <div
+                        className="bg-violet-500/85"
+                        style={{ width: `${mobileMonthlyStruct.investPct}%` }}
+                      />
+                    )}
+                    {mobileMonthlyStruct.surplusPct > 0 && (
+                      <div
+                        className="bg-teal-500/85"
+                        style={{ width: `${mobileMonthlyStruct.surplusPct}%` }}
+                      />
+                    )}
+                  </div>
+                )}
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditingPre(true)}
-                className="surface-card flex min-h-[72px] w-full items-center justify-between rounded-2xl px-4 py-4 text-left tabular-nums active:scale-[0.99]"
-              >
-                <div>
-                  <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
-                    账户基准与应急备用金
-                  </div>
-                  <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    {`起算 ${fmtMoney(ledger.startingCash)} · 过渡期 -${fmtMoney(prePeriod.actualSpent)} · 备用金 ${fmtMoney(summary.reserveAmount)}`}
-                  </div>
-                </div>
-                <ChevronRight className="h-5 w-5 shrink-0 text-zinc-400" />
-              </button>
             )}
 
             {/* Touch-Sized Category Filter Pills with Live Counts */}
@@ -1611,17 +1911,42 @@ export function MobileApp({
                 )}
               </div>
             ) : (
-              (['income', 'recurring', 'liability', 'oneoff', 'financing', 'investment'] as Exclude<EntryKind, 'reserve'>[])
-                .filter((kind) => ledgerFilter === 'all' || ledgerFilter === kind)
-                .map((kind) => {
-                  const list = cashflowEntries.filter((e) => e.kind === kind);
-                  if (list.length === 0) return null;
-                  const meta = ENTRY_KIND_META[kind];
+              buildSemanticLedgerGroups(filteredMobileEntries)
+                .filter((g) => g.entries.length > 0)
+                .map((group) => {
+                  const groupSummary =
+                    group.key === 'income'
+                      ? `+${fmtCompactMoney(mobileMonthlyStruct.monthlyIncome.toFixed(2))}/月`
+                      : group.key === 'fixed_debt'
+                        ? `-${fmtCompactMoney(mobileMonthlyStruct.monthlyFixedAndDebt.toFixed(2))}/月`
+                        : group.key === 'oneoff'
+                          ? `共 ${group.entries.length} 笔`
+                          : `↗${fmtCompactMoney(mobileMonthlyStruct.monthlyInvest.toFixed(2))}/月`;
                   return (
-                    <div key={kind} className="space-y-2">
-                      <div className="px-1 text-xs font-semibold text-zinc-400">{meta.label}</div>
+                    <div key={group.key} className="space-y-2">
+                      <div className="flex items-center justify-between px-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`h-2 w-2 rounded-full ${group.dotClass}`} />
+                          <span className="text-xs font-bold text-zinc-700 dark:text-zinc-200">
+                            {group.title}
+                          </span>
+                          <span className={`text-[11px] font-semibold tabular-nums ${group.accentTextClass}`}>
+                            {groupSummary}
+                          </span>
+                        </div>
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenNewEntry(group.addKinds[0].kind)}
+                            className="inline-flex items-center gap-0.5 rounded-lg px-2 py-0.5 text-[11px] font-medium text-zinc-500 active:bg-zinc-100 dark:text-zinc-400"
+                          >
+                            <Plus className="h-3 w-3" />
+                            <span>添加</span>
+                          </button>
+                        )}
+                      </div>
                       <div className="surface-card divide-y divide-zinc-100 overflow-hidden rounded-2xl dark:divide-zinc-800">
-                        {list.map((entry) => {
+                        {group.entries.map((entry) => {
                           const isJustCreated = lastCreated?.entryId === entry.id;
                           return (
                           <button
@@ -1664,7 +1989,7 @@ export function MobileApp({
                                       ? 'text-indigo-600 dark:text-indigo-400'
                                       : entry.kind === 'investment'
                                         ? 'text-violet-600 dark:text-violet-400'
-                                        : 'text-zinc-900 dark:text-zinc-100'
+                                        : 'text-rose-600 dark:text-rose-400'
                                 }`}
                               >
                                 {getEntryAmountDisplay(entry)}
@@ -1682,83 +2007,7 @@ export function MobileApp({
           </div>
         )}
 
-        {/* ==================== TAB 3: TIMELINE ==================== */}
-        {tab === 'timeline' && (
-          <div className="space-y-3.5">
-            <div className="surface-card rounded-2xl p-4">
-              <MiniSparkline
-                monthlyViews={monthlyViews}
-                reserveAmount={summary.reserveAmount}
-                height={86}
-              />
-            </div>
-
-            {timelineGroups.length === 0 ? (
-              <div className="surface-card rounded-2xl py-14 text-center text-sm text-zinc-400">
-                添加收支条目后，这里会按日期展示每日进出账流水
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {timelineGroups.map(([date, dayEvs]) => {
-                  const lastEv = dayEvs[dayEvs.length - 1];
-                  const isExpanded = selectedTimelineDate === date;
-                  return (
-                    <div key={date} className="surface-card overflow-hidden rounded-2xl">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTimelineDate(isExpanded ? null : date)}
-                        className="flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left tabular-nums"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
-                            {date}
-                          </div>
-                          <div className="mt-0.5 truncate text-xs text-zinc-400">
-                            {dayEvs.map((e) => e.title).join(' · ')}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <div className="text-[15px] font-bold text-zinc-900 dark:text-zinc-100">
-                            {fmtMoney(lastEv.balanceAfter)}
-                          </div>
-                          <ChevronRight
-                            className={`h-4 w-4 text-zinc-400 transition-transform duration-200 ease-out ${
-                              isExpanded ? 'rotate-90 text-zinc-700 dark:text-zinc-200' : ''
-                            }`}
-                          />
-                        </div>
-                      </button>
-                      <div className="collapse-grid" data-open={isExpanded ? 'true' : 'false'}>
-                        <div className="collapse-inner">
-                          {selectedDayView && isExpanded && (
-                            <div className="space-y-2 border-t border-zinc-100 bg-zinc-50/80 px-4 py-3 text-sm tabular-nums dark:border-zinc-800 dark:bg-zinc-900/60">
-                              {selectedDayView.events.map((ev) => {
-                                const fm = FLOW_TYPE_META[ev.flowType];
-                                return (
-                                  <div
-                                    key={ev.id}
-                                    className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 dark:bg-zinc-900"
-                                  >
-                                    <span className="truncate pr-2 font-medium">{ev.title}</span>
-                                    <span className={`shrink-0 font-bold ${fm.textClass}`}>
-                                      {fmtDelta(ev.signedCashDelta)}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ==================== TAB 4: PROFILE & SETTINGS (我的) ==================== */}
+        {/* ==================== TAB 3: PROFILE & SETTINGS (我的) ==================== */}
         {tab === 'profile' && !strictReadOnly && (
           <PersonalView
             ledgers={ledgers}
@@ -1807,52 +2056,20 @@ export function MobileApp({
             onClearAllData={onClearAllData}
           />
         )}
-
-        {/* ==================== TAB: INLINE GLOBAL ANALYSIS HUB ==================== */}
-        {tab === 'analysis' && (
-          <GlobalAnalysisView
-            key={analysisLens}
-            initialLens={analysisLens}
-            ledger={ledger}
-            prePeriod={prePeriod}
-            entries={entries}
-            runData={runData}
-            checkIns={checkIns}
-            readOnly={isReadOnly}
-            getSensitivity={getSensitivity ?? (() => null)}
-            getEntrySensitivity={getEntrySensitivity}
-            getEarlySettlement={getEarlySettlement ?? (() => null)}
-            onSaveRetirementProfile={onSaveRetirementProfile}
-            onApplyRetirementToLedger={onApplyRetirementToLedger}
-            onOpenQuickSpendCheck={onOpenQuickSpendCheck}
-            onOpenKillLineRescue={onOpenKillLineRescue}
-            onOpenDecisionSandbox={onOpenDecisionSandbox}
-            onOpenStressCheckup={onOpenStressCheckup}
-            onOpenCheckIn={onOpenCheckIn}
-            onOpenFateQuiz={onOpenFateQuiz}
-            onOpenPoster={onOpenPoster}
-            onBack={() => {
-              setTab('overview');
-              window.scrollTo({ top: 0 });
-            }}
-          />
-        )}
         </div>
       </main>
 
-      {/* Generous Thumb-Friendly Mobile Bottom Tab Bar with Sliding Indicator & Double-Tap Scroll-to-Top */}
+      {/* Generous Thumb-Friendly 3-Tab Bottom Bar with Sliding Indicator & Double-Tap Scroll-to-Top */}
       <nav className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/80 bg-white/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95">
         {(() => {
           const navItems = strictReadOnly
             ? ([
-                { id: 'overview', label: '概览', icon: Activity },
+                { id: 'overview', label: '总览', icon: Activity },
                 { id: 'ledger', label: '条目', icon: BookOpen },
-                { id: 'timeline', label: '日历', icon: CalendarDays },
               ] as const)
             : ([
-                { id: 'overview', label: '概览', icon: Activity },
+                { id: 'overview', label: '总览', icon: Activity },
                 { id: 'ledger', label: '账本', icon: BookOpen },
-                { id: 'timeline', label: '日历', icon: CalendarDays },
                 { id: 'profile', label: '我的', icon: User },
               ] as const);
           const activeIdx = Math.max(0, navItems.findIndex((x) => x.id === tab));
@@ -1861,7 +2078,6 @@ export function MobileApp({
             const prev = lastTabTapRef.current;
             if (tab === id) {
               if (prev.id === id && now - prev.ts <= 450) {
-                // Double-tap active tab -> smooth scroll back to top with spring icon feedback!
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
                   try {
@@ -1899,7 +2115,7 @@ export function MobileApp({
                 <div className="mx-auto h-full w-12 rounded-full bg-zinc-900/9 dark:bg-zinc-100/14" />
               </div>
 
-              <div className={`relative grid h-[68px] ${strictReadOnly ? 'grid-cols-3' : 'grid-cols-4'}`}>
+              <div className={`relative grid h-[68px] ${strictReadOnly ? 'grid-cols-2' : 'grid-cols-3'}`}>
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const active = tab === item.id;
@@ -1947,7 +2163,8 @@ export function MobileApp({
           onChangePeriod={setDrilldownPeriod}
           onJumpToDate={(date) => {
             setSelectedTimelineDate(date);
-            setTab('timeline');
+            setOverviewSubView('timeline');
+            setTab('overview');
           }}
           onClose={() => setDrilldownPeriod(null)}
         />
@@ -1992,10 +2209,15 @@ export function MobileApp({
                   <EntryEditor
                     entry={editingEntry}
                     firstMonthKey={firstMonthKey}
+                    monthKeys={runData.monthlyViews
+                      .filter((m) => m.periodIndex > 0)
+                      .map((m) => m.monthKey)}
                     ledger={ledger}
                     prePeriod={prePeriod}
                     runSummary={runData.run.summary}
                     saving={false}
+                    getEntrySensitivity={getEntrySensitivity}
+                    getEarlySettlement={getEarlySettlement}
                     onUpdateEntry={onUpdateEntry}
                     onCloneEntry={onCloneEntry}
                     onDeleteEntry={(e) => {

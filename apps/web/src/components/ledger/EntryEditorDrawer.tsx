@@ -13,22 +13,27 @@ import {
   Trash2,
   TrendingUp,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   D,
+  Decimal,
   addMonths,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
   diffDays,
   normalizeAmountStages,
   resolveEntryBranchMode,
+  resolveInvestmentCategory,
   type AmountStage,
   type ConfirmedStatus,
+  type EarlySettlementQuote,
   type Entry,
   type EntryBranchMode,
   type EntryKind,
   type FinancingPayload,
   type IncomePayload,
+  type InvestmentAssetCategory,
   type InvestmentOneoffEvent,
   type InvestmentPayload,
   type Ledger,
@@ -41,11 +46,14 @@ import {
   type RecurringPayload,
   type ReservePayload,
   type RunSummary,
+  type SensitivityResult,
 } from '@yuliu/shared';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import {
   ENTRY_KIND_META,
   INCOME_SUBKIND_OPTIONS,
+  ONEOFF_SUBKIND_OPTIONS,
+  RECURRING_SUBKIND_OPTIONS,
   fmtCompactMoney,
   fmtMoney,
 } from '../../lib/format.js';
@@ -374,11 +382,17 @@ export function PrePeriodEditor({
 interface EntryEditorProps {
   entry: Entry;
   firstMonthKey?: string;
+  monthKeys?: string[];
   ledger?: Ledger;
   prePeriod?: PrePeriod;
   runSummary?: RunSummary | null;
   saving: boolean;
   disabled?: boolean;
+  getEntrySensitivity?: (entryId: string) => SensitivityResult | null;
+  getEarlySettlement?: (
+    financingEntryId: string,
+    targetMonthKey: string,
+  ) => EarlySettlementQuote | null;
   onUpdateEntry: (
     entryId: string,
     patch: Partial<Omit<Entry, 'payload'>> & { payload?: Record<string, unknown> },
@@ -392,10 +406,13 @@ interface EntryEditorProps {
 export function EntryEditor({
   entry,
   firstMonthKey,
+  monthKeys = [],
   ledger,
   prePeriod,
   runSummary,
   disabled,
+  getEntrySensitivity,
+  getEarlySettlement,
   onUpdateEntry,
   onCloneEntry,
   onDeleteEntry,
@@ -412,6 +429,10 @@ export function EntryEditor({
   );
   const [newOverrideMonth, setNewOverrideMonth] = useState(firstMonthKey || '2027-02');
   const [newOverrideVal, setNewOverrideVal] = useState('');
+  const [settleTestMonth, setSettleTestMonth] = useState(
+    monthKeys[Math.min(5, Math.max(0, monthKeys.length - 1))] || firstMonthKey || '2027-06',
+  );
+  const [showInsightPanel, setShowInsightPanel] = useState(false);
 
   // Capture opening-time baseline summary for sticky bottom Live Impact Preview Bar
   const baselineRef = useRef<{
@@ -918,6 +939,10 @@ export function EntryEditor({
           const p = payload as unknown as LiabilityPayload;
           const payStages = p.paymentStages ?? [];
           const preps = p.prepayments ?? [];
+          const totalRemaining =
+            p.monthly && p.remainingPeriods
+              ? D(p.monthly).mul(Math.max(0, p.remainingPeriods)).toFixed(2)
+              : null;
           return (
             <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
               <div className="grid grid-cols-2 gap-3">
@@ -954,6 +979,12 @@ export function EntryEditor({
                   />
                 </label>
               </div>
+              {totalRemaining && (
+                <div className="flex items-center justify-between rounded-lg bg-rose-50/75 px-3 py-2 text-[11px] tabular-nums text-rose-800 dark:bg-rose-500/15 dark:text-rose-300">
+                  <span>剩余总待还估算</span>
+                  <span className="font-bold">{fmtMoney(totalRemaining)}</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div className="block">
                   <span className="text-zinc-500">首期扣款月</span>
@@ -980,6 +1011,17 @@ export function EntryEditor({
                   />
                 </label>
               </div>
+              <label className="block">
+                <span className="text-zinc-500">机构 / 信用卡（选填）</span>
+                <input
+                  type="text"
+                  placeholder="如：招行信用卡 / 房贷 / 花呗"
+                  disabled={disabled}
+                  value={p.institution ?? ''}
+                  onChange={(e) => patchPayload({ institution: e.target.value })}
+                  className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </label>
 
               <AdvancedPlanSection
                 title="进阶规划（提前还本 / LPR 阶段月供调整）"
@@ -1020,6 +1062,21 @@ export function EntryEditor({
             Boolean(p.startMonth || p.endMonth);
           return (
             <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              <div>
+                <div className="mb-1.5 text-zinc-500">支出分类</div>
+                <Select
+                  size="md"
+                  variant="bordered"
+                  className="w-full"
+                  disabled={disabled}
+                  value={p.subKind ?? 'other'}
+                  onChange={(v) => patchPayload({ subKind: v })}
+                  options={RECURRING_SUBKIND_OPTIONS.map((o) => ({
+                    value: o.value,
+                    label: o.label,
+                  }))}
+                />
+              </div>
               {p.subKind === 'living' && (
                 <div className="flex gap-1.5">
                   <button
@@ -1249,15 +1306,19 @@ export function EntryEditor({
           return (
             <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
               <div>
-                <div className="mb-1.5 text-zinc-500">收入类型</div>
+                <div className="mb-1.5 text-zinc-500">支出分类</div>
                 <Select
                   size="md"
                   variant="bordered"
                   className="w-full"
                   disabled={disabled}
-                  value={p.subKind || 'salary'}
+                  value={
+                    ONEOFF_SUBKIND_OPTIONS.some((o) => o.value === p.subKind)
+                      ? p.subKind
+                      : 'other'
+                  }
                   onChange={(v) => patchPayload({ subKind: v })}
-                  options={INCOME_SUBKIND_OPTIONS.map((o) => ({
+                  options={ONEOFF_SUBKIND_OPTIONS.map((o) => ({
                     value: o.value,
                     label: o.label,
                   }))}
@@ -1376,11 +1437,20 @@ export function EntryEditor({
         {entry.kind === 'financing' && (() => {
           const p = payload as unknown as FinancingPayload;
           const computedMp = computeFinancingMonthlyPayment(p);
+          const totalRepayEst =
+            p.periods && computedMp.gt(0)
+              ? p.repaymentMethod === 'interest_only'
+                ? computedMp.mul(p.periods).plus(D(p.principal || '0'))
+                : computedMp.mul(p.periods)
+              : null;
+          const totalInterestEst =
+            totalRepayEst && p.principal
+              ? Decimal.max(0, totalRepayEst.minus(D(p.principal)))
+              : null;
           const hasAdvanced = Boolean(
-            (p.repaymentMethod && p.repaymentMethod !== 'equal_installment') ||
-              p.annualInterestRate ||
-              (p.interestFreeMonths && p.interestFreeMonths > 0) ||
-              p.plannedSettlementMonth,
+            (p.interestFreeMonths && p.interestFreeMonths > 0) ||
+              p.plannedSettlementMonth ||
+              (p.earlySettlement?.penaltyRate && D(p.earlySettlement.penaltyRate).gt(0)),
           );
           return (
             <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
@@ -1417,19 +1487,69 @@ export function EntryEditor({
                   />
                 </label>
               </div>
-              <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2.5 tabular-nums ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-700">
-                <span className="text-zinc-500">
-                  {p.repaymentMethod === 'interest_only'
-                    ? '前期月息'
-                    : p.repaymentMethod === 'equal_principal'
-                      ? '首期月供(递减)'
-                      : '配对月供'}
-                </span>
-                <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                  {fmtMoney(computedMp.toFixed(2))}/月
-                </span>
-              </div>
+
+              {/* Primary Rate, Repayment Method & Override (Promoted directly to main panel!) */}
               <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-zinc-500">年化利率 APR (%)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.1"
+                    placeholder="0 表示免息"
+                    disabled={disabled}
+                    value={p.annualInterestRate ?? ''}
+                    onChange={(e) =>
+                      patchPayload({
+                        annualInterestRate: e.target.value === '' ? null : e.target.value,
+                        monthlyPaymentOverride: null,
+                        ratePerYuanNumerator: null,
+                        ratePerYuanDenominator: null,
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <div>
+                  <div className="mb-1.5 text-zinc-500">还款方式</div>
+                  <Select
+                    size="md"
+                    variant="bordered"
+                    className="w-full"
+                    disabled={disabled}
+                    value={p.repaymentMethod ?? 'equal_installment'}
+                    onChange={(v) => patchPayload({ repaymentMethod: v })}
+                    options={[
+                      { value: 'equal_installment', label: '等额本息' },
+                      { value: 'equal_principal', label: '等额本金' },
+                      { value: 'interest_only', label: '先息后本' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-white px-3 py-2.5 tabular-nums ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-700">
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-500">
+                    {p.repaymentMethod === 'interest_only'
+                      ? '前期月息'
+                      : p.repaymentMethod === 'equal_principal'
+                        ? '首期月供(递减)'
+                        : '配对月供'}
+                  </span>
+                  <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                    {fmtMoney(computedMp.toFixed(2))}/月
+                  </span>
+                </div>
+                {totalInterestEst !== null && (
+                  <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-400">
+                    <span>预计总利息参考</span>
+                    <span>{fmtMoney(totalInterestEst.toFixed(2))}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
                 <div className="block">
                   <span className="text-zinc-500">提款日</span>
                   <DatePicker
@@ -1448,60 +1568,57 @@ export function EntryEditor({
                     className="mt-1.5 w-full"
                   />
                 </div>
+                <label className="block">
+                  <span className="text-zinc-500">每月还款日</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={31}
+                    disabled={disabled}
+                    value={p.paymentDayOfMonth ?? 5}
+                    onChange={(e) =>
+                      patchPayload({
+                        paymentDayOfMonth: Math.max(1, Math.min(31, Number(e.target.value) || 5)),
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
               </div>
 
+              <label className="block">
+                <span className="text-[11px] text-zinc-500">
+                  银行固定月供覆写（选填 · 若按固定月供/费率报价可直接填此项）
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  placeholder="留空则按上方 APR 自动计算"
+                  disabled={disabled}
+                  value={p.monthlyPaymentOverride ?? ''}
+                  onChange={(e) =>
+                    patchPayload({
+                      monthlyPaymentOverride: e.target.value === '' ? null : e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </label>
+
               <AdvancedPlanSection
-                title="进阶规划（还款方式 / 免息期 / 计划提前结清）"
+                title="进阶规划（免息期 / 计划提前结清 / 违约金）"
                 badge={
                   p.plannedSettlementMonth
                     ? `${p.plannedSettlementMonth} 结清`
-                    : p.repaymentMethod === 'interest_only'
-                      ? '先息后本'
-                      : p.repaymentMethod === 'equal_principal'
-                        ? '等额本金'
-                        : null
+                    : p.interestFreeMonths
+                      ? `免息${p.interestFreeMonths}期`
+                      : null
                 }
                 defaultOpen={hasAdvanced}
               >
-                <div>
-                  <div className="mb-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
-                    还款方式
-                  </div>
-                  <Select
-                    size="sm"
-                    variant="bordered"
-                    className="w-full"
-                    disabled={disabled}
-                    value={p.repaymentMethod ?? 'equal_installment'}
-                    onChange={(v) => patchPayload({ repaymentMethod: v })}
-                    options={[
-                      { value: 'equal_installment', label: '等额本息（每期月供固定）' },
-                      { value: 'equal_principal', label: '等额本金（本金固定、月供逐月递减）' },
-                      { value: 'interest_only', label: '先息后本（前期还息、末期还本）' },
-                    ]}
-                  />
-                </div>
                 <div className="grid grid-cols-2 gap-2.5">
-                  <label className="block">
-                    <span className="text-[11px] text-zinc-500">年化利率 APR (%)</span>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.1"
-                      placeholder="如 4.5"
-                      disabled={disabled}
-                      value={p.annualInterestRate ?? ''}
-                      onChange={(e) =>
-                        patchPayload({
-                          annualInterestRate: e.target.value === '' ? null : e.target.value,
-                          ...(e.target.value !== ''
-                            ? { ratePerYuanNumerator: null, ratePerYuanDenominator: null }
-                            : {}),
-                        })
-                      }
-                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
-                    />
-                  </label>
                   <label className="block">
                     <span className="text-[11px] text-zinc-500">前期免息月数</span>
                     <input
@@ -1516,6 +1633,34 @@ export function EntryEditor({
                         patchPayload({
                           interestFreeMonths:
                             e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)),
+                        })
+                      }
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">提前结清违约金 (%)</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.1"
+                      min={0}
+                      placeholder="0"
+                      disabled={disabled}
+                      value={
+                        p.earlySettlement?.penaltyRate
+                          ? String(Number(D(p.earlySettlement.penaltyRate).mul(100).toFixed(2)))
+                          : ''
+                      }
+                      onChange={(e) =>
+                        patchPayload({
+                          earlySettlement: {
+                            ...(p.earlySettlement ?? { mode: 'linear_principal_waive_interest' }),
+                            penaltyRate:
+                              e.target.value === ''
+                                ? '0'
+                                : D(e.target.value).div(100).toString(),
+                          },
                         })
                       }
                       className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
@@ -1574,8 +1719,36 @@ export function EntryEditor({
           if (retStages.length > 0) advParts.push(`收益${retStages.length}阶段`);
           if (invEvents.length > 0) advParts.push(`${invEvents.length}事件`);
           if (p.withdrawalMode && p.withdrawalMode !== 'none') advParts.push('含提取');
+          const currentCategory = resolveInvestmentCategory(name || entry.name, p);
           return (
             <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
+              <div>
+                <div className="mb-1.5 text-zinc-500">资产归属（自动联动主图曲线）</div>
+                <SegmentedTabs
+                  variant="grid"
+                  value={currentCategory}
+                  onChange={(cat) => {
+                    if (disabled) return;
+                    patchPayload({ assetCategory: cat });
+                  }}
+                  items={[
+                    { id: 'general', label: '普通定投' },
+                    { id: 'pension', label: '养老保险' },
+                    { id: 'provident_fund', label: '公积金储备' },
+                  ]}
+                />
+                {currentCategory === 'pension' && (
+                  <div className="mt-1.5 rounded-lg bg-sky-50/80 px-2.5 py-1.5 text-[11px] text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                    已归入养老账户：主图「养老金」曲线与可安全停工维持点将自动实时联动
+                  </div>
+                )}
+                {currentCategory === 'provident_fund' && (
+                  <div className="mt-1.5 rounded-lg bg-indigo-50/80 px-2.5 py-1.5 text-[11px] text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    已归入公积金储备：可在主图与风险防线中单独追踪累积余额
+                  </div>
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-zinc-500">
@@ -1976,6 +2149,98 @@ export function EntryEditor({
             </label>
           </div>
         </details>
+
+        {/* Inline Contextual Analysis (Replaces old standalone Sensitivity & Early Settlement tools!) */}
+        {((entry.kind === 'financing' && getEarlySettlement && monthKeys.length > 0) ||
+          (entry.kind !== 'reserve' && getEntrySensitivity)) && (
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/75 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
+            <button
+              type="button"
+              onClick={() => setShowInsightPanel((v) => !v)}
+              className="flex w-full items-center justify-between text-left font-semibold text-zinc-700 dark:text-zinc-200"
+            >
+              <span>
+                {entry.kind === 'financing'
+                  ? '提前结清省息测算（当前条目）'
+                  : '金额变动敏感度影响（当前条目）'}
+              </span>
+              <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400">
+                {showInsightPanel ? '收起' : '展开测算'}
+              </span>
+            </button>
+
+            {showInsightPanel && (
+              <div className="mt-3 space-y-2.5 border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
+                {entry.kind === 'financing' && getEarlySettlement && monthKeys.length > 0 && (() => {
+                  const quote = getEarlySettlement(entry.id, settleTestMonth);
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-zinc-500">测试结清月份</span>
+                        <Select
+                          size="sm"
+                          variant="bordered"
+                          className="w-[128px]"
+                          value={settleTestMonth}
+                          onChange={setSettleTestMonth}
+                          options={monthKeys.slice(0, 60).map((mk) => ({ value: mk, label: mk }))}
+                        />
+                      </div>
+                      {quote ? (
+                        <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                          <div className="rounded-lg bg-white p-2 dark:bg-zinc-950/70">
+                            <div className="text-zinc-400">一次性结清金额</div>
+                            <div className="mt-0.5 font-bold text-zinc-900 dark:text-zinc-100">
+                              {fmtMoney(quote.totalPayoffNeeded)}
+                            </div>
+                          </div>
+                          <div className="rounded-lg bg-white p-2 dark:bg-zinc-950/70">
+                            <div className="text-zinc-400">可省利息</div>
+                            <div className="mt-0.5 font-bold text-teal-700 dark:text-teal-400">
+                              {fmtMoney(quote.savedInterest)}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-zinc-400">该月份无剩余未还本金</div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {entry.kind !== 'financing' && getEntrySensitivity && (() => {
+                  const res = getEntrySensitivity(entry.id);
+                  if (!res || res.points.length === 0) {
+                    return <div className="text-[11px] text-zinc-400">当前条目暂无金额敏感度曲线</div>;
+                  }
+                  return (
+                    <div className="space-y-1.5 tabular-nums">
+                      {res.points.slice(0, 5).map((pt) => (
+                        <div
+                          key={pt.value}
+                          className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-[11px] dark:bg-zinc-950/70"
+                        >
+                          <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                            {fmtMoney(pt.value)}
+                          </span>
+                          <span
+                            className={`font-semibold ${
+                              D(pt.globalMinAvailableBuffer).lt(0)
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-teal-700 dark:text-teal-400'
+                            }`}
+                          >
+                            {`最低可花 ${fmtMoney(pt.globalMinAvailableBuffer)}`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Sticky Bottom Live Impact Preview Bar */}
@@ -2072,6 +2337,7 @@ export function NewEntryModal({
   defaultDate,
   firstMonthKey,
   paydayDay = 5,
+  onSwitchToQuickCommand,
   onCancel,
   onCreate,
 }: {
@@ -2079,6 +2345,7 @@ export function NewEntryModal({
   defaultDate?: string;
   firstMonthKey?: string;
   paydayDay?: number;
+  onSwitchToQuickCommand?: () => void;
   onCancel: () => void;
   onCreate: (input: {
     kind: EntryKind;
@@ -2109,13 +2376,18 @@ export function NewEntryModal({
   const [amount, setAmount] = useState('');
   const [incomeSubKind, setIncomeSubKind] = useState<IncomePayload['subKind']>('salary');
   const [incomeFreq, setIncomeFreq] = useState<'monthly' | 'quarterly' | 'yearly' | 'once'>('monthly');
+  const [recurringSubKind, setRecurringSubKind] = useState<RecurringPayload['subKind']>('living');
   const [recurringFreq, setRecurringFreq] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
+  const [oneoffSubKind, setOneoffSubKind] = useState<OneoffPayload['subKind']>('other');
+  const [liabilityInstitution, setLiabilityInstitution] = useState('');
   const [anchorMonth, setAnchorMonth] = useState('12');
   const [dayOfMonth, setDayOfMonth] = useState(String(paydayDay));
   const [date, setDate] = useState(baseDate);
   const [periods, setPeriods] = useState('12');
   const [startMonth, setStartMonth] = useState(effectiveFirstMonth);
   const [repayMonth, setRepayMonth] = useState(defaultRepay);
+  const [repayDay, setRepayDay] = useState(String(paydayDay));
+  const [oneoffRefundable, setOneoffRefundable] = useState(false);
   const [branchMode, setBranchMode] = useState<EntryBranchMode>('certain');
   const [probability, setProbability] = useState(50);
   const [altAmount, setAltAmount] = useState('');
@@ -2125,16 +2397,21 @@ export function NewEntryModal({
   const [incomeStages, setIncomeStages] = useState<AmountStage[]>([]);
   const [recurringStages, setRecurringStages] = useState<AmountStage[]>([]);
   const [recurringInf, setRecurringInf] = useState(false);
+  const [optStartMonth, setOptStartMonth] = useState('');
+  const [optEndMonth, setOptEndMonth] = useState('');
   const [liabilityStages, setLiabilityStages] = useState<AmountStage[]>([]);
   const [liabilityPreps, setLiabilityPreps] = useState<LiabilityPrepayment[]>([]);
   const [oneoffMilestones, setOneoffMilestones] = useState<OneoffMilestone[]>([]);
   const [oneoffPriceGrowth, setOneoffPriceGrowth] = useState<string | null>(null);
   const [finMethod, setFinMethod] = useState<'equal_installment' | 'equal_principal' | 'interest_only'>('equal_installment');
   const [finApr, setFinApr] = useState('');
+  const [finMonthlyOverride, setFinMonthlyOverride] = useState('');
+  const [finPenaltyPct, setFinPenaltyPct] = useState('0');
   const [finFreeMonths, setFinFreeMonths] = useState('');
   const [finSettleMonth, setFinSettleMonth] = useState('');
 
   // Investment / DCA state
+  const [invCategory, setInvCategory] = useState<InvestmentAssetCategory>('general');
   const [invFreq, setInvFreq] = useState<'monthly' | 'yearly'>('monthly');
   const [invMonth, setInvMonth] = useState('1');
   const [invRate, setInvRate] = useState('8');
@@ -2166,6 +2443,8 @@ export function NewEntryModal({
         frequency: incomeFreq,
         dayOfMonth: dayNum,
         payMonth: incomeFreq === 'yearly' ? ancNum : incomeFreq === 'quarterly' ? Math.min(3, ancNum) : undefined,
+        startMonth: optStartMonth || null,
+        endMonth: optEndMonth || null,
         date,
         ...(incomeFreq !== 'once' && incomeStages.length > 0
           ? { amountStages: incomeStages }
@@ -2177,15 +2456,18 @@ export function NewEntryModal({
         remainingPeriods: periods.trim() === '' ? null : Number(periods),
         startMonth,
         dayOfMonth: dayNum,
+        institution: liabilityInstitution.trim() || undefined,
         ...(liabilityStages.length > 0 ? { paymentStages: liabilityStages } : {}),
         ...(liabilityPreps.length > 0 ? { prepayments: liabilityPreps } : {}),
       };
     } else if (kind === 'recurring') {
       payload = {
-        subKind: 'other',
+        subKind: recurringSubKind,
         amount: cleanAmt,
         frequency: recurringFreq,
         chargeMonth: recurringFreq === 'yearly' ? ancNum : recurringFreq === 'quarterly' ? Math.min(3, ancNum) : undefined,
+        startMonth: optStartMonth || null,
+        endMonth: optEndMonth || null,
         dayOfMonth: dayNum,
         ...(recurringStages.length > 0 ? { amountStages: recurringStages } : {}),
         ...(recurringStages.length === 0 && recurringInf
@@ -2195,26 +2477,28 @@ export function NewEntryModal({
     } else if (kind === 'oneoff') {
       const safeRepay =
         repayMonth && repayMonth >= effectiveFirstMonth ? repayMonth : effectiveFirstMonth;
+      const repayDayNum = Math.max(1, Math.min(31, Number(repayDay) || paydayDay));
       payload = {
-        subKind: 'other',
+        subKind: oneoffSubKind,
         amount: cleanAmt,
         date,
         canUseCreditCard: useCreditCard,
         useCreditCard,
         creditCardRepayMonth: useCreditCard ? safeRepay : null,
-        creditCardRepayDay: paydayDay,
-        refundable: false,
+        creditCardRepayDay: repayDayNum,
+        refundable: oneoffRefundable,
         ...(oneoffMilestones.length > 0 ? { milestones: oneoffMilestones } : {}),
         ...(oneoffPriceGrowth ? { priceGrowthAnnual: oneoffPriceGrowth } : {}),
       };
     } else if (kind === 'investment') {
       payload = {
+        assetCategory: invCategory,
         amount: cleanAmt,
         frequency: invFreq,
         dayOfMonth: dayNum,
         investMonth: Math.max(1, Math.min(12, Number(invMonth) || 1)),
-        startMonth,
-        endMonth: null,
+        startMonth: optStartMonth || startMonth,
+        endMonth: optEndMonth || null,
         initialPrincipal: invInitialPrincipal.trim() === '' ? null : invInitialPrincipal.trim(),
         returnRate: invRate.trim() === '' ? '0' : invRate.trim(),
         returnRatePeriod: invRatePeriod,
@@ -2230,21 +2514,25 @@ export function NewEntryModal({
           invWithdrawMode === 'annual_pct' ? invWithdrawVal.trim() || '4' : null,
       };
     } else {
-      const hasCustomApr = finApr.trim() !== '';
+      const cleanOverride = finMonthlyOverride.trim();
+      const cleanApr = finApr.trim();
       payload = {
         principal: cleanAmt,
         periods: periods.trim() === '' ? null : Number(periods),
         repaymentMethod: finMethod,
-        annualInterestRate: hasCustomApr ? finApr.trim() : null,
+        annualInterestRate: cleanOverride ? null : cleanApr === '' ? '0' : cleanApr,
         interestFreeMonths: finFreeMonths.trim() ? Math.max(0, Number(finFreeMonths)) : 0,
         plannedSettlementMonth: finSettleMonth || null,
-        ratePerYuanNumerator: hasCustomApr ? null : '737.5',
-        ratePerYuanDenominator: hasCustomApr ? null : '15000',
-        monthlyPaymentOverride: null,
+        ratePerYuanNumerator: null,
+        ratePerYuanDenominator: null,
+        monthlyPaymentOverride: cleanOverride || null,
         drawdownDate: date,
         firstPaymentMonth: startMonth,
-        paymentDayOfMonth: paydayDay,
-        earlySettlement: { mode: 'linear_principal_waive_interest', penaltyRate: '0' },
+        paymentDayOfMonth: dayNum,
+        earlySettlement: {
+          mode: 'linear_principal_waive_interest',
+          penaltyRate: finPenaltyPct.trim() ? D(finPenaltyPct).div(100).toString() : '0',
+        },
       };
     }
 
@@ -2276,7 +2564,11 @@ export function NewEntryModal({
           : kind === 'oneoff'
             ? '如：春节红包 / 车险 / 旅游'
             : kind === 'investment'
-              ? '如：沪深300定投 / 纳指ETF / 储蓄国债'
+              ? invCategory === 'pension'
+                ? '如：职工社保养老 / 个人养老金'
+                : invCategory === 'provident_fund'
+                  ? '如：住房公积金账户'
+                  : '如：沪深300定投 / 纳指ETF / 储蓄国债'
               : '如：信用周转借款';
 
   const amountLabel =
@@ -2319,10 +2611,25 @@ export function NewEntryModal({
           </div>
 
           {/* Header */}
-          <div className="flex items-center justify-between px-5 pt-3.5 pb-3 sm:pt-4">
-            <h3 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
-              记一笔
-            </h3>
+          <div className="flex items-center justify-between gap-2 px-5 pt-3.5 pb-3 sm:pt-4">
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
+                记一笔
+              </h3>
+              {onSwitchToQuickCommand && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCancel();
+                    onSwitchToQuickCommand();
+                  }}
+                  className="btn-press inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300"
+                >
+                  <Zap className="h-3 w-3" />
+                  <span>一句话快记 / CSV</span>
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={requestClose}
@@ -2365,7 +2672,15 @@ export function NewEntryModal({
                 autoFocus={isDesktopFocus}
                 placeholder={namePlaceholder}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setName(val);
+                  if (kind === 'recurring') {
+                    if (/房租|租金|物业|月供/.test(val)) setRecurringSubKind('rent');
+                    else if (/通勤|交通|地铁|公交|油费|停车/.test(val)) setRecurringSubKind('commute');
+                    else if (/生活|餐饮|吃饭|买菜|日常/.test(val)) setRecurringSubKind('living');
+                  }
+                }}
                 className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base focus:border-zinc-400 focus:outline-none sm:rounded-lg sm:px-2.5 sm:py-2 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
               />
             </label>
@@ -2490,8 +2805,14 @@ export function NewEntryModal({
                       </div>
 
                       <AdvancedPlanSection
-                        title="进阶规划（分阶段调薪 / 涨跌幅 · 可选）"
-                        badge={incomeStages.length > 0 ? `${incomeStages.length} 阶段` : null}
+                        title="进阶规划（分阶段调薪 / 起止月 · 可选）"
+                        badge={
+                          incomeStages.length > 0
+                            ? `${incomeStages.length} 阶段`
+                            : optStartMonth || optEndMonth
+                              ? '含起止月'
+                              : null
+                        }
                       >
                         <AmountStagesEditor
                           stages={incomeStages}
@@ -2499,6 +2820,28 @@ export function NewEntryModal({
                           presets={INCOME_STAGE_PRESETS}
                           onChange={setIncomeStages}
                         />
+                        <div className="grid grid-cols-2 gap-2.5 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800/80">
+                          <div className="block">
+                            <span className="text-[11px] text-zinc-500">起效月份（选填）</span>
+                            <MonthPicker
+                              size="sm"
+                              clearable
+                              value={optStartMonth}
+                              onChange={setOptStartMonth}
+                              className="mt-1 w-full"
+                            />
+                          </div>
+                          <div className="block">
+                            <span className="text-[11px] text-zinc-500">终止月份（选填）</span>
+                            <MonthPicker
+                              size="sm"
+                              clearable
+                              value={optEndMonth}
+                              onChange={setOptEndMonth}
+                              className="mt-1 w-full"
+                            />
+                          </div>
+                        </div>
                       </AdvancedPlanSection>
                     </>
                   )}
@@ -2507,6 +2850,20 @@ export function NewEntryModal({
 
               {kind === 'recurring' && (
                 <div className="space-y-3">
+                  <div>
+                    <div className="mb-1.5 text-zinc-500">支出分类</div>
+                    <Select
+                      size="md"
+                      variant="bordered"
+                      className="w-full"
+                      value={recurringSubKind}
+                      onChange={(v) => setRecurringSubKind(v as RecurringPayload['subKind'])}
+                      options={RECURRING_SUBKIND_OPTIONS.map((o) => ({
+                        value: o.value,
+                        label: o.label,
+                      }))}
+                    />
+                  </div>
                   <div>
                     <div className="mb-1.5 text-zinc-500">扣款周期</div>
                     <SegmentedTabs
@@ -2567,13 +2924,15 @@ export function NewEntryModal({
                   </div>
 
                   <AdvancedPlanSection
-                    title="进阶规划（阶段调价 / 通胀联动 · 可选）"
+                    title="进阶规划（阶段调价 / 通胀联动 / 起止月 · 可选）"
                     badge={
                       recurringStages.length > 0
                         ? `${recurringStages.length} 阶段`
                         : recurringInf
                           ? '通胀联动'
-                          : null
+                          : optStartMonth || optEndMonth
+                            ? '含起止月'
+                            : null
                     }
                   >
                     <AmountStagesEditor
@@ -2593,6 +2952,28 @@ export function NewEntryModal({
                         <span>每年按通胀 (+2.5%) 自动递增</span>
                       </label>
                     )}
+                    <div className="grid grid-cols-2 gap-2.5 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800/80">
+                      <div className="block">
+                        <span className="text-[11px] text-zinc-500">起效月份（选填）</span>
+                        <MonthPicker
+                          size="sm"
+                          clearable
+                          value={optStartMonth}
+                          onChange={setOptStartMonth}
+                          className="mt-1 w-full"
+                        />
+                      </div>
+                      <div className="block">
+                        <span className="text-[11px] text-zinc-500">终止月份（选填）</span>
+                        <MonthPicker
+                          size="sm"
+                          clearable
+                          value={optEndMonth}
+                          onChange={setOptEndMonth}
+                          className="mt-1 w-full"
+                        />
+                      </div>
+                    </div>
                   </AdvancedPlanSection>
                 </div>
               )}
@@ -2632,6 +3013,26 @@ export function NewEntryModal({
                       />
                     </label>
                   </div>
+                  <div className="grid grid-cols-2 items-center gap-2.5">
+                    <label className="block">
+                      <span className="text-zinc-500">机构 / 信用卡（选填）</span>
+                      <input
+                        type="text"
+                        placeholder="如：招行 / 花呗 / 房贷"
+                        value={liabilityInstitution}
+                        onChange={(e) => setLiabilityInstitution(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                    {amount.trim() && periods.trim() && Number(amount) > 0 && Number(periods) > 0 && (
+                      <div className="rounded-lg bg-rose-50/75 px-3 py-2 text-[11px] tabular-nums text-rose-800 dark:bg-rose-500/15 dark:text-rose-300">
+                        <div className="opacity-75">剩余总待还估算</div>
+                        <div className="font-bold">
+                          {fmtMoney(D(amount).mul(Number(periods)).toFixed(2))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                   <AdvancedPlanSection
                     title="进阶规划（提前还本 / 阶段月供 · 可选）"
                     badge={
@@ -2657,6 +3058,20 @@ export function NewEntryModal({
 
               {kind === 'oneoff' && (
                 <div className="space-y-3">
+                  <div>
+                    <div className="mb-1.5 text-zinc-500">支出分类</div>
+                    <Select
+                      size="md"
+                      variant="bordered"
+                      className="w-full"
+                      value={oneoffSubKind}
+                      onChange={(v) => setOneoffSubKind(v as OneoffPayload['subKind'])}
+                      options={ONEOFF_SUBKIND_OPTIONS.map((o) => ({
+                        value: o.value,
+                        label: o.label,
+                      }))}
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="block">
                       <span className="text-zinc-500">发生日期</span>
@@ -2670,7 +3085,7 @@ export function NewEntryModal({
                         className="mt-1.5 w-full"
                       />
                     </div>
-                    <div className="flex items-end pb-2">
+                    <div className="flex flex-wrap items-end gap-4 pb-2">
                       <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
                         <input
                           type="checkbox"
@@ -2680,16 +3095,39 @@ export function NewEntryModal({
                         />
                         <span>刷卡（下月还）</span>
                       </label>
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100"
+                          checked={oneoffRefundable}
+                          onChange={(e) => setOneoffRefundable(e.target.checked)}
+                        />
+                        <span>可退/报销</span>
+                      </label>
                     </div>
                   </div>
                   {useCreditCard && (
-                    <div className="block">
-                      <span className="text-zinc-500">还卡月份</span>
-                      <MonthPicker
-                        value={repayMonth}
-                        onChange={setRepayMonth}
-                        className="mt-1.5 w-full"
-                      />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="block">
+                        <span className="text-zinc-500">还卡月份</span>
+                        <MonthPicker
+                          value={repayMonth}
+                          onChange={setRepayMonth}
+                          className="mt-1.5 w-full"
+                        />
+                      </div>
+                      <label className="block">
+                        <span className="text-zinc-500">还卡日</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={31}
+                          value={repayDay}
+                          onChange={(e) => setRepayDay(e.target.value)}
+                          className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
                     </div>
                   )}
                   <AdvancedPlanSection
@@ -2708,8 +3146,62 @@ export function NewEntryModal({
                 </div>
               )}
 
-              {kind === 'financing' && (
+              {kind === 'financing' && (() => {
+                const previewMp =
+                  amount.trim() && periods.trim() && Number(amount) > 0 && Number(periods) > 0
+                    ? computeFinancingMonthlyPayment({
+                        principal: amount.trim(),
+                        periods: Number(periods),
+                        repaymentMethod: finMethod,
+                        annualInterestRate: finMonthlyOverride.trim()
+                          ? null
+                          : finApr.trim() === ''
+                            ? '0'
+                            : finApr.trim(),
+                        monthlyPaymentOverride: finMonthlyOverride.trim() || null,
+                        drawdownDate: date,
+                        firstPaymentMonth: startMonth,
+                        paymentDayOfMonth: Number(dayOfMonth) || paydayDay,
+                        earlySettlement: { mode: 'linear_principal_waive_interest', penaltyRate: '0' },
+                      })
+                    : null;
+                return (
                 <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="text-zinc-500">年化利率 APR (%)</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.1"
+                        placeholder="0 表示免息，如 4.5"
+                        value={finApr}
+                        onChange={(e) => {
+                          setFinApr(e.target.value);
+                          if (e.target.value) setFinMonthlyOverride('');
+                        }}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                    <div>
+                      <div className="mb-1.5 text-zinc-500">还款方式</div>
+                      <Select
+                        size="md"
+                        variant="bordered"
+                        className="w-full"
+                        value={finMethod}
+                        onChange={(v) =>
+                          setFinMethod(v as 'equal_installment' | 'equal_principal' | 'interest_only')
+                        }
+                        options={[
+                          { value: 'equal_installment', label: '等额本息' },
+                          { value: 'equal_principal', label: '等额本金' },
+                          { value: 'interest_only', label: '先息后本' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-3 gap-2.5">
                     <div className="block">
                       <span className="text-zinc-500">提款日期</span>
@@ -2730,6 +3222,21 @@ export function NewEntryModal({
                         className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
                       />
                     </label>
+                    <label className="block">
+                      <span className="text-zinc-500">每月还款日</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={31}
+                        value={dayOfMonth}
+                        onChange={(e) => setDayOfMonth(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
                     <div className="block">
                       <span className="text-zinc-500">首期还款月</span>
                       <MonthPicker
@@ -2738,41 +3245,40 @@ export function NewEntryModal({
                         className="mt-1.5 w-full"
                       />
                     </div>
+                    <label className="block">
+                      <span className="text-zinc-500">手动月供覆写（选填）</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        placeholder="留空按 APR 算"
+                        value={finMonthlyOverride}
+                        onChange={(e) => setFinMonthlyOverride(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
                   </div>
 
+                  {previewMp && (
+                    <div className="flex items-center justify-between rounded-lg bg-indigo-50/75 px-3 py-2 text-[11px] tabular-nums text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      <span>预计月供</span>
+                      <span className="font-bold">{`${fmtMoney(previewMp.toFixed(2))}/月`}</span>
+                    </div>
+                  )}
+
                   <AdvancedPlanSection
-                    title="进阶规划（还款方式 / 年化利率 / 提前结清 · 可选）"
-                    badge={finSettleMonth ? `${finSettleMonth} 结清` : finMethod !== 'equal_installment' ? '自定义方式' : null}
+                    title="进阶规划（免息期 / 提前结清 / 违约金 · 可选）"
+                    badge={
+                      finSettleMonth
+                        ? `${finSettleMonth} 结清`
+                        : finFreeMonths
+                          ? `免息${finFreeMonths}期`
+                          : null
+                    }
                   >
-                    <Select
-                      size="sm"
-                      variant="bordered"
-                      className="w-full"
-                      value={finMethod}
-                      onChange={(v) =>
-                        setFinMethod(v as 'equal_installment' | 'equal_principal' | 'interest_only')
-                      }
-                      options={[
-                        { value: 'equal_installment', label: '等额本息（每期月供固定）' },
-                        { value: 'equal_principal', label: '等额本金（月供逐月递减）' },
-                        { value: 'interest_only', label: '先息后本（末期还本）' },
-                      ]}
-                    />
                     <div className="grid grid-cols-2 gap-2.5">
                       <label className="block">
-                        <span className="text-[11px] text-zinc-500">年化利率 APR (%)</span>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          step="0.1"
-                          placeholder="如 4.5"
-                          value={finApr}
-                          onChange={(e) => setFinApr(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-[11px] text-zinc-500">免息月数</span>
+                        <span className="text-[11px] text-zinc-500">前期免息月数</span>
                         <input
                           type="number"
                           inputMode="numeric"
@@ -2780,6 +3286,19 @@ export function NewEntryModal({
                           placeholder="0"
                           value={finFreeMonths}
                           onChange={(e) => setFinFreeMonths(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11px] text-zinc-500">提前结清违约金 (%)</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.1"
+                          min={0}
+                          placeholder="0"
+                          value={finPenaltyPct}
+                          onChange={(e) => setFinPenaltyPct(e.target.value)}
                           className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
                         />
                       </label>
@@ -2796,10 +3315,44 @@ export function NewEntryModal({
                     </div>
                   </AdvancedPlanSection>
                 </div>
-              )}
+                );
+              })()}
 
               {kind === 'investment' && (
                 <div className="space-y-3">
+                  <div>
+                    <div className="mb-1.5 text-zinc-500">资产归属（自动联动曲线）</div>
+                    <SegmentedTabs
+                      variant="grid"
+                      value={invCategory}
+                      onChange={(cat) => {
+                        setInvCategory(cat);
+                        if (cat === 'pension' && invRate === '8') setInvRate('4');
+                        else if (cat === 'provident_fund' && invRate === '8') setInvRate('1.5');
+                        else if (cat === 'general' && (invRate === '4' || invRate === '1.5')) setInvRate('8');
+                      }}
+                      items={[
+                        {
+                          id: 'general',
+                          label: '普通定投',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                        {
+                          id: 'pension',
+                          label: '养老保险',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-sky-700 dark:text-sky-300',
+                        },
+                        {
+                          id: 'provident_fund',
+                          label: '公积金储备',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-indigo-700 dark:text-indigo-300',
+                        },
+                      ]}
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <div className="mb-1.5 text-zinc-500">投入周期</div>

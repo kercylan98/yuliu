@@ -1,6 +1,10 @@
 import { D, Decimal, toMoney2 } from './decimal.js';
-import { computeFinancingMonthlyPayment, getEffectiveRecurringAmount } from './engine.js';
-import { runMonteCarloAndStressTest } from './decisions.js';
+import {
+  computeFinancingMonthlyPayment,
+  getEffectiveRecurringAmount,
+  resolveInvestmentCategory,
+} from './engine.js';
+import { runMonteCarloAndStressTest, type MonteCarloPoint } from './decisions.js';
 import { computeAutoKillLine } from './rescue.js';
 import type {
   Entry,
@@ -250,6 +254,9 @@ export function seedRetirementInputFromLedger(
   let monthlyLiving = new Decimal(0);
   let monthlyDca = new Decimal(0);
   let weightedReturnNum = new Decimal(0);
+  let pensionInitial = new Decimal(0);
+  let pensionMonthly = new Decimal(0);
+  let hasPensionEntries = false;
 
   for (const e of entries) {
     if (!e.isActive) continue;
@@ -267,12 +274,30 @@ export function seedRetirementInputFromLedger(
       else if (p.frequency === 'yearly') monthlyLiving = monthlyLiving.plus(eff.div(12));
     } else if (e.kind === 'investment') {
       const p = e.payload as InvestmentPayload;
-      initialInv = initialInv.plus(D(p.initialPrincipal || '0'));
+      const cat = resolveInvestmentCategory(e.name, p);
+      const initVal = D(p.initialPrincipal || '0');
       const amt = D(p.amount || '0');
       const mAmt = p.frequency === 'yearly' ? amt.div(12) : amt;
-      monthlyDca = monthlyDca.plus(mAmt);
-      const r = p.returnRatePeriod === 'monthly' ? D(p.returnRate || '0').mul(12) : D(p.returnRate || '0');
-      weightedReturnNum = weightedReturnNum.plus(mAmt.mul(r));
+      if (cat === 'pension') {
+        hasPensionEntries = true;
+        pensionInitial = pensionInitial.plus(initVal);
+        pensionMonthly = pensionMonthly.plus(mAmt);
+      } else {
+        initialInv = initialInv.plus(initVal);
+        monthlyDca = monthlyDca.plus(mAmt);
+        const r =
+          p.returnRatePeriod === 'monthly'
+            ? D(p.returnRate || '0').mul(12)
+            : D(p.returnRate || '0');
+        weightedReturnNum = weightedReturnNum.plus(mAmt.mul(r));
+      }
+    }
+  }
+
+  if (hasPensionEntries) {
+    base.cnPersonalAccountNow = pensionInitial.toFixed(0);
+    if (pensionMonthly.gt(0)) {
+      base.cnMonthlyPersonalContrib = pensionMonthly.toFixed(0);
     }
   }
 
@@ -341,6 +366,10 @@ export interface LedgerGlobalSnapshot {
   runwayDays: number;
   grade: 'S' | 'A' | 'B' | 'C' | 'D';
   healthScore: number;
+  stressSeries: MonteCarloPoint[];
+  stressGoalSuccessRatePct: number | null;
+  hasPensionEntries: boolean;
+  hasProvidentEntries: boolean;
   retirement: RetirementPlanReport;
 }
 
@@ -390,6 +419,18 @@ export function computeLedgerGlobalSnapshot(
 
   const retireInput = seedRetirementInputFromLedger(ledger, prePeriod, entries);
   const retirement = evaluateRetirementPlan(retireInput);
+  const hasPensionEntries = entries.some(
+    (e) =>
+      e.isActive &&
+      e.kind === 'investment' &&
+      resolveInvestmentCategory(e.name, e.payload as InvestmentPayload) === 'pension',
+  );
+  const hasProvidentEntries = entries.some(
+    (e) =>
+      e.isActive &&
+      e.kind === 'investment' &&
+      resolveInvestmentCategory(e.name, e.payload as InvestmentPayload) === 'provident_fund',
+  );
 
   return {
     killLineAmount: autoKill.killLineAmount,
@@ -397,6 +438,10 @@ export function computeLedgerGlobalSnapshot(
     runwayDays,
     grade: stress.grade,
     healthScore: stress.score,
+    stressSeries: stress.monteCarlo.series,
+    stressGoalSuccessRatePct: stress.monteCarlo.goalSuccessRatePct,
+    hasPensionEntries,
+    hasProvidentEntries,
     retirement,
   };
 }

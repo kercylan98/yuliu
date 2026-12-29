@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createSeedBundle,
+  calculateCashflow,
+  computeLedgerGlobalSnapshot,
   createDefaultRetirementInput,
   evaluateRetirementPlan,
   getCnDivisorMonths,
+  seedRetirementInputFromLedger,
+  type Entry,
 } from '../index.js';
 
 describe('Retirement & Early-FIRE Planning Engine', () => {
@@ -90,5 +95,54 @@ describe('Retirement & Early-FIRE Planning Engine', () => {
     expect(getCnDivisorMonths(60)).toBe(139);
     expect(getCnDivisorMonths(63)).toBe(117);
     expect(getCnDivisorMonths(65)).toBe(101);
+  });
+
+  it('tracks ledger pension entries on MonthlyView and auto-feeds global retirement snapshot', () => {
+    const seed = createSeedBundle();
+    const pensionEntry: Entry = {
+      id: 'ent-pension-1',
+      ledgerId: seed.ledger.id,
+      code: 'inv_pension',
+      kind: 'investment',
+      name: '职工社保与个人养老金',
+      source: '社保中心',
+      isActive: true,
+      confirmedStatus: 'confirmed',
+      effectiveDate: null,
+      endDate: null,
+      notes: '',
+      sortOrder: 99,
+      payload: {
+        assetCategory: 'pension',
+        amount: '1000',
+        frequency: 'monthly',
+        dayOfMonth: 15,
+        initialPrincipal: '48000',
+        returnRate: '4',
+        returnRatePeriod: 'annual',
+      },
+      createdAt: seed.ledger.createdAt,
+      updatedAt: seed.ledger.updatedAt,
+    };
+    const entries = [...seed.entries, pensionEntry];
+    const calc = calculateCashflow(seed.ledger, seed.prePeriod, entries);
+    expect(calc.summary.investmentSummary?.hasPensionEntries).toBe(true);
+    expect(Number(calc.summary.investmentSummary?.totalPensionEndingBalance)).toBeGreaterThan(48000);
+    expect(Number(calc.monthlyViews[calc.monthlyViews.length - 1].endingPensionBalance)).toBeGreaterThan(48000);
+
+    const seeded = seedRetirementInputFromLedger(seed.ledger, seed.prePeriod, entries);
+    expect(seeded.cnPersonalAccountNow).toBe('48000');
+    expect(seeded.cnMonthlyPersonalContrib).toBe('1000');
+
+    const snap = computeLedgerGlobalSnapshot(
+      seed.ledger,
+      seed.prePeriod,
+      entries,
+      calc.monthlyViews,
+      calc.summary.globalMinBalance,
+      calc.summary.firstNegativeDate,
+    );
+    expect(snap.hasPensionEntries).toBe(true);
+    expect(snap.stressSeries.length).toBe(calc.monthlyViews.length);
   });
 });

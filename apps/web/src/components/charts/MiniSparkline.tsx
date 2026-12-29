@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { toChartNumber, type MonthlyView } from '@yuliu/shared';
+import { toChartNumber, type MonteCarloPoint, type MonthlyView } from '@yuliu/shared';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
 import { isTouchLikeViewport } from '../../lib/mobileCompat.js';
 import { usePreferences } from '../../lib/preferences.js';
@@ -23,6 +23,8 @@ export function MiniSparkline({
   killLineFloor = '0',
   unexpectedOverlayViews = null,
   ownPoolOverlayViews = null,
+  whatIfOverlayViews = null,
+  stressBandSeries = null,
   height = 196,
   onSelectPeriod,
 }: {
@@ -31,6 +33,8 @@ export function MiniSparkline({
   killLineFloor?: string;
   unexpectedOverlayViews?: MonthlyView[] | null;
   ownPoolOverlayViews?: MonthlyView[] | null;
+  whatIfOverlayViews?: MonthlyView[] | null;
+  stressBandSeries?: MonteCarloPoint[] | null;
   height?: number;
   onSelectPeriod?: (mv: MonthlyView) => void;
 }) {
@@ -50,6 +54,15 @@ export function MiniSparkline({
     ownPool: ownPoolOverlayViews?.[idx]
       ? toChartNumber(ownPoolOverlayViews[idx].closingBalance)
       : null,
+    whatIf: whatIfOverlayViews?.[idx]
+      ? toChartNumber(whatIfOverlayViews[idx].closingBalance)
+      : null,
+    stressBand: stressBandSeries?.[idx]
+      ? ([
+          Math.min(stressBandSeries[idx].p10NetWorth, stressBandSeries[idx].p90NetWorth),
+          Math.max(stressBandSeries[idx].p10NetWorth, stressBandSeries[idx].p90NetWorth),
+        ] as [number, number])
+      : null,
     raw: mv,
   }));
 
@@ -62,6 +75,8 @@ export function MiniSparkline({
     allVals.push(d.closing);
     if (d.unexpected !== null) allVals.push(d.unexpected);
     if (d.ownPool !== null) allVals.push(d.ownPool);
+    if (d.whatIf !== null) allVals.push(d.whatIf);
+    if (d.stressBand !== null) allVals.push(d.stressBand[0], d.stressBand[1]);
   }
   const minY = Math.min(...allVals);
   const maxY = Math.max(...allVals, killVal + 1000, reserve + 1000);
@@ -77,6 +92,7 @@ export function MiniSparkline({
   const roseStroke = isDark ? '#FB7185' : '#DC2626';
   const amberStroke = isDark ? '#FBBF24' : '#D97706';
   const violetStroke = isDark ? '#A78BFA' : '#7C3AED';
+  const skyStroke = isDark ? '#38BDF8' : '#0284C7';
   const axisColor = isDark ? '#71717A' : '#A1A1AA';
   const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';
 
@@ -236,6 +252,19 @@ export function MiniSparkline({
               fontWeight: 700,
             }}
           />
+          {stressBandSeries && stressBandSeries.length > 0 && (
+            <Area
+              type="monotone"
+              dataKey="stressBand"
+              fill={violetStroke}
+              fillOpacity={isDark ? 0.16 : 0.12}
+              stroke={violetStroke}
+              strokeOpacity={0.35}
+              strokeDasharray="3 3"
+              strokeWidth={1}
+              isAnimationActive={false}
+            />
+          )}
           <Area
             type="monotone"
             dataKey="closing"
@@ -263,6 +292,17 @@ export function MiniSparkline({
               stroke={violetStroke}
               strokeWidth={1.7}
               strokeDasharray="4 3"
+              dot={false}
+              isAnimationActive={false}
+            />
+          )}
+          {whatIfOverlayViews && whatIfOverlayViews.length > 0 && (
+            <Line
+              type="monotone"
+              dataKey="whatIf"
+              stroke={skyStroke}
+              strokeWidth={2}
+              strokeDasharray="5 3"
               dot={false}
               isAnimationActive={false}
             />

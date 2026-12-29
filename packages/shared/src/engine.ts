@@ -513,6 +513,16 @@ export function getEffectiveRecurringAmount(payload: RecurringPayload): Decimal 
  * Exact Decimal compound conversion between monthly and annualized return rates.
  * Input `returnRate` is a percentage string (e.g. '8' for 8% annual or '0.65' for 0.65% monthly).
  */
+export function resolveInvestmentCategory(
+  name: string,
+  payload?: Partial<InvestmentPayload> | null,
+): 'general' | 'pension' | 'provident_fund' {
+  if (payload?.assetCategory) return payload.assetCategory;
+  if (/养老|社保|退休金|年金|pension/i.test(name)) return 'pension';
+  if (/公积金|provident|housing\s*fund/i.test(name)) return 'provident_fund';
+  return 'general';
+}
+
 export function computeInvestmentRates(
   returnRate: string | number | null | undefined,
   period: 'annual' | 'monthly',
@@ -771,6 +781,7 @@ export function calculateCashflow(
   interface InvestmentTracker {
     entry: Entry;
     payload: InvestmentPayload;
+    assetCategory: 'general' | 'pension' | 'provident_fund';
     monthlyRate: Decimal;
     effectiveMonthlyRatePct: string;
     effectiveAnnualRatePct: string;
@@ -795,9 +806,11 @@ export function calculateCashflow(
           ? D(p.targetAmount)
           : null;
       const alreadyReached = targetAmt !== null && initP.gte(targetAmt);
+      const assetCategory = resolveInvestmentCategory(entry.name, p);
       return {
         entry,
         payload: p,
+        assetCategory,
         monthlyRate: rates.monthlyRate,
         effectiveMonthlyRatePct: rates.effectiveMonthlyRatePct,
         effectiveAnnualRatePct: rates.effectiveAnnualRatePct,
@@ -826,13 +839,22 @@ export function calculateCashflow(
   const getInvestmentTotals = () => {
     let principal = new Decimal(0);
     let balance = new Decimal(0);
+    let pensionBalance = new Decimal(0);
+    let providentBalance = new Decimal(0);
     for (const tr of investmentTrackers) {
       principal = principal.plus(tr.initialPrincipal).plus(tr.totalContributed);
       balance = balance.plus(tr.balance);
+      if (tr.assetCategory === 'pension') {
+        pensionBalance = pensionBalance.plus(tr.balance);
+      } else if (tr.assetCategory === 'provident_fund') {
+        providentBalance = providentBalance.plus(tr.balance);
+      }
     }
     return {
       principal,
       balance,
+      pensionBalance,
+      providentBalance,
       gain: balance.minus(principal),
     };
   };
@@ -1215,6 +1237,8 @@ export function calculateCashflow(
         return {
           endingInvestmentPrincipal: toExactStr(inv.principal),
           endingInvestmentBalance: toExactStr(inv.balance),
+          endingPensionBalance: toExactStr(inv.pensionBalance),
+          endingProvidentFundBalance: toExactStr(inv.providentBalance),
           endingInvestmentGain: toExactStr(inv.gain),
           endingTotalAssets: toExactStr(totalAssets),
           endingNetWorth: toExactStr(totalAssets.minus(runningDebt)),
@@ -2122,6 +2146,8 @@ export function calculateCashflow(
       endingFinancingDebt: toExactStr(runningDebt),
       endingInvestmentPrincipal: toExactStr(monthInvTotals.principal),
       endingInvestmentBalance: toExactStr(monthInvTotals.balance),
+      endingPensionBalance: toExactStr(monthInvTotals.pensionBalance),
+      endingProvidentFundBalance: toExactStr(monthInvTotals.providentBalance),
       endingInvestmentGain: toExactStr(monthInvTotals.gain),
       endingTotalAssets: toExactStr(closing.plus(monthInvTotals.balance)),
       endingNetWorth: toExactStr(closing.plus(monthInvTotals.balance).minus(runningDebt)),
@@ -2316,6 +2342,7 @@ export function calculateCashflow(
       entryId: tr.entry.id,
       entryCode: tr.entry.code,
       name: tr.entry.name,
+      assetCategory: tr.assetCategory,
       frequency: tr.payload.frequency,
       contributionAmount: toExactStr(D(tr.payload.amount)),
       initialPrincipal: toExactStr(tr.initialPrincipal),
@@ -2350,8 +2377,12 @@ export function calculateCashflow(
     new Decimal(0),
   );
   const totalPausedAll = investmentTrackers.reduce((s, tr) => s + tr.pausedCount, 0);
+  const hasPensionEntries = investmentTrackers.some((tr) => tr.assetCategory === 'pension');
   const investmentSummary: InvestmentPortfolioSummary = {
     hasInvestments: investmentTrackers.length > 0,
+    hasPensionEntries,
+    totalPensionEndingBalance: toExactStr(finalInvTotals.pensionBalance),
+    totalProvidentEndingBalance: toExactStr(finalInvTotals.providentBalance),
     totalInitialPrincipal: toExactStr(totalInitPrincipal),
     totalContributed: toExactStr(totalContributedAll),
     totalPrincipal: toExactStr(finalInvTotals.principal),

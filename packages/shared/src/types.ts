@@ -363,7 +363,11 @@ export interface FinancingPayload {
   earlySettlement: EarlySettlementTerms;
 }
 
+export type InvestmentAssetCategory = 'general' | 'pension' | 'provident_fund';
+
 export interface InvestmentPayload {
+  /** Asset category so pension/social security & housing fund natively integrate into the ledger & chart */
+  assetCategory?: InvestmentAssetCategory;
   /** Contribution per cycle (monthly or yearly) */
   amount: string | null;
   /** Contribution cadence: every month or once per year */
@@ -544,6 +548,10 @@ export interface MonthlyView {
   endingInvestmentPrincipal?: string;
   /** Compounded market value of all active investments at period end */
   endingInvestmentBalance?: string;
+  /** Compounded market value of pension/social-security investment entries at period end */
+  endingPensionBalance?: string;
+  /** Compounded market value of housing/provident fund investment entries at period end */
+  endingProvidentFundBalance?: string;
   /** Cumulative investment gain (balance - principal) at period end */
   endingInvestmentGain?: string;
   /** Total assets = cash + investments */
@@ -638,6 +646,7 @@ export interface InvestmentPlanSummary {
   entryId: string;
   entryCode: string;
   name: string;
+  assetCategory?: InvestmentAssetCategory;
   frequency: 'monthly' | 'yearly';
   contributionAmount: string;
   initialPrincipal: string;
@@ -666,6 +675,9 @@ export interface InvestmentPlanSummary {
 
 export interface InvestmentPortfolioSummary {
   hasInvestments: boolean;
+  hasPensionEntries?: boolean;
+  totalPensionEndingBalance?: string;
+  totalProvidentEndingBalance?: string;
   totalInitialPrincipal: string;
   totalContributed: string;
   totalPrincipal: string;
