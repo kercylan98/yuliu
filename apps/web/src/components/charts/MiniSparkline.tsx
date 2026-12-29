@@ -163,6 +163,14 @@ export function MiniSparkline({
                       {fmtMoney(row.closing)}
                     </span>
                   </div>
+                  {toChartNumber(row.raw.minIntradayBalance) < row.closing - 0.5 && (
+                    <div className="flex justify-between gap-3 text-amber-700 dark:text-amber-300">
+                      <span>{`盘中最低 (${row.raw.minIntradayDate.slice(5)})`}</span>
+                      <span className="font-semibold">
+                        {fmtMoney(row.raw.minIntradayBalance)}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between gap-3">
                     <span className="text-zinc-400">距斩杀线</span>
                     <span

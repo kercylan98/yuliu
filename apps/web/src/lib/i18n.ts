@@ -5283,9 +5283,59 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     ];
     return out[idx];
   }
+  if ((m = trimmed.match(/^最紧日\s+([\d-]+)[（(]盘中低谷[）)]$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `最緊日 ${dt}（盤中低谷）`,
+      `Tightest ${dt} (Intraday Dip)`,
+      `最逼迫 ${dt}（月中ボトム）`,
+      `최저일 ${dt} (월중 최저)`,
+    ];
+    return out[idx];
+  }
   if ((m = trimmed.match(/^最紧日\s+([\d-]+)$/))) {
     const [, dt] = m;
     const out: Quad = [`最緊日 ${dt}`, `Tightest ${dt}`, `最逼迫 ${dt}`, `최저일 ${dt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^加权账面\s+([^−-]+)\s*[−-]\s*备用金\s+([^·]+)$/))) {
+    const [, cash, res] = m;
+    const out: Quad = [
+      `加權帳面 ${cash.trim()} − 備用金 ${res.trim()}`,
+      `Weighted Cash ${cash.trim()} − Reserve ${res.trim()}`,
+      `加重残高 ${cash.trim()} − 予備費 ${res.trim()}`,
+      `가중 잔액 ${cash.trim()} − 비상금 ${res.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^加权账面\s+([^（(]+)[（(]未设备用金[）)]$/))) {
+    const [, cash] = m;
+    const out: Quad = [
+      `加權帳面 ${cash.trim()}（未設備用金）`,
+      `Weighted cash ${cash.trim()} (no reserve set)`,
+      `加重残高 ${cash.trim()}（予備費未設定）`,
+      `가중 잔액 ${cash.trim()} (비상금 미설정)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^盘中最低\s*[（(]([^）)]+)[）)]$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `盤中最低 (${dt})`,
+      `Intraday Low (${dt})`,
+      `月中最低 (${dt})`,
+      `월중 최저 (${dt})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^悲观\s+([^~]+)\s*~\s*乐观\s+([^·]+)$/))) {
+    const [, pess, opt] = m;
+    const out: Quad = [
+      `悲觀 ${pess.trim()} ~ 樂觀 ${opt.trim()}`,
+      `Pessimistic ${pess.trim()} ~ Optimistic ${opt.trim()}`,
+      `悲観 ${pess.trim()} ~ 楽観 ${opt.trim()}`,
+      `비관 ${pess.trim()} ~ 낙관 ${opt.trim()}`,
+    ];
     return out[idx];
   }
   if ((m = trimmed.match(/^当日账面\s+([^−-]+)\s*[−-]\s*备用金\s+([^·]+)$/))) {

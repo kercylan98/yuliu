@@ -1017,6 +1017,11 @@ export interface ExpectedMonthlyPoint {
   pessimisticClosing: string;
   optimisticAvailable: string;
   pessimisticAvailable: string;
+  /** Weighted expected lowest intraday cash balance within this period (catches pre-payday dips!) */
+  expectedMinIntraday?: string;
+  optimisticMinIntraday?: string;
+  pessimisticMinIntraday?: string;
+  minIntradayDate?: string;
 }
 
 export interface ProbabilityBranchReport {

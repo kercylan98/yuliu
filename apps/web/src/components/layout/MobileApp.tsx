@@ -486,6 +486,7 @@ export function MobileApp({
         totalOutflow: d(mv.totalOutflow),
         ownNetCashflow: d(mv.ownNetCashflow),
         closingBalance: d(mv.closingBalance),
+        minIntradayBalance: d(mv.minIntradayBalance),
         availableBuffer: d(mv.availableBuffer),
         endingInvestmentPrincipal: d(mv.endingInvestmentPrincipal),
         endingInvestmentBalance: d(mv.endingInvestmentBalance),
@@ -502,6 +503,14 @@ export function MobileApp({
   const displayMin = probabilityReport.hasBranches
     ? probabilityReport.expectedMinAvailableBuffer
     : summary.globalMinAvailableBuffer;
+  const mobileDisplayMinBalance = probabilityReport.hasBranches
+    ? D(displayMin).plus(D(summary.reserveAmount)).toFixed(2)
+    : summary.globalMinBalance;
+  const mobileMinMv = monthlyViews[summary.globalMinPeriodIndex] ?? null;
+  const mobileMinIsIntradayDip = Boolean(
+    mobileMinMv &&
+      D(mobileMinMv.minIntradayBalance).lt(D(mobileMinMv.closingBalance).minus('0.5')),
+  );
   const isBufferSafe = D(displayMin).gte(0);
   const mobileAutoKill = useMemo(
     () => computeAutoKillLine(entries, monthlyViews, ledger.liquidityPool),
@@ -1147,7 +1156,9 @@ export function MobileApp({
                 <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-zinc-200 tabular-nums">
                   {probabilityReport.hasBranches
                     ? `达标 ${probabilityReport.safeProbabilityPct}% · ${summary.globalMinDate}`
-                    : `最紧日 ${summary.globalMinDate}`}
+                    : mobileMinIsIntradayDip
+                      ? `最紧日 ${summary.globalMinDate}（盘中低谷）`
+                      : `最紧日 ${summary.globalMinDate}`}
                 </span>
               </div>
 
@@ -1164,8 +1175,12 @@ export function MobileApp({
               <div className="mt-1.5 space-y-0.5 text-xs text-zinc-400 tabular-nums">
                 <div>
                   {D(summary.reserveAmount).gt(0)
-                    ? `当日账面 ${fmtMoney(summary.globalMinBalance)} − 备用金 ${fmtMoney(summary.reserveAmount)}`
-                    : `当日账面最低 ${fmtMoney(summary.globalMinBalance)}（未设备用金）`}
+                    ? probabilityReport.hasBranches
+                      ? `加权账面 ${fmtMoney(mobileDisplayMinBalance)} − 备用金 ${fmtMoney(summary.reserveAmount)}`
+                      : `当日账面 ${fmtMoney(mobileDisplayMinBalance)} − 备用金 ${fmtMoney(summary.reserveAmount)}`
+                    : probabilityReport.hasBranches
+                      ? `加权账面 ${fmtMoney(mobileDisplayMinBalance)}（未设备用金）`
+                      : `当日账面最低 ${fmtMoney(mobileDisplayMinBalance)}（未设备用金）`}
                 </div>
                 {probabilityReport.hasBranches && (
                   <div>

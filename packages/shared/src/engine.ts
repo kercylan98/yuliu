@@ -4030,6 +4030,10 @@ export function calculateProbabilityBranches(
       pessimisticClosing: mv.closingBalance,
       optimisticAvailable: mv.availableBuffer,
       pessimisticAvailable: mv.availableBuffer,
+      expectedMinIntraday: mv.minIntradayBalance,
+      optimisticMinIntraday: mv.minIntradayBalance,
+      pessimisticMinIntraday: mv.minIntradayBalance,
+      minIntradayDate: mv.minIntradayDate,
     }));
 
     return {
@@ -4090,6 +4094,10 @@ export function calculateProbabilityBranches(
   let periodPessClosing: Decimal[] = [];
   let periodOptAvail: Decimal[] = [];
   let periodPessAvail: Decimal[] = [];
+  let periodExpMinIntraday: Decimal[] = [];
+  let periodOptMinIntraday: Decimal[] = [];
+  let periodPessMinIntraday: Decimal[] = [];
+  let periodMinIntradayDate: string[] = [];
 
   for (let mask = 0; mask < totalMasks; mask++) {
     let branchProb = new Decimal(1);
@@ -4156,17 +4164,28 @@ export function calculateProbabilityBranches(
       periodPessClosing = periodMeta.map(() => new Decimal(Infinity));
       periodOptAvail = periodMeta.map(() => new Decimal(-Infinity));
       periodPessAvail = periodMeta.map(() => new Decimal(Infinity));
+      periodExpMinIntraday = periodMeta.map(() => new Decimal(0));
+      periodOptMinIntraday = periodMeta.map(() => new Decimal(-Infinity));
+      periodPessMinIntraday = periodMeta.map(() => new Decimal(Infinity));
+      periodMinIntradayDate = calc.monthlyViews.map((mv) => mv.minIntradayDate);
     }
 
     calc.monthlyViews.forEach((mv, idx) => {
       const c = D(mv.closingBalance);
       const a = D(mv.availableBuffer);
+      const mi = D(mv.minIntradayBalance);
       periodExpClosing[idx] = periodExpClosing[idx].plus(c.mul(branchProb));
       periodExpAvail[idx] = periodExpAvail[idx].plus(a.mul(branchProb));
       if (c.gt(periodOptClosing[idx])) periodOptClosing[idx] = c;
       if (c.lt(periodPessClosing[idx])) periodPessClosing[idx] = c;
       if (a.gt(periodOptAvail[idx])) periodOptAvail[idx] = a;
       if (a.lt(periodPessAvail[idx])) periodPessAvail[idx] = a;
+      periodExpMinIntraday[idx] = periodExpMinIntraday[idx].plus(mi.mul(branchProb));
+      if (mi.gt(periodOptMinIntraday[idx])) periodOptMinIntraday[idx] = mi;
+      if (mi.lt(periodPessMinIntraday[idx])) {
+        periodPessMinIntraday[idx] = mi;
+        periodMinIntradayDate[idx] = mv.minIntradayDate;
+      }
     });
 
     branches.push({
@@ -4262,6 +4281,10 @@ export function calculateProbabilityBranches(
     pessimisticClosing: toExactStr(periodPessClosing[idx]),
     optimisticAvailable: toExactStr(periodOptAvail[idx]),
     pessimisticAvailable: toExactStr(periodPessAvail[idx]),
+    expectedMinIntraday: toExactStr(periodExpMinIntraday[idx]),
+    optimisticMinIntraday: toExactStr(periodOptMinIntraday[idx]),
+    pessimisticMinIntraday: toExactStr(periodPessMinIntraday[idx]),
+    minIntradayDate: periodMinIntradayDate[idx],
   }));
 
   return {

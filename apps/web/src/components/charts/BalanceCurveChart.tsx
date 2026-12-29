@@ -52,6 +52,10 @@ interface ChartPoint {
   expectedClosing: number;
   optimisticClosing: number;
   pessimisticClosing: number;
+  expectedMinIntraday: number | null;
+  optimisticMinIntraday: number | null;
+  pessimisticMinIntraday: number | null;
+  minIntradayDate: string;
   /** Recharts 2.15 native range band [pessimistic, optimistic] (works cleanly across zero) */
   fanRange: [number, number];
   selectedBranchClosing: number | null;
@@ -112,6 +116,9 @@ export function BalanceCurveChart({
     const expC = pm ? toChartNumber(pm.expectedClosing) : closing;
     const optC = pm ? toChartNumber(pm.optimisticClosing) : closing;
     const pessC = pm ? toChartNumber(pm.pessimisticClosing) : closing;
+    const expMi = pm?.expectedMinIntraday !== undefined ? toChartNumber(pm.expectedMinIntraday) : null;
+    const optMi = pm?.optimisticMinIntraday !== undefined ? toChartNumber(pm.optimisticMinIntraday) : null;
+    const pessMi = pm?.pessimisticMinIntraday !== undefined ? toChartNumber(pm.pessimisticMinIntraday) : null;
 
     return {
       idx: mv.periodIndex,
@@ -123,6 +130,10 @@ export function BalanceCurveChart({
       expectedClosing: expC,
       optimisticClosing: optC,
       pessimisticClosing: pessC,
+      expectedMinIntraday: expMi,
+      optimisticMinIntraday: optMi,
+      pessimisticMinIntraday: pessMi,
+      minIntradayDate: pm?.minIntradayDate ?? mv.minIntradayDate,
       fanRange: [Math.min(pessC, optC), Math.max(pessC, optC)],
       selectedBranchClosing: highlightedBranch
         ? toChartNumber(highlightedBranch.monthlyClosings[i] ?? mv.closingBalance)
@@ -326,6 +337,7 @@ export function BalanceCurveChart({
                   <div className="mt-2 space-y-1.5 tabular-nums">
                     {hasBranches ? (
                       <>
+                        <div className="text-[10px] font-medium text-zinc-400">月末余额</div>
                         <div className="flex justify-between">
                           <span className="text-teal-700 dark:text-teal-400">
                             {isDecisionOnly ? '最优方案' : '乐观分支'}
@@ -350,6 +362,30 @@ export function BalanceCurveChart({
                             {fmtMoney(pt.pessimisticClosing)}
                           </span>
                         </div>
+                        {pt.expectedMinIntraday !== null &&
+                          pt.expectedMinIntraday < pt.expectedClosing - 0.5 && (
+                            <div className="mt-1 space-y-0.5 rounded-lg bg-amber-50/80 px-2 py-1.5 text-[11px] dark:bg-amber-500/12">
+                              <div className="flex justify-between gap-2 text-amber-800 dark:text-amber-300">
+                                <span>{`盘中最低 (${pt.minIntradayDate.slice(5)})`}</span>
+                                <span className="font-bold">
+                                  {fmtMoney(
+                                    isDecisionOnly && pt.pessimisticMinIntraday !== null
+                                      ? pt.pessimisticMinIntraday
+                                      : pt.expectedMinIntraday,
+                                  )}
+                                </span>
+                              </div>
+                              {!isDecisionOnly &&
+                                pt.pessimisticMinIntraday !== null &&
+                                pt.optimisticMinIntraday !== null &&
+                                Math.abs(pt.optimisticMinIntraday - pt.pessimisticMinIntraday) >
+                                  0.5 && (
+                                  <div className="text-[10px] text-amber-700/80 dark:text-amber-300/80">
+                                    {`悲观 ${fmtMoney(pt.pessimisticMinIntraday)} ~ 乐观 ${fmtMoney(pt.optimisticMinIntraday)}`}
+                                  </div>
+                                )}
+                            </div>
+                          )}
                         {pt.selectedBranchClosing !== null && highlightedBranch && (
                           <div className="mt-1 flex justify-between border-t border-zinc-100 pt-1.5 dark:border-zinc-800">
                             <span className="truncate pr-2 text-indigo-600 dark:text-indigo-400">
@@ -371,6 +407,14 @@ export function BalanceCurveChart({
                             {fmtMoney(mv.closingBalance)}
                           </span>
                         </div>
+                        {toChartNumber(mv.minIntradayBalance) < pt.closing - 0.5 && (
+                          <div className="flex justify-between text-amber-700 dark:text-amber-300">
+                            <span>{`盘中最低 (${mv.minIntradayDate.slice(5)})`}</span>
+                            <span className="font-semibold">
+                              {fmtMoney(mv.minIntradayBalance)}
+                            </span>
+                          </div>
+                        )}
                         <div className="flex justify-between">
                           <span className="text-zinc-400">可花余额</span>
                           <span

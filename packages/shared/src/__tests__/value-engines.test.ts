@@ -469,6 +469,10 @@ describe('Killer Value Engines (Decisions, Monte Carlo Stress, Quick Parse, CSV 
     expect(seedCalc.summary.turningPoints.length).toBeGreaterThan(0);
     expect(seedCalc.summary.turningPoints.every((tp) => D(tp.releasedAmount).gte(1))).toBe(true);
     expect((seedCalc.summary.milestones ?? []).some((ms) => ms.kind === 'turning_point')).toBe(true);
+    // Regression: calculateProbabilityBranches exposes weighted monthly intraday lows matching individual branches!
+    const seedProb = calculateProbabilityBranches(seed.ledger, seed.prePeriod, seed.entries);
+    expect(seedProb.expectedMonthly.length).toBe(seedCalc.monthlyViews.length);
+    expect(seedProb.expectedMonthly.every((pt) => pt.expectedMinIntraday !== undefined && Boolean(pt.minIntradayDate))).toBe(true);
 
     // Explicit opt-in modes (zero / auto_full_rigid) remain computed accurately
     const zeroKill = computeAutoKillLine(seed.entries, seedCalc.monthlyViews, {

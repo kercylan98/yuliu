@@ -254,6 +254,7 @@ export function OverviewView({
         netCashflow: d(mv.netCashflow),
         ownNetCashflow: d(mv.ownNetCashflow),
         closingBalance: d(mv.closingBalance),
+        minIntradayBalance: d(mv.minIntradayBalance),
         availableBuffer: d(mv.availableBuffer),
         endingFinancingDebt: d(mv.endingFinancingDebt),
         endingInvestmentPrincipal: d(mv.endingInvestmentPrincipal),
@@ -283,6 +284,9 @@ export function OverviewView({
         pessimisticClosing: d(pt.pessimisticClosing),
         optimisticAvailable: d(pt.optimisticAvailable),
         pessimisticAvailable: d(pt.pessimisticAvailable),
+        expectedMinIntraday: pt.expectedMinIntraday ? d(pt.expectedMinIntraday) : undefined,
+        optimisticMinIntraday: pt.optimisticMinIntraday ? d(pt.optimisticMinIntraday) : undefined,
+        pessimisticMinIntraday: pt.pessimisticMinIntraday ? d(pt.pessimisticMinIntraday) : undefined,
       };
     });
     const branches = probabilityReport.branches.map((br) => ({
@@ -423,6 +427,11 @@ export function OverviewView({
       ? probabilityReport.branches.find((b) => b.id === highlightedBranchId) ?? null
       : null;
 
+  const conservativeBranch =
+    isDecisionOnly && probabilityReport.branches.length > 0
+      ? probabilityReport.branches[probabilityReport.branches.length - 1]
+      : null;
+
   const displayMinAvail = highlightedBranch
     ? highlightedBranch.minAvailableBuffer
     : isDecisionOnly
@@ -430,6 +439,28 @@ export function OverviewView({
       : hasBranches
         ? probabilityReport.expectedMinAvailableBuffer
         : summary.globalMinAvailableBuffer;
+
+  const isWeightedHero = hasBranches && !highlightedBranch && !isDecisionOnly;
+  const displayMinBalance = highlightedBranch
+    ? highlightedBranch.minBalance
+    : isDecisionOnly && conservativeBranch
+      ? conservativeBranch.minBalance
+      : isWeightedHero
+        ? D(displayMinAvail).plus(D(summary.reserveAmount)).toFixed(2)
+        : summary.globalMinBalance;
+  const displayMinDate = highlightedBranch
+    ? highlightedBranch.minDate
+    : isDecisionOnly && conservativeBranch
+      ? conservativeBranch.minDate
+      : summary.globalMinDate;
+  const displayMinMv =
+    monthlyViews.find((mv) => mv.startDate <= displayMinDate && displayMinDate <= mv.endDate) ??
+    monthlyViews[summary.globalMinPeriodIndex] ??
+    null;
+  const displayMinIsIntradayDip = Boolean(
+    displayMinMv &&
+      D(displayMinMv.minIntradayBalance).lt(D(displayMinMv.closingBalance).minus('0.5')),
+  );
   const isBufferSafe = D(displayMinAvail).gte(0);
   const autoKill = useMemo(
     () => computeAutoKillLine(entries, monthlyViews, ledger.liquidityPool),
@@ -748,7 +779,7 @@ export function OverviewView({
             <div className="flex flex-col items-start">
             <button
               type="button"
-              onClick={() => onJumpToDate(summary.globalMinDate)}
+              onClick={() => onJumpToDate(displayMinDate)}
               className="-m-2 rounded-xl p-2 text-left transition-colors duration-150 hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.04]"
             >
               <div className="flex items-center gap-2">
@@ -808,16 +839,23 @@ export function OverviewView({
               <div className="mt-2 space-y-1 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span>
-                    最紧日{' '}
-                    <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
-                      {summary.globalMinDate}
-                    </strong>
+                    {displayMinIsIntradayDip
+                      ? `最紧日 ${displayMinDate}（盘中低谷）`
+                      : `最紧日 ${displayMinDate}`}
                   </span>
                   <span className="text-zinc-300 dark:text-zinc-700">·</span>
                   {D(summary.reserveAmount).gt(0) ? (
-                    <span>{`当日账面 ${fmtMoney(summary.globalMinBalance)} − 备用金 ${fmtMoney(summary.reserveAmount)}`}</span>
+                    <span>
+                      {isWeightedHero
+                        ? `加权账面 ${fmtMoney(displayMinBalance)} − 备用金 ${fmtMoney(summary.reserveAmount)}`
+                        : `当日账面 ${fmtMoney(displayMinBalance)} − 备用金 ${fmtMoney(summary.reserveAmount)}`}
+                    </span>
                   ) : (
-                    <span>{`当日账面最低 ${fmtMoney(summary.globalMinBalance)}（未设备用金）`}</span>
+                    <span>
+                      {isWeightedHero
+                        ? `加权账面 ${fmtMoney(displayMinBalance)}（未设备用金）`
+                        : `当日账面最低 ${fmtMoney(displayMinBalance)}（未设备用金）`}
+                    </span>
                   )}
                 </div>
                 {hasBranches && (
