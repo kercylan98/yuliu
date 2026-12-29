@@ -223,29 +223,31 @@ export function computeAutoKillLine(
     basicSurvival = avgRigidOutflow.mul('0.5');
   }
 
-  // 3. Resolve mode (backwards-compatible with explicit customKillLineFloor > 0 when mode omitted)
+  // 3. Resolve mode: default to 'zero' (hard cashflow break ¥0) because all monthly rent/living/debt
+  // bills are already deducted chronologically in day-level cashflow (avoids double-counting current-month survival).
+  // Opt-in 'auto_survival' / 'auto_full_rigid' provide strict "sudden 1-month income loss" stress lines.
   const mode: KillLineMode =
     pool?.killLineMode ??
     (pool?.customKillLineFloor && D(pool.customKillLineFloor).gt(0)
       ? 'custom'
-      : 'auto_survival');
+      : 'zero');
 
   let killVal: Decimal;
   let formulaLabel: string;
   if (mode === 'auto_full_rigid') {
     killVal = avgRigidOutflow;
-    formulaLabel = '1个月全刚性开支（生存+全部月供）';
-  } else if (mode === 'zero') {
-    killVal = new Decimal(0);
-    formulaLabel = '现金归零硬断流线';
-  } else if (mode === 'custom') {
-    killVal = Decimal.max(0, D(pool?.customKillLineFloor || '0'));
-    formulaLabel = '自定义斩杀线阈值';
-  } else {
+    formulaLabel = '断薪 1 个月全刚性垫（生存+全部月供）';
+  } else if (mode === 'auto_survival') {
     killVal = basicSurvival;
     formulaLabel = hasExplicitSurvival
-      ? '1个月基本生存开支（房租+生活费）'
-      : '半个月刚性必付开支';
+      ? '断薪 1 个月基本生存垫（房租+生活费）'
+      : '断薪半个月刚性垫（压测口径）';
+  } else if (mode === 'custom') {
+    killVal = Decimal.max(0, D(pool?.customKillLineFloor || '0'));
+    formulaLabel = '自定义硬底线';
+  } else {
+    killVal = new Decimal(0);
+    formulaLabel = '现金归零硬断流线（当月必付已按日扣除）';
   }
 
   return {

@@ -47,6 +47,7 @@ import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { DatePicker, MonthPicker } from '../common/DatePicker.js';
+import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 
 type RescueTab = 'pool' | 'ideal' | 'real';
@@ -587,10 +588,10 @@ export function KillLineRescueModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="font-semibold text-zinc-800 dark:text-zinc-100">
-                      个人斩杀线计算口径（根据账本实时自动算出）
+                      斩杀线口径（默认按日实扣后跌破 ¥0 断流）
                     </div>
                     <div className="mt-0.5 text-[11px] text-zinc-400 tabular-nums">
-                      {`当前口径：${diagnosis.killLineFormula} = ${fmtMoney(diagnosis.hardKillLine)} · 无收入可撑约 ${diagnosis.survivalRunwayDays} 天`}
+                      {`当前口径：${diagnosis.killLineFormula} = ${fmtMoney(diagnosis.hardKillLine)} · 断薪参考 1 月生存费 ${fmtMoney(diagnosis.monthlySurvivalOutflow)}（可扛约 ${diagnosis.survivalRunwayDays} 天）`}
                     </div>
                   </div>
                 </div>
@@ -598,23 +599,23 @@ export function KillLineRescueModal({
                   {(
                     [
                       {
+                        id: 'zero' as const,
+                        label: '硬断流线（默认）',
+                        val: fmtMoney('0'),
+                      },
+                      {
                         id: 'auto_survival' as const,
-                        label: '基本生存线（推荐）',
+                        label: '断薪1月生存垫',
                         val: fmtMoney(diagnosis.monthlySurvivalOutflow),
                       },
                       {
                         id: 'auto_full_rigid' as const,
-                        label: '全刚性防断供',
+                        label: '断薪1月全刚性',
                         val: fmtMoney(diagnosis.avgMonthlyRigidOutflow),
                       },
                       {
-                        id: 'zero' as const,
-                        label: '极限归零线',
-                        val: fmtMoney('0'),
-                      },
-                      {
                         id: 'custom' as const,
-                        label: '自定义斩杀线',
+                        label: '自定义硬底线',
                         val: fmtMoney(pool.customKillLineFloor || '0'),
                       },
                     ] as const
@@ -653,22 +654,21 @@ export function KillLineRescueModal({
                   <div className="flex items-center gap-2 pt-1">
                     <span className="text-[11px] text-zinc-500">自定义底线金额</span>
                     <div className="relative inline-flex items-center">
-                      <span className="pointer-events-none absolute left-2 text-[11px] text-zinc-400">
+                      <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 text-[11px] text-zinc-400">
                         {currencySymbol}
                       </span>
-                      <input
-                        type="number"
-                        min="0"
+                      <MoneyMathInput
+                        showMathBar={false}
                         disabled={readOnly}
                         value={pool.customKillLineFloor ?? '0'}
-                        onChange={(e) =>
+                        onValueChange={(v) =>
                           persistPool({
                             ...pool,
                             killLineMode: 'custom',
-                            customKillLineFloor: e.target.value || '0',
+                            customKillLineFloor: v || '0',
                           })
                         }
-                        className="h-7 w-[110px] rounded-lg border border-zinc-200 bg-white pl-5 pr-2 text-xs font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-950"
+                        className="h-7 w-[118px] rounded-lg border border-zinc-200 bg-white pl-5 pr-2 text-xs font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-950"
                       />
                     </div>
                   </div>

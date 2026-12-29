@@ -31,7 +31,7 @@ import {
   getLocalTodayIso,
 } from '../../lib/format.js';
 import { usePreferences } from '../../lib/preferences.js';
-import { MoneyMathInput } from './MoneyMathInput.js';
+import { FloatingMathToolbar, MATH_OPS, MoneyMathInput } from './MoneyMathInput.js';
 
 const CATEGORY_ICON: Record<DailyExpenseCategory, typeof Utensils> = {
   food: Utensils,
@@ -381,44 +381,50 @@ export function DailyBudgetBar({
               </button>
             </div>
 
-            {(quickFocused || parsedPreview?.hadExpression) && (
-              <div
-                onMouseDown={(e) => e.preventDefault()}
-                className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-zinc-50 px-2 py-1 text-[11px] dark:bg-zinc-900/75"
-              >
-                <div className="flex items-center gap-1">
-                  {[
-                    { ins: '+', lbl: '+' },
-                    { ins: '-', lbl: '−' },
-                    { ins: '*', lbl: '×' },
-                    { ins: '/', lbl: '÷' },
-                  ].map((op) => (
-                    <button
-                      key={op.ins}
-                      type="button"
-                      tabIndex={-1}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        setQuickInput((prev) => `${prev}${op.ins}`);
-                        quickInputRef.current?.focus();
-                      }}
-                      className="btn-press inline-flex h-6 w-6 items-center justify-center rounded-md bg-white text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
-                    >
-                      {op.lbl}
-                    </button>
-                  ))}
-                </div>
-                <span className="truncate text-[11px] tabular-nums text-zinc-400">
-                  {parsedPreview?.hadExpression ? (
-                    <span className="font-semibold text-teal-700 dark:text-teal-400">
-                      {`算式结果 ${fmtMoney(parsedPreview.amount)}`}
-                    </span>
-                  ) : (
-                    <span>支持四则运算，如 18+12 或 360/4</span>
-                  )}
-                </span>
+            {/* Zero-layout-shift floating math bar anchored to quick-log input */}
+            <FloatingMathToolbar
+              anchorRef={quickInputRef}
+              open={quickFocused && !readOnly}
+            >
+              <div className="flex items-center gap-1">
+                {MATH_OPS.map((op) => (
+                  <button
+                    key={op.insert}
+                    type="button"
+                    tabIndex={-1}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      const el = quickInputRef.current;
+                      if (el && el.selectionStart !== null && el.selectionEnd !== null) {
+                        const start = el.selectionStart;
+                        const end = el.selectionEnd;
+                        setQuickInput((prev) => prev.slice(0, start) + op.insert + prev.slice(end));
+                        requestAnimationFrame(() => {
+                          el.focus();
+                          const pos = start + op.insert.length;
+                          el.setSelectionRange(pos, pos);
+                        });
+                      } else {
+                        setQuickInput((prev) => `${prev}${op.insert}`);
+                        el?.focus();
+                      }
+                    }}
+                    className="btn-press inline-flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-100 text-sm font-semibold text-zinc-700 hover:bg-zinc-200 sm:h-6 sm:w-6 sm:text-xs dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                  >
+                    {op.label}
+                  </button>
+                ))}
               </div>
-            )}
+              <span className="truncate text-[11px] tabular-nums text-zinc-400">
+                {parsedPreview?.hadExpression ? (
+                  <span className="font-semibold text-teal-700 dark:text-teal-400">
+                    {`算式结果 ${fmtMoney(parsedPreview.amount)}`}
+                  </span>
+                ) : (
+                  <span>支持四则运算，如 18+12 或 360/4</span>
+                )}
+              </span>
+            </FloatingMathToolbar>
 
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex flex-wrap items-center gap-1">

@@ -2859,6 +2859,40 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '예: 5000 또는 계좌 합산',
   ],
   '如 2000': ['如 2000', 'e.g. 2000', '例：2000', '예: 2000'],
+  '斩杀线口径（默认按日实扣后跌破 ¥0 断流）': [
+    '斬殺線口徑（預設按日實扣後跌破 ¥0 斷流）',
+    'Kill-Line Basis (Defaults to ¥0 Cash-Out After All Bills)',
+    '限界線の基準（既定：全支払後の残高 ¥0 割れ）',
+    '한계선 기준 (기본: 당월 필수지출 차감 후 ¥0 미만)',
+  ],
+  '硬断流线（默认）': ['硬斷流線（預設）', 'Hard Cash-Out (Default)', '残高ゼロ線（既定）', '현금 고갈선 (기본)'],
+  '断薪1月生存垫': ['斷薪1月生存墊', '1-Mo Survival Stress', '無収入1ヶ月生存線', '무수입 1개월 생존선'],
+  '断薪1月全刚性': ['斷薪1月全剛性', '1-Mo Full Rigid Stress', '無収入1ヶ月全固定', '무수입 1개월 전고정'],
+  '自定义硬底线': ['自訂硬底線', 'Custom Hard Floor', 'カスタム限界線', '사용자 지정 하한선'],
+  '现金归零硬断流线（当月必付已按日扣除）': [
+    '現金歸零硬斷流線（當月必付已按日扣除）',
+    'Hard ¥0 Cash-Out Floor (all monthly bills already deducted)',
+    '残高ゼロ限界線（当月必須支出は日別控除済）',
+    '현금 0원 고갈선 (당월 필수지출 일별 차감 완료)',
+  ],
+  '断薪 1 个月基本生存垫（房租+生活费）': [
+    '斷薪 1 個月基本生存墊（房租+生活費）',
+    '1-Mo No-Income Survival Stress (Rent + Living)',
+    '無収入1ヶ月生存クッション（家賃＋生活費）',
+    '무수입 1개월 기본 생존선 (월세+생활비)',
+  ],
+  '断薪半个月刚性垫（压测口径）': [
+    '斷薪半個月剛性墊（壓測口徑）',
+    '0.5-Mo No-Income Rigid Stress',
+    '無収入半月固定クッション（負荷検証）',
+    '무수입 보름 고정비 스트레스 기준',
+  ],
+  '断薪 1 个月全刚性垫（生存+全部月供）': [
+    '斷薪 1 個月全剛性墊（生存+全部月供）',
+    '1-Mo No-Income Full Rigid Stress (Living + All Debt)',
+    '無収入1ヶ月全固定費（生活費＋全返済）',
+    '무수입 1개월 전고정 지출 (생활비+전 상환)',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -5150,6 +5184,16 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `e.g. ${num} or sum accounts (1200+3800)`,
       `例：${num} または 口座残高を合算`,
       `예: ${num} 또는 여러 계좌 합산`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^断薪参考\s*1\s*月生存费\s+([^（(]+)[（(]可扛约\s*(\d+)\s*天[）)]$/))) {
+    const [, amt, days] = m;
+    const out: Quad = [
+      `斷薪參考 1 月生存費 ${amt}（可扛約 ${days} 天）`,
+      `No-income ref: 1-mo survival ${amt} (~${days}d runway)`,
+      `無収入参考：1ヶ月生存費 ${amt}（約${days}日耐性）`,
+      `무수입 참고: 1개월 생존비 ${amt} (약 ${days}일 버팀)`,
     ];
     return out[idx];
   }

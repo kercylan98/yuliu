@@ -449,10 +449,24 @@ describe('Killer Value Engines (Decisions, Monte Carlo Stress, Quick Parse, CSV 
     expect(Number(qFee.effectiveAprPct)).toBeGreaterThan(9);
     expect(Number(qFee.effectiveAprPct)).toBeLessThan(11);
 
-    // 2. Auto Kill-Line computes 1-month basic survival cost (Rent 2200 + Living 1400 = 3600.00) instead of hardcoded 0!
+    // 2. Default Kill-Line uses hard cashflow break (¥0) so already-deducted monthly bills are NEVER double-counted!
+    //    Meanwhile, monthlySurvivalOutflow (3600.00) and opt-in strict no-income stress modes remain computed accurately.
     const seed = createSeedBundle('seed-killline', 'u1');
     const seedCalc = calculateCashflow(seed.ledger, seed.prePeriod, seed.entries);
-    const autoSurvival = computeAutoKillLine(seed.entries, seedCalc.monthlyViews, null);
+    const defaultKill = computeAutoKillLine(seed.entries, seedCalc.monthlyViews, null);
+    expect(defaultKill.mode).toBe('zero');
+    expect(defaultKill.killLineAmount).toBe('0.00');
+    expect(defaultKill.monthlySurvivalOutflow).toBe('3600.00');
+
+    // Regression: when all bills for the month are already paid and balance stays positive above reserve (e.g. ¥3,300 > ¥1,500 reserve, < ¥3,600 survival), default diagnosis MUST be healthy (zero false red alarm!).
+    const healthyReport = analyzeKillLineAndRescue(seed.ledger, seed.prePeriod, seed.entries);
+    expect(healthyReport.diagnosis.breachesKillLine).toBe(false);
+    expect(healthyReport.diagnosis.status).toBe('healthy');
+
+    // Opt-in strict 1-month no-income survival stress mode computes 3600.00 (Rent 2200 + Living 1400)
+    const autoSurvival = computeAutoKillLine(seed.entries, seedCalc.monthlyViews, {
+      killLineMode: 'auto_survival',
+    });
     expect(autoSurvival.mode).toBe('auto_survival');
     expect(autoSurvival.killLineAmount).toBe('3600.00');
     const autoFull = computeAutoKillLine(seed.entries, seedCalc.monthlyViews, {

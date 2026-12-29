@@ -108,7 +108,7 @@ export interface RealFinancingOffer {
 export type KillLineMode = 'auto_survival' | 'auto_full_rigid' | 'zero' | 'custom';
 
 export interface LiquidityPoolConfig {
-  /** How the personal Kill-Line is computed (defaults to 'auto_survival' = 1 month basic survival cost) */
+  /** How the personal Kill-Line is computed (defaults to 'zero' = hard cashflow break after all monthly bills are deducted; 'auto_survival' / 'auto_full_rigid' are opt-in no-income stress modes) */
   killLineMode?: KillLineMode;
   /** Custom hard cash kill-line floor when killLineMode === 'custom' */
   customKillLineFloor?: string;
