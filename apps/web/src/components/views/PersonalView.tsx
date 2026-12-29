@@ -20,6 +20,7 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  MessageSquarePlus,
   Monitor,
   Moon,
   Plus,
@@ -70,6 +71,7 @@ interface PersonalViewProps {
   cloudAuth?: CloudAuthController;
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
+  onOpenFeedback?: () => void;
   onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
@@ -106,6 +108,7 @@ export function PersonalView({
   cloudAuth,
   onOpenAuth,
   onOpenLegal,
+  onOpenFeedback,
   onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
@@ -1231,6 +1234,29 @@ export function PersonalView({
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* Feedback & Support Card */}
+          {onOpenFeedback && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200/75 bg-teal-50/55 p-3.5 dark:border-teal-500/25 dark:bg-teal-500/10">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900 dark:text-teal-200">
+                  <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+                  <span>意见反馈与建议</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-teal-800/80 dark:text-teal-300/80">
+                  遇到计算问题、手机适配异常或想要新功能，欢迎直接告诉开发者
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenFeedback}
+                className="btn-press inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5" />
+                <span>提交反馈</span>
+              </button>
             </div>
           )}
 

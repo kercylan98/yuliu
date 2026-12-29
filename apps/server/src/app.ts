@@ -9,8 +9,10 @@ import { createDb, type DbAdapter } from './db/index.js';
 import { YuliuRepository } from './db/repo.js';
 import { registerApiRoutes } from './routes/api.js';
 import { registerAuthCloudRoutes } from './routes/authCloud.js';
+import { registerOpsAdminRoutes } from './routes/opsAdmin.js';
 import { AuthCloudService } from './services/authCloudService.js';
 import { LedgerService } from './services/ledgerService.js';
+import { OpsAdminService } from './services/opsAdminService.js';
 
 export interface ServerContext {
   app: FastifyInstance;
@@ -18,6 +20,7 @@ export interface ServerContext {
   repo: YuliuRepository;
   service: LedgerService;
   authCloudService: AuthCloudService;
+  opsAdminService: OpsAdminService;
 }
 
 export async function buildServer(
@@ -28,6 +31,7 @@ export async function buildServer(
   const repo = new YuliuRepository(db);
   const service = new LedgerService(repo);
   const authCloudService = new AuthCloudService(db);
+  const opsAdminService = new OpsAdminService(db);
   await service.ensureSeeded();
 
   const app = Fastify({
@@ -49,6 +53,27 @@ export async function buildServer(
   registerApiRoutes(app, service, { dbDriver: db.dialect });
   registerAuthCloudRoutes(app, authCloudService, {
     disableRateLimit: options?.disableAuthRateLimit,
+    onTelemetryEvent: (eventType, accountId, req) => {
+      const ip =
+        (req.headers['cf-connecting-ip'] as string) ||
+        (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+        req.ip ||
+        '';
+      void opsAdminService
+        .recordTelemetryEvent({
+          eventType,
+          accountId,
+          visitorId: `acct-${accountId}`,
+          path: '/auth',
+          userAgent: String(req.headers['user-agent'] || ''),
+          ip,
+          skipBotFilter: true,
+        })
+        .catch(() => {});
+    },
+  });
+  registerOpsAdminRoutes(app, opsAdminService, authCloudService, {
+    disableRateLimit: options?.disableAuthRateLimit,
   });
 
   // Serve built web assets in production if present (cwd-independent via import.meta.url)
@@ -67,5 +92,5 @@ export async function buildServer(
     });
   }
 
-  return { app, db, repo, service, authCloudService };
+  return { app, db, repo, service, authCloudService, opsAdminService };
 }

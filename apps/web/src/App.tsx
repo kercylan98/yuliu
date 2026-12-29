@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   FileText,
   GitBranch,
+  MessageSquarePlus,
   Plus,
   Redo2,
   Settings,
@@ -37,6 +38,7 @@ import { downloadMonthlyCsv, type ShareableLedgerBundle } from './lib/compress.j
 import { fmtMoney, resolveDefaultCalendarDate } from './lib/format.js';
 import { bundleToStoredLedger, computeLocalWorkspaceRun } from './lib/localStore.js';
 import { LANGUAGE_OPTIONS, usePreferences, type LangMode } from './lib/preferences.js';
+import { trackEvent, trackInitialPageView } from './lib/telemetry.js';
 import { IdentityPill } from './components/common/Badges.js';
 import { BrandMark } from './components/common/BrandMark.js';
 import { MobileTextSpotlight } from './components/common/MobileTextSpotlight.js';
@@ -128,6 +130,16 @@ const LegalDocsModal = lazy(() =>
     default: m.LegalDocsModal,
   })),
 );
+const FeedbackModal = lazy(() =>
+  import('./components/modals/FeedbackModal.js').then((m) => ({
+    default: m.FeedbackModal,
+  })),
+);
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard.js').then((m) => ({
+    default: m.AdminDashboard,
+  })),
+);
 
 type DesktopTab = 'overview' | 'ledger' | 'profile';
 
@@ -140,6 +152,40 @@ function ViewFallback() {
 }
 
 export function App() {
+  // Dedicated operator console at /admin (zero overhead for normal visitors via lazy split)
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const p = window.location.pathname || '/';
+    return p === '/admin' || p.startsWith('/admin/');
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPop = () => {
+      const p = window.location.pathname || '/';
+      setIsAdminRoute(p === '/admin' || p.startsWith('/admin/'));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  if (isAdminRoute) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[var(--canvas)]" />}>
+        <AdminDashboard
+          onBackToApp={() => {
+            window.history.pushState({}, '', '/');
+            setIsAdminRoute(false);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  return <YuliuWorkspaceApp />;
+}
+
+function YuliuWorkspaceApp() {
   const ws = useLedgerWorkspace();
   const { t, tr, prefs, updatePrefs } = usePreferences();
   // Phones, unfolded touch foldables (iPhone Duo / Z Fold / Surface Duo), and dual-screen spanned postures use the adaptive touch shell
@@ -157,6 +203,13 @@ export function App() {
 
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+
+  // Fire-and-forget anonymous PV telemetry once per page load (skips /admin automatically)
+  useEffect(() => {
+    trackInitialPageView(prefs.lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [desktopTab, setDesktopTab] = useState<DesktopTab>('overview');
   const [overviewCanvasMode, setOverviewCanvasMode] = useState<OverviewCanvasMode>('chart');
@@ -268,6 +321,7 @@ export function App() {
   const handleConvertQuizToLedger = (bundle: QuizLedgerBundle) => {
     setPreviewBundle(null);
     ws.createLedgerFromQuiz(bundle);
+    trackEvent('quiz_completed', { converted: true }, prefs.lang);
     clearQuizUrlParam();
     setFateQuizState(null);
     setDesktopTab('overview');
@@ -567,21 +621,25 @@ export function App() {
         <OnboardingEmptyView
           onCreateLedger={(input) => {
             ws.createLedger(input);
+            trackEvent('ledger_created', { source: 'onboarding' }, prefs.lang);
             setDesktopTab('overview');
           }}
           onOpenImport={() => setShareImportOpen(true)}
           onLoadDemo={() => {
             ws.loadDemoLedger();
+            trackEvent('template_loaded', { templateId: 'demo' }, prefs.lang);
             setDesktopTab('overview');
           }}
           onLoadTemplate={(tplId) => {
             ws.loadTemplateLedger(tplId);
+            trackEvent('template_loaded', { templateId: tplId }, prefs.lang);
             setDesktopTab('overview');
           }}
           onOpenFateQuiz={() => setFateQuizState({ mode: 'quiz' })}
           onOpenRetirement={() => setRetireModalState({})}
           onOpenAuth={(m = 'login') => setAuthModalMode(m)}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
+          onOpenFeedback={() => setShowFeedbackModal(true)}
           cloudUserEmail={cloudAuth.user?.email ?? null}
         />
 
@@ -632,6 +690,13 @@ export function App() {
             <LegalDocsModal
               initialTab={legalModalTab}
               onClose={() => setLegalModalTab(null)}
+            />
+          )}
+
+          {showFeedbackModal && (
+            <FeedbackModal
+              defaultContact={cloudAuth.user?.email ?? ''}
+              onClose={() => setShowFeedbackModal(false)}
             />
           )}
 
@@ -833,6 +898,7 @@ export function App() {
           cloudAuth={isStrictReadOnly ? undefined : cloudAuth}
           onOpenAuth={isStrictReadOnly ? undefined : (m = 'login') => setAuthModalMode(m)}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
+          onOpenFeedback={isStrictReadOnly ? undefined : () => setShowFeedbackModal(true)}
           onCloudSyncToast={(msg) => setUndoToast(msg)}
           onMarkBackedUp={ws.markBackedUp}
           onPreviewBundle={handleEnterPreview}
@@ -851,16 +917,19 @@ export function App() {
           onCreateLedger={(input) => {
             setPreviewBundle(null);
             ws.createLedger(input);
+            trackEvent('ledger_created', { source: 'mobile' }, prefs.lang);
           }}
           onRenameLedger={(id, name) => ws.renameLedger(id, name)}
           onDeleteLedger={(id) => ws.deleteLedger(id)}
           onLoadDemo={() => {
             setPreviewBundle(null);
             ws.loadDemoLedger();
+            trackEvent('template_loaded', { templateId: 'demo' }, prefs.lang);
           }}
           onLoadTemplate={(tplId) => {
             setPreviewBundle(null);
             ws.loadTemplateLedger(tplId);
+            trackEvent('template_loaded', { templateId: tplId }, prefs.lang);
           }}
           onImportBundle={(b, mode) => {
             setPreviewBundle(null);
@@ -893,6 +962,7 @@ export function App() {
           onOpenPoster={() => {
             setPosterStressSeed(null);
             setShowPoster(true);
+            trackEvent('poster_exported', { source: 'mobile' }, prefs.lang);
           }}
           onOpenFateQuiz={(m = 'ledger') => setFateQuizState({ mode: m })}
           onOpenRetirement={() => setRetireModalState({})}
@@ -1085,6 +1155,13 @@ export function App() {
           />
         )}
 
+        {showFeedbackModal && (
+          <FeedbackModal
+            defaultContact={cloudAuth.user?.email ?? ''}
+            onClose={() => setShowFeedbackModal(false)}
+          />
+        )}
+
         {fateQuizState && !fateQuizState.standalone && (
           <FateQuizModal
             initialMode={fateQuizState.mode}
@@ -1190,6 +1267,18 @@ export function App() {
                 options={LANGUAGE_OPTIONS.map((l) => ({ value: l.id, label: l.native }))}
               />
             </div>
+
+            {!isStrictReadOnly && !isPreviewMode && (
+              <button
+                type="button"
+                onClick={() => setShowFeedbackModal(true)}
+                title="意见反馈与建议"
+                className="btn-press inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200/90 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 hover:text-teal-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-teal-300"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                <span className="hidden xl:inline">反馈</span>
+              </button>
+            )}
 
             {!isStrictReadOnly && !isPreviewMode && (
               <button
@@ -1500,6 +1589,7 @@ export function App() {
                     cloudAuth={cloudAuth}
                     onOpenAuth={(m = 'login') => setAuthModalMode(m)}
                     onOpenLegal={(tab) => setLegalModalTab(tab)}
+                    onOpenFeedback={() => setShowFeedbackModal(true)}
                     onCloudSyncToast={(msg) => setUndoToast(msg)}
                     onMarkBackedUp={ws.markBackedUp}
                     onPreviewBundle={handleEnterPreview}
@@ -1513,6 +1603,7 @@ export function App() {
                     onCreateLedger={(input) => {
                       setPreviewBundle(null);
                       ws.createLedger(input);
+                      trackEvent('ledger_created', { source: 'desktop' }, prefs.lang);
                       setDesktopTab('overview');
                     }}
                     onRenameLedger={(id, name) => ws.renameLedger(id, name)}
@@ -1520,11 +1611,13 @@ export function App() {
                     onLoadDemo={() => {
                       setPreviewBundle(null);
                       ws.loadDemoLedger();
+                      trackEvent('template_loaded', { templateId: 'demo' }, prefs.lang);
                       setDesktopTab('overview');
                     }}
                     onLoadTemplate={(tplId) => {
                       setPreviewBundle(null);
                       ws.loadTemplateLedger(tplId);
+                      trackEvent('template_loaded', { templateId: tplId }, prefs.lang);
                       setDesktopTab('overview');
                     }}
                     onImportBundle={(b, mode) => {
@@ -1766,6 +1859,13 @@ export function App() {
           <LegalDocsModal
             initialTab={legalModalTab}
             onClose={() => setLegalModalTab(null)}
+          />
+        )}
+
+        {showFeedbackModal && (
+          <FeedbackModal
+            defaultContact={cloudAuth.user?.email ?? ''}
+            onClose={() => setShowFeedbackModal(false)}
           />
         )}
 

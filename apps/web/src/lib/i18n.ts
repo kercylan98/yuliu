@@ -3264,6 +3264,209 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '生年月日を入力すると、実年齢で安全な退職可能年齢や年金開始点を自動表示します。',
     '생년월일을 입력하면 차트에 실제 나이 기준 안전 은퇴·연금 수령 시점이 자동 표시됩니다.',
   ],
+  // === Feedback Modal, Telemetry & Admin Console ===
+  '反馈': ['回饋', 'Feedback', 'ご意見', '피드백'],
+  '意见反馈': ['意見回饋', 'Feedback', 'ご意見・要望', '의견 보내기'],
+  '意见反馈与建议': ['意見回饋與建議', 'Feedback & Suggestions', 'ご意見・ご要望', '피드백 및 제안'],
+  '你的每一条真实声音都会直接送达开发者': [
+    '你的每一條真實聲音都會直接送達開發者',
+    'Every message goes directly to the developer',
+    'いただいた声はすべて開発者へ直接届きます',
+    '남겨주신 모든 의견은 개발자에게 직접 전달됩니다',
+  ],
+  '遇到计算问题、手机适配异常或想要新功能，欢迎直接告诉开发者': [
+    '遇到計算問題、手機適配異常或想要新功能，歡迎直接告訴開發者',
+    'Found a calculation issue, mobile glitch, or feature idea? Tell the developer directly.',
+    '計算の不備やスマホ表示の不具合、新機能のご要望などをお気軽にどうぞ。',
+    '계산 오류, 모바일 화면 이상 또는 원하는 기능이 있다면 개발자에게 바로 알려주세요.',
+  ],
+  '提交反馈': ['提交回饋', 'Send Feedback', 'フィードバック送信', '피드백 보내기'],
+  '正在提交...': ['正在提交...', 'Submitting...', '送信中...', '제출 중...'],
+  '反馈类型': ['回饋類型', 'Category', 'カテゴリ', '유형'],
+  '功能建议': ['功能建議', 'Feature Idea', '機能要望', '기능 제안'],
+  '问题反馈': ['問題回饋', 'Bug Report', '不具合報告', '오류 제보'],
+  '体验优化': ['體驗優化', 'UX Polish', 'UI/UX改善', '사용성 개선'],
+  '合作联系': ['合作聯繫', 'Partnership', '提携・連絡', '제휴 문의'],
+  '整体体验评分': ['整體體驗評分', 'Overall Rating', '総合評価', '전반적 만족도'],
+  '待改进': ['待改進', 'Needs Work', '改善希望', '개선 필요'],
+  '一般': ['一般', 'Okay', '普通', '보통'],
+  '还不错': ['還不錯', 'Good', '良い', '좋음'],
+  '很好用': ['很好用', 'Great', 'とても良い', '매우 좋음'],
+  '非常推荐': ['非常推薦', 'Love It', '大満足', '강력 추천'],
+  '详细内容 *': ['詳細內容 *', 'Details *', '詳細内容 *', '상세 내용 *'],
+  '欢迎描述你遇到的具体问题、想要的新能力或任何改进建议...': [
+    '歡迎描述你遇到的具體問題、想要的新能力或任何改進建議...',
+    'Share a bug, a feature you wish existed, or anything we can improve...',
+    'お困りの点、欲しい機能、改善案などを自由にご記入ください...',
+    '겪으신 문제, 원하시는 기능, 개선 아이디어를 자유롭게 남겨주세요...',
+  ],
+  '联系方式（选填）': ['聯繫方式（選填）', 'Contact (Optional)', '連絡先（任意）', '연락처 (선택)'],
+  '邮箱 / 微信号 / 手机号，方便我们回复跟进': [
+    '信箱 / 微信號 / 手機號，方便我們回覆跟進',
+    'Email or handle if you would like a reply',
+    '返信をご希望の場合、メールやSNS IDをご記入ください',
+    '답변을 원하시면 이메일 또는 연락처를 남겨주세요',
+  ],
+  '仅附带当前语言与屏幕设备类型以便定位适配问题，绝不会上传你的账本金额与财务数据。': [
+    '僅附帶目前語言與螢幕裝置類型以便定位適配問題，絕不會上傳你的帳本金額與財務數據。',
+    'Only your language and screen type are attached for troubleshooting. Your financial data is never sent.',
+    '不具合調査のため言語と画面種別のみ添付されます。家計や資産データは一切送信されません。',
+    '문제 파악을 위해 현재 언어와 화면 유형만 함께 전송되며, 장부 금액·재무 데이터는 절대 전송되지 않습니다.',
+  ],
+  '已收到你的反馈，感谢支持！': [
+    '已收到你的回饋，感謝支援！',
+    'Feedback received — thank you!',
+    'フィードバックを受け付けました。ありがとうございます！',
+    '소중한 피드백이 접수되었습니다. 감사합니다!',
+  ],
+  '我们会认真阅读并尽快优化迭代；如留有联系方式，处理进展会及时同步给你。': [
+    '我們會認真閱讀並盡快優化迭代；如留有聯繫方式，處理進展會及時同步給你。',
+    'We review every note carefully. If you left a contact, we will follow up with updates.',
+    'すべて丁寧に拝見し改善に活かします。連絡先をご記入の場合は進捗をお知らせします。',
+    '모든 의견을 꼼꼼히 검토해 빠르게 반영하겠습니다. 연락처를 남기시면 진행 상황을 안내해 드립니다.',
+  ],
+  '再提一条': ['再提一條', 'Send Another', 'もう1件送る', '하나 더 작성'],
+  '请至少输入 4 个字的反馈内容': [
+    '請至少輸入 4 個字的回饋內容',
+    'Please enter at least 4 characters',
+    '4文字以上でご入力ください',
+    '최소 4자 이상 입력해 주세요',
+  ],
+  '提交过于频繁，请稍后再试': [
+    '提交過於頻繁，請稍後再試',
+    'Too many submissions — please try again later',
+    '送信回数が上限に達しました。しばらくしてからお試しください',
+    '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요',
+  ],
+  '反馈内容长度需在 4 至 2000 字之间': [
+    '回饋內容長度需在 4 至 2000 字之間',
+    'Feedback must be between 4 and 2000 characters',
+    '4〜2000文字の範囲でご入力ください',
+    '피드백은 4~2000자 사이로 입력해 주세요',
+  ],
+  '发送失败，请检查网络连接后重试': [
+    '發送失敗，請檢查網路連線後重試',
+    'Failed to send — please check your connection and retry',
+    '送信に失敗しました。通信環境をご確認のうえ再試行してください',
+    '전송에 실패했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요',
+  ],
+  '正在验证管理员会话...': ['正在驗證管理員會話...', 'Verifying admin session...', '管理者セッション確認中...', '관리자 세션 확인 중...'],
+  '返回预流': ['返回預流', 'Back to Yuliu', 'Yuliuへ戻る', '위류로 돌아가기'],
+  '返回前台': ['返回前台', 'Back to App', 'アプリへ戻る', '앱으로 돌아가기'],
+  '切换主题': ['切換主題', 'Toggle Theme', 'テーマ切替', '테마 전환'],
+  '预流 · 运营管理后台': ['預流 · 營運管理後台', 'Yuliu · Admin Console', 'Yuliu・運営管理コンソール', '위류 · 운영 관리 콘솔'],
+  '访问量统计 · 推广渠道转化 · 用户反馈工单': [
+    '訪問量統計 · 推廣管道轉化 · 使用者回饋工單',
+    'Traffic Analytics · Campaign Funnels · Feedback Inbox',
+    'アクセス解析・流入経路・フィードバック管理',
+    '방문 통계 · 유입 채널 전환 · 사용자 피드백 관리',
+  ],
+  '管理员账号': ['管理員帳號', 'Admin Username', '管理者ID', '관리자 계정'],
+  '请输入管理员账号': ['請輸入管理員帳號', 'Enter admin username', '管理者IDを入力', '관리자 계정을 입력하세요'],
+  '管理员密码': ['管理員密碼', 'Admin Password', '管理者パスワード', '관리자 비밀번호'],
+  '请输入管理员密码': ['請輸入管理員密碼', 'Enter admin password', '管理者パスワードを入力', '관리자 비밀번호를 입력하세요'],
+  '显示或隐藏密码': ['顯示或隱藏密碼', 'Toggle password visibility', 'パスワード表示切替', '비밀번호 표시 전환'],
+  '在本设备保持登录状态（7 天）': [
+    '在本裝置保持登入狀態（7 天）',
+    'Keep signed in on this device (7 days)',
+    'この端末でログインを維持（7日間）',
+    '이 기기에서 로그인 유지 (7일)',
+  ],
+  '登录管理后台': ['登入管理後台', 'Sign In to Admin', '管理コンソールへログイン', '관리 콘솔 로그인'],
+  '正在登录...': ['正在登入...', 'Signing in...', 'ログイン中...', '로그인 중...'],
+  '管理员账号或密码错误': ['管理員帳號或密碼錯誤', 'Invalid admin username or password', '管理者IDまたはパスワードが違います', '관리자 계정 또는 비밀번호가 올바르지 않습니다'],
+  '登录尝试过于频繁，请稍后再试': [
+    '登入嘗試過於頻繁，請稍後再試',
+    'Too many login attempts — please try again later',
+    'ログイン試行が多すぎます。しばらくお待ちください',
+    '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요',
+  ],
+  '无法连接服务器，请稍后重试': [
+    '無法連接伺服器，請稍後重試',
+    'Cannot reach server — please retry shortly',
+    'サーバーに接続できませんでした。後ほど再試行してください',
+    '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요',
+  ],
+  '运营管理后台': ['營運管理後台', 'Admin Console', '運営管理コンソール', '운영 관리 콘솔'],
+  '刷新数据': ['重新整理數據', 'Refresh', '更新', '새로고침'],
+  '数据总览': ['數據總覽', 'Analytics', '分析サマリー', '데이터 개요'],
+  '用户反馈': ['使用者回饋', 'Feedbacks', 'フィードバック', '사용자 피드백'],
+  '访客与用户': ['訪客與使用者', 'Visits & Users', '訪問・会員', '방문자 및 회원'],
+  '今日': ['今日', 'Today', '今日', '오늘'],
+  '近 7 天': ['近 7 天', '7 Days', '7日間', '최근 7일'],
+  '近 30 天': ['近 30 天', '30 Days', '30日間', '최근 30일'],
+  '近 90 天': ['近 90 天', '90 Days', '90日間', '최근 90일'],
+  '区间访问 (PV)': ['區間訪問 (PV)', 'Page Views (PV)', 'ページビュー (PV)', '기간 조회수 (PV)'],
+  '独立访客 (UV)': ['獨立訪客 (UV)', 'Unique Visitors (UV)', 'ユニーク訪問者 (UV)', '순 방문자 (UV)'],
+  '访问会话': ['訪問會話', 'Sessions', 'セッション数', '방문 세션'],
+  '注册账号': ['註冊帳號', 'Registered Users', '登録アカウント', '가입 회원'],
+  '待处理反馈': ['待處理回饋', 'Pending Feedback', '未対応フィードバック', '미처리 피드백'],
+  '平均满意度': ['平均滿意度', 'Avg Rating', '平均評価', '평균 만족도'],
+  '满分 5.0 分': ['滿分 5.0 分', 'Out of 5.0', '5.0 点満点', '5.0 만점 기준'],
+  '每日访问量趋势（PV / UV）': ['每日訪問量趨勢（PV / UV）', 'Daily Traffic Trend (PV / UV)', '日別アクセス推移（PV / UV）', '일별 방문 추이 (PV / UV)'],
+  '柱状为页面访问量 PV，曲线为独立访客数 UV（按北京时间自然日统计）': [
+    '柱狀為頁面訪問量 PV，曲線為獨立訪客數 UV（按台北/北京自然日統計）',
+    'Bars show page views (PV); line shows unique visitors (UV) per UTC+8 calendar day.',
+    '棒グラフがPV、折れ線がUV（UTC+8 暦日集計）です。',
+    '막대는 페이지뷰(PV), 선은 순 방문자(UV)입니다 (UTC+8 기준).',
+  ],
+  '访问量 PV': ['訪問量 PV', 'Page Views (PV)', 'ページビュー PV', '조회수 PV'],
+  '独立访客 UV': ['獨立訪客 UV', 'Unique Visitors (UV)', 'ユニーク訪問者 UV', '순 방문자 UV'],
+  '新增注册': ['新增註冊', 'New Signups', '新規登録', '신규 가입'],
+  '新增反馈': ['新增回饋', 'New Feedbacks', '新規フィードバック', '신규 피드백'],
+  '推广渠道来源': ['推廣管道來源', 'Traffic Channels', '流入チャネル', '유입 채널'],
+  '自动识别 UTM 与来源域名': ['自動識別 UTM 與來源網域', 'Auto-tracks UTM & referrers', 'UTM・リファラ自動集計', 'UTM 및 유입 도메인 자동 추적'],
+  '暂无访问来源记录': ['暫無訪問來源記錄', 'No traffic sources recorded yet', 'まだ流入記録がありません', '유입 기록이 아직 없습니다'],
+  '直接访问': ['直接訪問', 'Direct', '直接アクセス', '직접 방문'],
+  '快速生成推广追踪链接': ['快速產生推廣追蹤連結', 'Promo UTM Link Builder', 'プロモーション用UTMリンク生成', '홍보용 UTM 추적 링크 생성'],
+  '微信朋友圈 / 群': ['微信朋友圈 / 群', 'WeChat', 'WeChat', '위챗'],
+  '小红书': ['小紅書', 'Xiaohongshu', '小紅書', '샤오홍슈'],
+  'B站': ['B站', 'Bilibili', 'Bilibili', '빌리빌리'],
+  '知乎': ['知乎', 'Zhihu', 'Zhihu', '즈후'],
+  '抖音': ['抖音', 'Douyin', 'Douyin', '도우인'],
+  '渠道标识 (utm_source)': ['管道標識 (utm_source)', 'Source (utm_source)', '媒体 (utm_source)', '채널 (utm_source)'],
+  '活动批次 (utm_campaign)': ['活動批次 (utm_campaign)', 'Campaign (utm_campaign)', '施策 (utm_campaign)', '캠페인 (utm_campaign)'],
+  '关键行为转化漏斗': ['關鍵行為轉化漏斗', 'Conversion Funnel', '主要アクション転換ファネル', '핵심 행동 전환 퍼널'],
+  '按区间独立访客去重统计': ['按區間獨立訪客去重統計', 'Deduplicated by unique visitors', '期間内ユニーク訪問者ベース', '기간 내 순 방문자 기준'],
+  '页面访问': ['頁面訪問', 'Page Views', 'ページ訪問', '페이지 방문'],
+  '载入示例 / 模板': ['載入範例 / 範本', 'Template / Demo Loaded', 'テンプレ・デモ読込', '템플릿/데모 불러오기'],
+  '自建账本': ['自建帳本', 'Ledger Created', '帳簿を新規作成', '장부 생성'],
+  '完成命运签测评': ['完成命運籤測評', 'Fate Quiz Completed', '運命診断を完了', '운명 진단 완료'],
+  '生成晒图海报': ['產生曬圖海報', 'Poster Exported', 'ポスター出力', '포스터 저장'],
+  '注册云同步账号': ['註冊雲同步帳號', 'Account Registered', 'アカウント登録', '클라우드 계정 가입'],
+  '提交意见反馈': ['提交意見回饋', 'Feedback Submitted', 'フィードバック送信', '피드백 제출'],
+  '设备形态': ['裝置形態', 'Devices', 'デバイス形態', '기기 유형'],
+  '操作系统': ['作業系統', 'OS', 'OS', '운영체제'],
+  '浏览器 / 客户端': ['瀏覽器 / 客戶端', 'Browsers / Clients', 'ブラウザ・アプリ', '브라우저 / 앱'],
+  '桌面端': ['桌面端', 'Desktop', 'デスクトップ', '데스크톱'],
+  '手机端': ['手機端', 'Mobile', 'モバイル', '모바일'],
+  '折叠屏 / Duo': ['摺疊屏 / Duo', 'Foldable / Duo', '折りたたみ / Duo', '폴더블 / Duo'],
+  '平板端': ['平板端', 'Tablet', 'タブレット', '태블릿'],
+  '待处理': ['待處理', 'New', '未対応', '대기'],
+  '处理中': ['處理中', 'In Progress', '対応中', '처리 중'],
+  '已解决': ['已解決', 'Resolved', '解決済', '해결됨'],
+  '已忽略': ['已忽略', 'Ignored', '対象外', '무시됨'],
+  '全部类型': ['全部類型', 'All Categories', '全カテゴリ', '모든 유형'],
+  '搜索反馈内容或联系方式': ['搜尋回饋內容或聯繫方式', 'Search feedback or contact...', '内容や連絡先で検索...', '피드백 내용 또는 연락처 검색...'],
+  '当前筛选条件下暂无用户反馈': [
+    '目前篩選條件下暫無使用者回饋',
+    'No feedback matches the current filter',
+    '該当するフィードバックはありません',
+    '조건에 맞는 사용자 피드백이 없습니다',
+  ],
+  '联系方式：': ['聯繫方式：', 'Contact: ', '連絡先：', '연락처: '],
+  '登录账号：': ['登入帳號：', 'Account: ', 'アカウント：', '계정: '],
+  '填写处理备注...': ['填寫處理備註...', 'Add internal note...', '対応メモを入力...', '처리 메모 입력...'],
+  '保存备注': ['儲存備註', 'Save Note', 'メモ保存', '메모 저장'],
+  '确认删': ['確認刪', 'Confirm', '削除確定', '삭제 확인'],
+  '已保存反馈处理状态': ['已儲存回饋處理狀態', 'Feedback status saved', '対応状況を保存しました', '피드백 처리 상태가 저장되었습니다'],
+  '保存失败，请重试': ['儲存失敗，請重試', 'Save failed — please retry', '保存に失敗しました', '저장에 실패했습니다'],
+  '最近访问流水（最新 30 条）': ['最近訪問流水（最新 30 條）', 'Recent Visits (Latest 30)', '最近の訪問ログ（最新30件）', '최근 방문 기록 (최신 30건)'],
+  '不含后台自身访问': ['不含後台自身訪問', 'Excludes admin visits', '管理画面の訪問を除く', '관리자 방문 제외'],
+  '暂无访问记录': ['暫無訪問記錄', 'No visits yet', 'まだ訪問記録がありません', '방문 기록이 없습니다'],
+  '注册用户列表（最新 25 位）': ['註冊使用者列表（最新 25 位）', 'Registered Users (Latest 25)', '登録ユーザー一覧（最新25名）', '가입 회원 목록 (최신 25명)'],
+  '暂无注册用户': ['暫無註冊使用者', 'No registered users yet', '登録ユーザーはまだいません', '가입된 회원이 없습니다'],
+  '加载后台数据失败': ['載入後台數據失敗', 'Failed to load admin analytics', '管理データの取得に失敗しました', '관리자 데이터 로드 실패'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -3828,6 +4031,67 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `残 ${rem.trim()}・${daily.trim()}/日`,
       `잔여 ${rem.trim()} · ${daily.trim()}/일`,
     ];
+    return out[idx];
+  }
+
+  if ((m = trimmed.match(/^今日\s*\+(\d+)\s*·\s*累计\s*(\d+)$/))) {
+    const [, td, tot] = m;
+    const out: Quad = [
+      `今日 +${td} · 累計 ${tot}`,
+      `Today +${td} · Total ${tot}`,
+      `今日 +${td}・累計 ${tot}`,
+      `오늘 +${td} · 누적 ${tot}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^今日\s*\+(\d+)\s*·\s*回访\s*(\d+)$/))) {
+    const [, td, ret] = m;
+    const out: Quad = [
+      `今日 +${td} · 回訪 ${ret}`,
+      `Today +${td} · Returning ${ret}`,
+      `今日 +${td}・リピート ${ret}`,
+      `오늘 +${td} · 재방문 ${ret}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^累计访客\s*([\d,]+)$/))) {
+    const [, n] = m;
+    const out: Quad = [`累計訪客 ${n}`, `All-time UV ${n}`, `累計訪問者 ${n}`, `누적 방문자 ${n}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^区间新增\s*\+(\d+)\s*·\s*云账本\s*(\d+)$/))) {
+    const [, nu, cl] = m;
+    const out: Quad = [
+      `區間新增 +${nu} · 雲帳本 ${cl}`,
+      `+${nu} in range · ${cl} cloud ledgers`,
+      `期間増 +${nu}・クラウド帳簿 ${cl}`,
+      `기간 신규 +${nu} · 클라우드 장부 ${cl}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^累计反馈\s*(\d+)\s*条$/))) {
+    const [, n] = m;
+    const out: Quad = [`累計回饋 ${n} 條`, `${n} total feedbacks`, `累計 ${n} 件`, `누적 피드백 ${n}건`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*人\s*·\s*(\d+)\s*次\s*\((\d+%)\)$/))) {
+    const [, u, c, p] = m;
+    const out: Quad = [
+      `${u} 人 · ${c} 次 (${p})`,
+      `${u} users · ${c} events (${p})`,
+      `${u}人・${c}回 (${p})`,
+      `${u}명 · ${c}회 (${p})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^共\s*(\d+)\s*位$/))) {
+    const [, n] = m;
+    const out: Quad = [`共 ${n} 位`, `${n} total`, `計 ${n} 名`, `총 ${n}명`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*个云账本$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 個雲帳本`, `${n} cloud ledgers`, `クラウド帳簿 ${n} 件`, `클라우드 장부 ${n}개`];
     return out[idx];
   }
 
@@ -6636,6 +6900,67 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `残 ${rem.trim()}・${daily.trim()}/日`,
       `잔여 ${rem.trim()} · ${daily.trim()}/일`,
     ];
+    return out[idx];
+  }
+
+  if ((m = trimmed.match(/^今日\s*\+(\d+)\s*·\s*累计\s*(\d+)$/))) {
+    const [, td, tot] = m;
+    const out: Quad = [
+      `今日 +${td} · 累計 ${tot}`,
+      `Today +${td} · Total ${tot}`,
+      `今日 +${td}・累計 ${tot}`,
+      `오늘 +${td} · 누적 ${tot}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^今日\s*\+(\d+)\s*·\s*回访\s*(\d+)$/))) {
+    const [, td, ret] = m;
+    const out: Quad = [
+      `今日 +${td} · 回訪 ${ret}`,
+      `Today +${td} · Returning ${ret}`,
+      `今日 +${td}・リピート ${ret}`,
+      `오늘 +${td} · 재방문 ${ret}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^累计访客\s*([\d,]+)$/))) {
+    const [, n] = m;
+    const out: Quad = [`累計訪客 ${n}`, `All-time UV ${n}`, `累計訪問者 ${n}`, `누적 방문자 ${n}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^区间新增\s*\+(\d+)\s*·\s*云账本\s*(\d+)$/))) {
+    const [, nu, cl] = m;
+    const out: Quad = [
+      `區間新增 +${nu} · 雲帳本 ${cl}`,
+      `+${nu} in range · ${cl} cloud ledgers`,
+      `期間増 +${nu}・クラウド帳簿 ${cl}`,
+      `기간 신규 +${nu} · 클라우드 장부 ${cl}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^累计反馈\s*(\d+)\s*条$/))) {
+    const [, n] = m;
+    const out: Quad = [`累計回饋 ${n} 條`, `${n} total feedbacks`, `累計 ${n} 件`, `누적 피드백 ${n}건`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*人\s*·\s*(\d+)\s*次\s*\((\d+%)\)$/))) {
+    const [, u, c, p] = m;
+    const out: Quad = [
+      `${u} 人 · ${c} 次 (${p})`,
+      `${u} users · ${c} events (${p})`,
+      `${u}人・${c}回 (${p})`,
+      `${u}명 · ${c}회 (${p})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^共\s*(\d+)\s*位$/))) {
+    const [, n] = m;
+    const out: Quad = [`共 ${n} 位`, `${n} total`, `計 ${n} 名`, `총 ${n}명`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*个云账本$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 個雲帳本`, `${n} cloud ledgers`, `クラウド帳簿 ${n} 件`, `클라우드 장부 ${n}개`];
     return out[idx];
   }
 

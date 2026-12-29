@@ -1,6 +1,6 @@
 import type { DbAdapter } from './adapter.js';
 
-export const SCHEMA_VERSION = '20261227_002_auth_cloud_sync';
+export const SCHEMA_VERSION = '20261229_003_analytics_feedback_admin';
 
 export const SQLITE_DDL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -190,6 +190,65 @@ CREATE TABLE IF NOT EXISTS cloud_ledgers (
   UNIQUE(account_id, ledger_id)
 );
 CREATE INDEX IF NOT EXISTS idx_cloud_ledgers_account ON cloud_ledgers(account_id, deleted);
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id TEXT PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  visitor_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  account_id TEXT,
+  path TEXT NOT NULL DEFAULT '/',
+  referrer TEXT NOT NULL DEFAULT '',
+  referrer_host TEXT NOT NULL DEFAULT 'direct',
+  utm_source TEXT NOT NULL DEFAULT '',
+  utm_medium TEXT NOT NULL DEFAULT '',
+  utm_campaign TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT 'desktop',
+  os_name TEXT NOT NULL DEFAULT 'Other',
+  browser_name TEXT NOT NULL DEFAULT 'Other',
+  lang TEXT NOT NULL DEFAULT 'zh-CN',
+  screen_size TEXT NOT NULL DEFAULT '',
+  ip_hash TEXT NOT NULL DEFAULT '',
+  meta_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_analytics_created ON analytics_events(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_analytics_type_created ON analytics_events(event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_analytics_visitor ON analytics_events(visitor_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_feedbacks (
+  id TEXT PRIMARY KEY,
+  category TEXT NOT NULL DEFAULT 'feature',
+  rating INTEGER,
+  content TEXT NOT NULL,
+  contact TEXT NOT NULL DEFAULT '',
+  account_id TEXT,
+  user_email TEXT NOT NULL DEFAULT '',
+  visitor_id TEXT NOT NULL DEFAULT '',
+  page_url TEXT NOT NULL DEFAULT '',
+  lang TEXT NOT NULL DEFAULT 'zh-CN',
+  device_type TEXT NOT NULL DEFAULT 'desktop',
+  screen_size TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  app_version TEXT NOT NULL DEFAULT '',
+  ip_hash TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new',
+  admin_note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedbacks_status_created ON user_feedbacks(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_feedbacks_created ON user_feedbacks(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_used_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires ON admin_sessions(expires_at);
 `;
 
 export const POSTGRES_DDL = `
@@ -380,6 +439,65 @@ CREATE TABLE IF NOT EXISTS cloud_ledgers (
   UNIQUE(account_id, ledger_id)
 );
 CREATE INDEX IF NOT EXISTS idx_cloud_ledgers_account ON cloud_ledgers(account_id, deleted);
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id TEXT PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  visitor_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  account_id TEXT,
+  path TEXT NOT NULL DEFAULT '/',
+  referrer TEXT NOT NULL DEFAULT '',
+  referrer_host TEXT NOT NULL DEFAULT 'direct',
+  utm_source TEXT NOT NULL DEFAULT '',
+  utm_medium TEXT NOT NULL DEFAULT '',
+  utm_campaign TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT 'desktop',
+  os_name TEXT NOT NULL DEFAULT 'Other',
+  browser_name TEXT NOT NULL DEFAULT 'Other',
+  lang TEXT NOT NULL DEFAULT 'zh-CN',
+  screen_size TEXT NOT NULL DEFAULT '',
+  ip_hash TEXT NOT NULL DEFAULT '',
+  meta_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_analytics_created ON analytics_events(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_analytics_type_created ON analytics_events(event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_analytics_visitor ON analytics_events(visitor_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_feedbacks (
+  id TEXT PRIMARY KEY,
+  category TEXT NOT NULL DEFAULT 'feature',
+  rating INTEGER,
+  content TEXT NOT NULL,
+  contact TEXT NOT NULL DEFAULT '',
+  account_id TEXT,
+  user_email TEXT NOT NULL DEFAULT '',
+  visitor_id TEXT NOT NULL DEFAULT '',
+  page_url TEXT NOT NULL DEFAULT '',
+  lang TEXT NOT NULL DEFAULT 'zh-CN',
+  device_type TEXT NOT NULL DEFAULT 'desktop',
+  screen_size TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  app_version TEXT NOT NULL DEFAULT '',
+  ip_hash TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new',
+  admin_note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedbacks_status_created ON user_feedbacks(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_feedbacks_created ON user_feedbacks(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  last_used_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires ON admin_sessions(expires_at);
 `;
 
 export async function runMigrations(db: DbAdapter): Promise<void> {

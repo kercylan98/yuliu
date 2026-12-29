@@ -17,6 +17,7 @@ import {
   GitBranch,
   ImageDown,
   LifeBuoy,
+  MessageSquarePlus,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -143,6 +144,7 @@ interface MobileAppProps {
   cloudAuth?: CloudAuthController;
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
+  onOpenFeedback?: () => void;
   onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
@@ -322,6 +324,7 @@ export function MobileApp({
   cloudAuth,
   onOpenAuth,
   onOpenLegal,
+  onOpenFeedback,
   onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
@@ -846,6 +849,17 @@ export function MobileApp({
           ) : (
             !isPreviewMode && (
               <div className="flex shrink-0 items-center gap-1.5">
+                {onOpenFeedback && (
+                  <button
+                    type="button"
+                    onClick={onOpenFeedback}
+                    title="意见反馈"
+                    aria-label="意见反馈"
+                    className="btn-icon inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 hover:text-teal-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-teal-300"
+                  >
+                    <MessageSquarePlus className="h-4 w-4" />
+                  </button>
+                )}
                 {cloudAuth && onOpenAuth && (
                   <button
                     type="button"
@@ -2580,6 +2594,7 @@ export function MobileApp({
             cloudAuth={cloudAuth}
             onOpenAuth={onOpenAuth}
             onOpenLegal={onOpenLegal}
+            onOpenFeedback={onOpenFeedback}
             onCloudSyncToast={onCloudSyncToast}
             onMarkBackedUp={onMarkBackedUp}
             onPreviewBundle={onPreviewBundle}

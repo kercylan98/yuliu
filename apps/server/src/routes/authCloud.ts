@@ -79,7 +79,14 @@ function extractBearerToken(req: FastifyRequest): string {
 export function registerAuthCloudRoutes(
   app: FastifyInstance,
   authService: AuthCloudService,
-  options?: { disableRateLimit?: boolean },
+  options?: {
+    disableRateLimit?: boolean;
+    onTelemetryEvent?: (
+      eventType: 'user_registered' | 'user_logged_in',
+      accountId: string,
+      req: FastifyRequest,
+    ) => void;
+  },
 ): void {
   const authRateLimit = createRateLimiter(30, 15 * 60 * 1000);
 
@@ -99,13 +106,16 @@ export function registerAuthCloudRoutes(
     checkRateLimit(req, 'register');
     const body = registerSchema.parse(req.body);
     const res = await authService.register(body);
+    options?.onTelemetryEvent?.('user_registered', res.user.id, req);
     return reply.status(201).send(res);
   });
 
   app.post('/api/auth/login', async (req) => {
     checkRateLimit(req, 'login');
     const body = loginSchema.parse(req.body);
-    return authService.login(body);
+    const res = await authService.login(body);
+    options?.onTelemetryEvent?.('user_logged_in', res.user.id, req);
+    return res;
   });
 
   app.get('/api/auth/me', async (req) => {

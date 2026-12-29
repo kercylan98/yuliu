@@ -9,6 +9,7 @@ import {
   Home,
   Laptop,
   Lock,
+  MessageSquarePlus,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -41,6 +42,7 @@ interface OnboardingEmptyViewProps {
   onOpenRetirement?: () => void;
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
+  onOpenFeedback?: () => void;
   cloudUserEmail?: string | null;
 }
 
@@ -68,6 +70,7 @@ export function OnboardingEmptyView({
   onOpenRetirement,
   onOpenAuth,
   onOpenLegal,
+  onOpenFeedback,
   cloudUserEmail,
 }: OnboardingEmptyViewProps) {
   const { prefs, currencySymbol, tr } = usePreferences();
@@ -419,6 +422,19 @@ export function OnboardingEmptyView({
                       <ShieldCheck className="h-3 w-3" />
                       <span>《隐私政策》</span>
                     </button>
+                    {onOpenFeedback && (
+                      <>
+                        <span>·</span>
+                        <button
+                          type="button"
+                          onClick={onOpenFeedback}
+                          className="inline-flex items-center gap-1 transition hover:text-teal-700 dark:hover:text-teal-300"
+                        >
+                          <MessageSquarePlus className="h-3 w-3" />
+                          <span>意见反馈</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

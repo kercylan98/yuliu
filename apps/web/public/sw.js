@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yuliu-shell-v3';
+const CACHE_NAME = 'yuliu-shell-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -38,12 +38,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigation so fresh deploys load immediately, falling back to cache offline
+  // Network-first for HTML navigation so fresh deploys load immediately, falling back to cache offline (skip caching /admin)
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
+          if (
+            res &&
+            res.status === 200 &&
+            res.type === 'basic' &&
+            !url.pathname.startsWith('/admin')
+          ) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
           }
