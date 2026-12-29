@@ -24,6 +24,7 @@ export function MiniSparkline({
   unexpectedOverlayViews = null,
   ownPoolOverlayViews = null,
   whatIfOverlayViews = null,
+  whatIfLabel = '假设支出后',
   stressBandSeries = null,
   height = 196,
   onSelectPeriod,
@@ -34,6 +35,7 @@ export function MiniSparkline({
   unexpectedOverlayViews?: MonthlyView[] | null;
   ownPoolOverlayViews?: MonthlyView[] | null;
   whatIfOverlayViews?: MonthlyView[] | null;
+  whatIfLabel?: string;
   stressBandSeries?: MonteCarloPoint[] | null;
   height?: number;
   onSelectPeriod?: (mv: MonthlyView) => void;
@@ -42,9 +44,15 @@ export function MiniSparkline({
   const isDark = resolvedTheme === 'dark';
   const [pinnedPeriod, setPinnedPeriod] = useState<number | null>(null);
 
-  const data = monthlyViews.map((mv, idx) => ({
+  const isUltraLong = monthlyViews.length > 361;
+  const rawData = monthlyViews.map((mv, idx) => ({
     periodIndex: mv.periodIndex,
-    shortLabel: mv.periodIndex === 0 ? '过渡' : `${mv.periodIndex}月`,
+    shortLabel:
+      mv.periodIndex === 0
+        ? '过渡'
+        : isUltraLong && mv.periodIndex % 12 === 0
+          ? `${mv.periodIndex / 12}年`
+          : `${mv.periodIndex}月`,
     label: mv.label,
     closing: toChartNumber(mv.closingBalance),
     available: toChartNumber(mv.availableBuffer),
@@ -67,6 +75,23 @@ export function MiniSparkline({
       : null,
     raw: mv,
   }));
+
+  // Smart downsampling for 50–100 year mobile trajectories while preserving global minimum & pinned points
+  const data = (() => {
+    if (rawData.length <= 180) return rawData;
+    const mustKeep = new Set<number>([0, rawData.length - 1]);
+    let minIdx = 0;
+    for (let i = 1; i < rawData.length; i++) {
+      if (rawData[i].closing < rawData[minIdx].closing) minIdx = i;
+    }
+    mustKeep.add(minIdx);
+    if (pinnedPeriod !== null) {
+      const pIdx = rawData.findIndex((r) => r.periodIndex === pinnedPeriod);
+      if (pIdx >= 0) mustKeep.add(pIdx);
+    }
+    const stride = Math.ceil(rawData.length / 150);
+    return rawData.filter((_, i) => i % stride === 0 || mustKeep.has(i));
+  })();
 
   const pinnedRow = pinnedPeriod !== null ? data.find((d) => d.periodIndex === pinnedPeriod) ?? null : null;
 
@@ -195,6 +220,12 @@ export function MiniSparkline({
                     <div className="flex justify-between gap-3 text-violet-700 dark:text-violet-300">
                       <span>含自有缓冲余额</span>
                       <span className="font-semibold">{fmtMoney(row.ownPool)}</span>
+                    </div>
+                  )}
+                  {row.whatIf !== null && (
+                    <div className="flex justify-between gap-3 text-sky-700 dark:text-sky-300">
+                      <span>{whatIfLabel}</span>
+                      <span className="font-semibold">{fmtMoney(row.whatIf)}</span>
                     </div>
                   )}
                   {onSelectPeriod && (

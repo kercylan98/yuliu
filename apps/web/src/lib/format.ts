@@ -178,14 +178,29 @@ export function fmtCompactMoney(val: string | number | null | undefined): string
   const sign = neg ? '-' : '';
 
   if (activeLang === 'en-US') {
-    if (abs >= 1_000_000) return `${sign}${sym}${(abs / 1_000_000).toFixed(2)}M`;
+    if (abs >= 1_000_000_000_000) return `${sign}${sym}${(abs / 1_000_000_000_000).toFixed(2)}T`;
+    if (abs >= 1_000_000_000) return `${sign}${sym}${(abs / 1_000_000_000).toFixed(2)}B`;
+    if (abs >= 1_000_000) return `${sign}${sym}${(abs / 1_000_000).toFixed(abs >= 100_000_000 ? 0 : 2)}M`;
     if (abs >= 1_000) return `${sign}${sym}${(abs / 1_000).toFixed(1)}K`;
     return fmtMoney(val);
   }
-  if (abs >= 10000) {
+  if (abs >= 100_000_000) {
+    const unit =
+      activeLang === 'zh-TW' || activeLang === 'ja-JP'
+        ? '億'
+        : activeLang === 'ko-KR'
+          ? '억'
+          : '亿';
+    const valYi = abs / 100_000_000;
+    const digits = valYi >= 1000 ? 0 : valYi >= 100 ? 1 : 2;
+    return `${sign}${sym}${valYi.toFixed(digits)}${unit}`;
+  }
+  if (abs >= 10_000) {
     const unit =
       activeLang === 'zh-TW' ? '萬' : activeLang === 'ko-KR' ? '만' : '万';
-    return `${sign}${sym}${(abs / 10000).toFixed(2)}${unit}`;
+    const valWan = abs / 10_000;
+    const digits = valWan >= 1000 ? 0 : valWan >= 100 ? 1 : 2;
+    return `${sign}${sym}${valWan.toFixed(digits)}${unit}`;
   }
   return fmtMoney(val);
 }

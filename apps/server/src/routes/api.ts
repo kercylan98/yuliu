@@ -70,7 +70,7 @@ export function registerApiRoutes(
         startDate: z.string().optional(),
         startingCash: z.string().optional(),
         paydayDay: z.number().int().min(1).max(31).optional(),
-        horizonMonths: z.number().int().min(1).max(360).optional(),
+        horizonMonths: z.number().int().min(1).max(1200).optional(),
         cashAdvanceConfig: z.record(z.unknown()).optional(),
       })
       .parse(req.body);

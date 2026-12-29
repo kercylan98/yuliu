@@ -91,7 +91,7 @@ export function OnboardingEmptyView({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const h = Math.max(6, Math.min(360, Number(horizonMonths) || 24));
+    const h = Math.max(6, Math.min(1200, Number(horizonMonths) || 24));
     onCreateLedger({
       name: name.trim() || '我的现金流账本',
       startDate,
@@ -103,7 +103,7 @@ export function OnboardingEmptyView({
     });
   };
 
-  const horizonNum = Math.max(6, Math.min(360, Number(horizonMonths) || 24));
+  const horizonNum = Math.max(6, Math.min(1200, Number(horizonMonths) || 24));
   const horizonText =
     horizonNum >= 12 && horizonNum % 12 === 0
       ? `${horizonNum / 12} 年`
@@ -362,7 +362,7 @@ export function OnboardingEmptyView({
                           <input
                             type="number"
                             min={6}
-                            max={360}
+                            max={1200}
                             value={horizonMonths}
                             onChange={(e) => setHorizonMonths(e.target.value)}
                             className="mt-1 w-full rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"

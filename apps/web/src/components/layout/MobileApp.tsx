@@ -10,6 +10,7 @@ import {
   CreditCard,
   Dice5,
   Eye,
+  EyeOff,
   FileSpreadsheet,
   FileText,
   Flame,
@@ -31,6 +32,7 @@ import {
 import {
   D,
   analyzeKillLineAndRescue,
+  applyPlanGroupFilter,
   applyUnexpectedBufferToEntries,
   calculateCashflow,
   computeAutoKillLine,
@@ -40,12 +42,15 @@ import {
   computeLedgerGlobalSnapshot,
   deflateByInflation,
   diffDays,
+  evaluateAllPlanGroupsImpact,
   formatAmountStagesSummary,
   formatRateStagesSummary,
   getDayView,
   getEffectiveRecurringAmount,
+  isEntryEffectivelyActive,
   resolveEntryBranchMode,
   resolveInvestmentCategory,
+  type AllPlanGroupsAnalysis,
   type DailyExpenseCategory,
   type DailyExpenseItem,
   type DailyExpensePayMethod,
@@ -105,10 +110,12 @@ import { BrandMark } from '../common/BrandMark.js';
 import { DailyBudgetBar, parseQuickDailyExpense } from '../common/DailyBudgetBar.js';
 import { Money } from '../common/Money.js';
 import { MoneyMathInput } from '../common/MoneyMathInput.js';
+import { PlanGroupFilterBar } from '../common/PlanGroupFilterBar.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
 import { EntryEditor, PrePeriodEditor } from '../ledger/EntryEditorDrawer.js';
+import { PlanGroupsSection } from '../ledger/PlanGroupsSection.js';
 import type { LegalDocTab } from '../modals/LegalDocsModal.js';
 import { MonthDrilldownModal } from '../modals/MonthDrilldownModal.js';
 import type { ModalTab } from '../views/AssumptionsAndRunsModal.js';
@@ -125,6 +132,10 @@ interface MobileAppProps {
   runData: FullRunResponse;
   runs: RunRecord[];
   probabilityReport: ProbabilityBranchReport;
+  excludedGroupIds?: string[];
+  onToggleExcludeGroup?: (groupId: string) => void;
+  onResetExcludedGroups?: () => void;
+  planGroupsAnalysis?: AllPlanGroupsAnalysis | null;
   exportableBundle: ShareableLedgerBundle | null;
   backupStatus?: { needsBackup: boolean; overdue: boolean; lastBackupAt: string | null };
   cloudAuth?: CloudAuthController;
@@ -166,7 +177,7 @@ interface MobileAppProps {
   ) => void;
   onCloneEntry: (entry: Entry) => void;
   onDeleteEntry: (entry: Entry) => void;
-  onOpenNewEntry: (kind: EntryKind) => void;
+  onOpenNewEntry: (kind: EntryKind, groupId?: string | null) => void;
   onAddDailyExpense?: (item: Omit<DailyExpenseItem, 'id' | 'createdAt'>) => void;
   onDeleteDailyExpense?: (id: string) => void;
   onSetDailyBudgetOverride?: (amount: string | null) => void;
@@ -291,6 +302,10 @@ export function MobileApp({
   runData,
   runs,
   probabilityReport,
+  excludedGroupIds = [],
+  onToggleExcludeGroup,
+  onResetExcludedGroups,
+  planGroupsAnalysis = null,
   exportableBundle,
   backupStatus,
   cloudAuth,
@@ -379,6 +394,7 @@ export function MobileApp({
   const [drilldownPeriod, setDrilldownPeriod] = useState<number | null>(null);
   const [mobileChartMode, setMobileChartMode] = useState<'balance' | 'networth' | 'pension' | 'cashflow' | 'breakdown'>('balance');
   const [showMobileStressBand, setShowMobileStressBand] = useState(false);
+  const [showMobileBaseOverlay, setShowMobileBaseOverlay] = useState(false);
   const [mobileWhatIfAmount, setMobileWhatIfAmount] = useState('');
   const [showMobileUnexpected, setShowMobileUnexpected] = useState(false);
   const [readOnlyUnexpected, setReadOnlyUnexpected] = useState<UnexpectedBufferConfig>({
@@ -391,12 +407,45 @@ export function MobileApp({
   const { prefs, updatePrefs, currencySymbol } = usePreferences();
   const infOn = prefs.inflationEnabled;
   const infRate = prefs.inflationRatePct || '2.5';
+
+  const activeViewEntries = useMemo(
+    () =>
+      excludedGroupIds.length > 0
+        ? applyPlanGroupFilter(ledger, entries, excludedGroupIds)
+        : entries,
+    [ledger, entries, excludedGroupIds],
+  );
+
+  const mobilePlanGroupsAnalysis = useMemo(
+    () =>
+      planGroupsAnalysis ??
+      evaluateAllPlanGroupsImpact(ledger, prePeriod, entries, { excludedGroupIds }),
+    [planGroupsAnalysis, ledger, prePeriod, entries, excludedGroupIds],
+  );
+
+  const mobilePureBaseViews = useMemo<MonthlyView[] | null>(() => {
+    if (
+      !showMobileBaseOverlay ||
+      !mobilePlanGroupsAnalysis.hasPlanGroups ||
+      !mobilePlanGroupsAnalysis.pureBaseCalc
+    ) {
+      return null;
+    }
+    const views = mobilePlanGroupsAnalysis.pureBaseCalc.monthlyViews;
+    return infOn
+      ? views.map((mv) => ({
+          ...mv,
+          closingBalance: deflateByInflation(mv.closingBalance, mv.periodIndex, infRate),
+        }))
+      : views;
+  }, [showMobileBaseOverlay, mobilePlanGroupsAnalysis, infOn, infRate]);
+
   const mobileGlobalSnapshot = useMemo(
     () =>
       computeLedgerGlobalSnapshot(
         ledger,
         prePeriod,
-        entries,
+        activeViewEntries,
         runData.monthlyViews,
         runData.run.summary.globalMinBalance,
         runData.run.summary.firstNegativeDate,
@@ -404,7 +453,7 @@ export function MobileApp({
     [
       ledger,
       prePeriod,
-      entries,
+      activeViewEntries,
       runData.monthlyViews,
       runData.run.summary.globalMinBalance,
       runData.run.summary.firstNegativeDate,
@@ -441,7 +490,7 @@ export function MobileApp({
       createdAt: ledger.createdAt,
       updatedAt: ledger.updatedAt,
     };
-    const calc = calculateCashflow(ledger, prePeriod, [...entries, synthetic]);
+    const calc = calculateCashflow(ledger, prePeriod, [...activeViewEntries, synthetic]);
     const views = infOn
       ? calc.monthlyViews.map((mv) => ({
           ...mv,
@@ -456,7 +505,7 @@ export function MobileApp({
       breachesReserve: D(calc.summary.globalMinAvailableBuffer).lt(0),
       synthetic,
     };
-  }, [mobileWhatIfAmount, ledger, prePeriod, entries, infOn, infRate]);
+  }, [mobileWhatIfAmount, ledger, prePeriod, activeViewEntries, infOn, infRate]);
   const latestCheckIn = checkIns[checkIns.length - 1] ?? null;
   const mobileEarliestRetireAge = mobileGlobalSnapshot.retirement.reversePlan.earliestSafeRetireAge;
 
@@ -514,8 +563,8 @@ export function MobileApp({
   );
   const isBufferSafe = D(displayMin).gte(0);
   const mobileAutoKill = useMemo(
-    () => computeAutoKillLine(entries, monthlyViews, ledger.liquidityPool),
-    [entries, monthlyViews, ledger.liquidityPool],
+    () => computeAutoKillLine(activeViewEntries, monthlyViews, ledger.liquidityPool),
+    [activeViewEntries, monthlyViews, ledger.liquidityPool],
   );
   const mobileHitsKillLine =
     D(summary.globalMinBalance).lt(D(mobileAutoKill.breachFloor).minus('0.005')) ||
@@ -523,29 +572,49 @@ export function MobileApp({
   const firstMonthKey = prePeriod.endDate.slice(0, 7);
 
   const reserveEntry = entries.find((e) => e.kind === 'reserve' && e.isActive) ?? null;
+  const mobilePlanGroups = ledger.planGroups ?? [];
+  const validMobileGroupIds = useMemo(
+    () => new Set(mobilePlanGroups.map((g) => g.id)),
+    [mobilePlanGroups],
+  );
   const cashflowEntries = useMemo(
     () => entries.filter((e) => e.kind !== 'reserve'),
     [entries],
   );
+  const baseMobileCashflowEntries = useMemo(
+    () => cashflowEntries.filter((e) => !e.groupId || !validMobileGroupIds.has(e.groupId)),
+    [cashflowEntries, validMobileGroupIds],
+  );
+  const activeBaseMobileEntries = useMemo(
+    () => baseMobileCashflowEntries.filter((e) => e.isActive),
+    [baseMobileCashflowEntries],
+  );
+  const inactiveBaseMobileEntries = useMemo(
+    () => baseMobileCashflowEntries.filter((e) => !e.isActive),
+    [baseMobileCashflowEntries],
+  );
   const mobileMonthlyStruct = useMemo(
-    () => computeLedgerMonthlyStructure(cashflowEntries),
-    [cashflowEntries],
+    () =>
+      computeLedgerMonthlyStructure(
+        cashflowEntries.filter((e) => isEntryEffectivelyActive(e, ledger)),
+      ),
+    [cashflowEntries, ledger],
   );
 
   const countByKind = useMemo(() => {
-    const m: Record<string, number> = { all: cashflowEntries.length };
-    for (const e of cashflowEntries) {
+    const m: Record<string, number> = { all: activeBaseMobileEntries.length };
+    for (const e of activeBaseMobileEntries) {
       m[e.kind] = (m[e.kind] ?? 0) + 1;
     }
     return m;
-  }, [cashflowEntries]);
+  }, [activeBaseMobileEntries]);
 
   const filteredMobileEntries = useMemo(
     () =>
       ledgerFilter === 'all'
-        ? cashflowEntries
-        : cashflowEntries.filter((e) => e.kind === ledgerFilter),
-    [cashflowEntries, ledgerFilter],
+        ? activeBaseMobileEntries
+        : activeBaseMobileEntries.filter((e) => e.kind === ledgerFilter),
+    [activeBaseMobileEntries, ledgerFilter],
   );
 
   const editingEntry = editingEntryId
@@ -574,7 +643,7 @@ export function MobileApp({
   };
 
   const mobileUnexpected = useMemo(() => {
-    const applied = applyUnexpectedBufferToEntries(ledger, entries, activeUnexpectedCfg);
+    const applied = applyUnexpectedBufferToEntries(ledger, activeViewEntries, activeUnexpectedCfg);
     if (!activeUnexpectedCfg.enabled || D(applied.monthlyAmount).lte(0)) {
       return {
         active: false,
@@ -600,7 +669,7 @@ export function MobileApp({
       views,
       minAvailAfter: calc.summary.globalMinAvailableBuffer,
     };
-  }, [ledger, prePeriod, entries, activeUnexpectedCfg, infOn, infRate, summary.globalMinAvailableBuffer]);
+  }, [ledger, prePeriod, activeViewEntries, activeUnexpectedCfg, infOn, infRate, summary.globalMinAvailableBuffer]);
 
   const mobileOwnPoolViews = useMemo<MonthlyView[] | null>(() => {
     const pool = ledger.liquidityPool;
@@ -833,6 +902,28 @@ export function MobileApp({
               )}
             </div>
 
+            {/* Mobile Non-destructive Plan Group Exclusion Bar + Risk Alert */}
+            {mobilePlanGroups.length > 0 && onToggleExcludeGroup && (
+              <PlanGroupFilterBar
+                compact
+                planGroups={mobilePlanGroups}
+                excludedGroupIds={excludedGroupIds}
+                onToggleExcludeGroup={onToggleExcludeGroup}
+                onResetExcluded={onResetExcludedGroups}
+                analysis={mobilePlanGroupsAnalysis}
+                showPureBaseOverlay={showMobileBaseOverlay}
+                onTogglePureBaseOverlay={() => {
+                  setShowMobileBaseOverlay((v) => !v);
+                  if (overviewSubView !== 'chart') setOverviewSubView('chart');
+                  if (mobileChartMode !== 'balance') setMobileChartMode('balance');
+                }}
+                onJumpToDate={(d) => {
+                  setSelectedTimelineDate(d);
+                  setOverviewSubView('timeline');
+                }}
+              />
+            )}
+
             {overviewSubView === 'timeline' ? (
               <div className="space-y-3.5">
                 {/* Today-Anchored Selected Day Card + Quick-Log */}
@@ -908,9 +999,16 @@ export function MobileApp({
                             key={ev.id}
                             className="flex items-center justify-between rounded-xl bg-zinc-50/90 px-3 py-2 dark:bg-zinc-900/60"
                           >
-                            <span className="truncate pr-2 font-medium text-zinc-800 dark:text-zinc-200">
-                              {ev.title}
-                            </span>
+                            <div className="flex min-w-0 items-center gap-1.5 pr-2">
+                              <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">
+                                {ev.title}
+                              </span>
+                              {ev.groupName && (
+                                <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                                  {ev.groupName}
+                                </span>
+                              )}
+                            </div>
                             <span className={`shrink-0 font-bold ${fm.textClass}`}>
                               {fmtDelta(ev.signedCashDelta)}
                             </span>
@@ -1661,11 +1759,11 @@ export function MobileApp({
                     value={String(ledger.horizonMonths)}
                     onChange={(v) => onUpdateLedger({ horizonMonths: Number(v) })}
                     options={[
-                      ...[6, 12, 24, 36, 60, 120, 180, 240, 360].map((m) => ({
+                      ...[6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].map((m) => ({
                         value: String(m),
                         label: m >= 12 && m % 12 === 0 ? `${m / 12} 年` : `${m} 月`,
                       })),
-                      ...([6, 12, 24, 36, 60, 120, 180, 240, 360].includes(ledger.horizonMonths)
+                      ...([6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].includes(ledger.horizonMonths)
                         ? []
                         : [{ value: String(ledger.horizonMonths), label: `${ledger.horizonMonths} 月` }]),
                     ]}
@@ -1795,7 +1893,14 @@ export function MobileApp({
                     killLineFloor={mobileAutoKill.killLineAmount}
                     unexpectedOverlayViews={mobileUnexpected.views}
                     ownPoolOverlayViews={mobileOwnPoolViews}
-                    whatIfOverlayViews={mobileInlineWhatIf?.views ?? null}
+                    whatIfOverlayViews={mobileInlineWhatIf?.views ?? mobilePureBaseViews}
+                    whatIfLabel={
+                      mobileInlineWhatIf
+                        ? '假设支出后'
+                        : mobilePureBaseViews
+                          ? '纯基础底盘（不含规划组）'
+                          : undefined
+                    }
                     stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
                     height={204}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
@@ -2187,19 +2292,21 @@ export function MobileApp({
             </div>
 
             {filteredMobileEntries.length === 0 ? (
-              <div className="surface-card rounded-2xl px-5 py-14 text-center space-y-2.5">
+              <div className="surface-card rounded-2xl px-5 py-10 text-center space-y-2.5">
                 <div className="text-sm text-zinc-400">
-                  {cashflowEntries.length === 0
-                    ? '还没有收支条目，点击右上角「+ 记一笔」开始记录'
+                  {activeBaseMobileEntries.length === 0
+                    ? inactiveBaseMobileEntries.length > 0
+                      ? '当前基础条目均已停用，可在下方一键恢复启用'
+                      : '还没有收支条目，点击右上角「+ 记一笔」开始记录'
                     : '该分类下暂无条目'}
                 </div>
-                {cashflowEntries.length > 0 && ledgerFilter !== 'all' && (
+                {activeBaseMobileEntries.length > 0 && ledgerFilter !== 'all' && (
                   <button
                     type="button"
                     onClick={() => setLedgerFilter('all')}
                     className="rounded-xl bg-zinc-100 px-3.5 py-2 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
                   >
-                    {`查看全部 ${cashflowEntries.length} 条记录`}
+                    {`查看全部 ${activeBaseMobileEntries.length} 条记录`}
                   </button>
                 )}
               </div>
@@ -2297,6 +2404,84 @@ export function MobileApp({
                   );
                 })
             )}
+
+            {/* Mobile 1-Tap Re-Enable Tray for Paused Base Entries */}
+            {inactiveBaseMobileEntries.length > 0 && (
+              <section className="surface-card overflow-hidden rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800">
+                <div className="flex items-center justify-between gap-2 bg-zinc-50/75 px-4 py-3 dark:bg-zinc-900/50">
+                  <div className="flex items-center gap-2 text-xs">
+                    <EyeOff className="h-3.5 w-3.5 text-zinc-400" />
+                    <span className="font-semibold text-zinc-600 dark:text-zinc-300">
+                      {`已停用条目 (${inactiveBaseMobileEntries.length})`}
+                    </span>
+                  </div>
+                  {!isReadOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        for (const item of inactiveBaseMobileEntries) {
+                          onUpdateEntry(item.id, { isActive: true }, true);
+                        }
+                      }}
+                      className="btn-press inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>全部恢复</span>
+                    </button>
+                  )}
+                </div>
+                <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                  {inactiveBaseMobileEntries.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex min-h-[54px] items-center justify-between gap-3 px-4 py-2.5"
+                    >
+                      <button
+                        type="button"
+                        disabled={isReadOnly}
+                        onClick={() => !isReadOnly && setEditingEntryId(item.id)}
+                        className="min-w-0 flex-1 text-left opacity-60"
+                      >
+                        <div className="truncate text-sm font-medium text-zinc-700 line-through dark:text-zinc-300">
+                          {item.name}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] text-zinc-400">
+                          {getEntryAmountDisplay(item)}
+                        </div>
+                      </button>
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={() => onUpdateEntry(item.id, { isActive: true }, true)}
+                          className="btn-press inline-flex shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>恢复启用</span>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Mobile Modular Overlay Plan Groups Manager */}
+            <PlanGroupsSection
+              compact
+              planGroups={mobilePlanGroups}
+              entries={entries}
+              analysis={mobilePlanGroupsAnalysis}
+              disabled={isReadOnly}
+              onUpdatePlanGroups={(next) => onUpdateLedger({ planGroups: next })}
+              onAddEntryToGroup={isReadOnly ? undefined : (kind, gid) => onOpenNewEntry(kind, gid)}
+              onSelectEntry={(entry) => !isReadOnly && setEditingEntryId(entry.id)}
+              onUpdateEntry={onUpdateEntry}
+              onJumpToDate={(d) => {
+                setSelectedTimelineDate(d);
+                setOverviewSubView('timeline');
+                setTab('overview');
+              }}
+            />
           </div>
         )}
 

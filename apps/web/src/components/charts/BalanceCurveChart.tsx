@@ -107,8 +107,9 @@ export function BalanceCurveChart({
   const tpMap = new Map(summary.turningPoints.map((tp) => [tp.periodIndex, tp]));
   const reserveVal = toChartNumber(summary.reserveAmount);
   const killVal = Math.max(0, toChartNumber(killLineFloor));
+  const useYearLabels = monthlyViews.length > 360;
 
-  const data: ChartPoint[] = monthlyViews.map((mv, i) => {
+  const fullData: ChartPoint[] = monthlyViews.map((mv, i) => {
     const closing = toChartNumber(mv.closingBalance);
     const available = toChartNumber(mv.availableBuffer);
     const tp = tpMap.get(mv.periodIndex);
@@ -119,10 +120,16 @@ export function BalanceCurveChart({
     const expMi = pm?.expectedMinIntraday !== undefined ? toChartNumber(pm.expectedMinIntraday) : null;
     const optMi = pm?.optimisticMinIntraday !== undefined ? toChartNumber(pm.optimisticMinIntraday) : null;
     const pessMi = pm?.pessimisticMinIntraday !== undefined ? toChartNumber(pm.pessimisticMinIntraday) : null;
+    const shortLabel =
+      mv.periodIndex === 0
+        ? '过渡'
+        : useYearLabels && mv.periodIndex % 12 === 0
+          ? `${mv.periodIndex / 12}年`
+          : `${mv.periodIndex}月`;
 
     return {
       idx: mv.periodIndex,
-      shortLabel: mv.periodIndex === 0 ? '过渡' : `${mv.periodIndex}月`,
+      shortLabel,
       monthKey: mv.monthKey,
       label: mv.label,
       closing,
@@ -179,13 +186,31 @@ export function BalanceCurveChart({
     };
   });
 
+  // Smart downsampling for 50–100 year (600–1200 mo) curves so charts stay silky 60fps
+  // while ALWAYS preserving Period 0, Global Min, every Turning Point, every Milestone, and Final Period!
+  const data: ChartPoint[] = (() => {
+    if (fullData.length <= 260) return fullData;
+    const mustKeep = new Set<number>([0, fullData.length - 1]);
+    for (const ms of [...(summary.milestones ?? []), ...extraMilestones]) {
+      mustKeep.add(ms.periodIndex);
+    }
+    const step = Math.ceil(fullData.length / 200);
+    return fullData.filter(
+      (pt, idx) =>
+        mustKeep.has(pt.idx) ||
+        pt.isGlobalMin ||
+        pt.isTurningPoint ||
+        idx % step === 0,
+    );
+  })();
+
   const minPoint = data.find((d) => d.isGlobalMin) ?? null;
   const tpPoints = data.filter((d) => d.isTurningPoint);
-  const dataPeriodSet = new Map(data.map((d) => [d.idx, d.shortLabel]));
+  const dataPosMap = new Map(data.map((d, pos) => [d.idx, { label: d.shortLabel, pos }]));
   const combinedMilestones: ChartMilestone[] = [];
   const seenMsKeys = new Set<string>();
   for (const ms of [...(summary.milestones ?? []), ...extraMilestones]) {
-    if (ms.kind === 'min_cash' || !dataPeriodSet.has(ms.periodIndex)) continue;
+    if (ms.kind === 'min_cash' || !dataPosMap.has(ms.periodIndex)) continue;
     const dedupeKey = `${ms.periodIndex}-${ms.kind}`;
     if (seenMsKeys.has(dedupeKey)) continue;
     seenMsKeys.add(dedupeKey);
@@ -193,27 +218,37 @@ export function BalanceCurveChart({
   }
   combinedMilestones.sort((a, b) => a.periodIndex - b.periodIndex);
 
-  const totalSpan = Math.max(1, data.length);
-  const positionedMilestones = combinedMilestones.map((ms, idx) => {
-    const prevMs = idx > 0 ? combinedMilestones[idx - 1] : null;
-    const prevPrevMs = idx > 1 ? combinedMilestones[idx - 2] : null;
-    const closeToPrev =
-      prevMs !== null && Math.abs(ms.periodIndex - prevMs.periodIndex) / totalSpan < 0.16;
-    const closeToPrev2 =
-      prevPrevMs !== null && Math.abs(ms.periodIndex - prevPrevMs.periodIndex) / totalSpan < 0.24;
+  const totalSlots = Math.max(1, data.length - 1);
+  // Assign non-overlapping vertical label lanes (max 3 lanes) using true plotted X-fraction so 50–100y curves never stack text
+  const laneOccupiedUntil: number[] = [-1, -1, -1];
+  const positionedMilestones = combinedMilestones.map((ms) => {
+    const slot = dataPosMap.get(ms.periodIndex)!;
+    const posFrac = slot.pos / totalSlots;
     // Anchor label to the LEFT of the vertical guide near the right edge so it NEVER clips outside SVG!
-    const placeLeft = ms.periodIndex / totalSpan > 0.7;
-    const dy = closeToPrev && closeToPrev2 ? 30 : closeToPrev ? 15 : 0;
+    const placeLeft = posFrac > 0.72;
     const rawLabel = ms.kind === 'investment_goal' ? '定投达标' : ms.title;
     const localized = tr(rawLabel);
-    const maxChars = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(localized) ? 10 : 16;
+    const maxChars = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(localized) ? 8 : 14;
     const shortText = localized.length > maxChars ? `${localized.slice(0, maxChars)}…` : localized;
+    const estWidthFrac = Math.min(0.24, Math.max(0.11, shortText.length * 0.017));
+    const startFrac = placeLeft ? Math.max(0, posFrac - estWidthFrac) : posFrac;
+    const endFrac = placeLeft ? posFrac : Math.min(1, posFrac + estWidthFrac);
+
+    let chosenLane = -1;
+    for (let lane = 0; lane < laneOccupiedUntil.length; lane++) {
+      if (startFrac >= laneOccupiedUntil[lane] + 0.015) {
+        chosenLane = lane;
+        laneOccupiedUntil[lane] = endFrac;
+        break;
+      }
+    }
+
     return {
       ms,
-      xLabel: dataPeriodSet.get(ms.periodIndex)!,
+      xLabel: slot.label,
       placeLeft,
-      dy,
-      shortText,
+      dy: chosenLane >= 0 ? chosenLane * 16 : 0,
+      shortText: chosenLane >= 0 ? shortText : '',
     };
   });
 
@@ -307,7 +342,7 @@ export function BalanceCurveChart({
             tick={{ fontSize: 11, fill: axisColor }}
             tickLine={false}
             axisLine={false}
-            width={62}
+            width={68}
           />
 
           <Tooltip

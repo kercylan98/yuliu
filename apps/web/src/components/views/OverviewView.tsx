@@ -28,6 +28,7 @@ import {
   deflateByInflation,
   resolveEntryBranchMode,
   toChartNumber,
+  type AllPlanGroupsAnalysis,
   type ChartMilestone,
   type DailyExpenseItem,
   type Entry,
@@ -53,6 +54,7 @@ import {
 import { DailyBudgetBar } from '../common/DailyBudgetBar.js';
 import { Money } from '../common/Money.js';
 import { MoneyMathInput } from '../common/MoneyMathInput.js';
+import { PlanGroupFilterBar } from '../common/PlanGroupFilterBar.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
@@ -68,7 +70,7 @@ const MonthlyTableView = lazy(() =>
 export type OverviewCanvasMode = 'chart' | 'timeline' | 'table';
 type ChartDimension = 'balance' | 'networth' | 'pension' | 'cashflow' | 'breakdown';
 
-const HORIZON_PRESETS = [6, 12, 24, 36, 60, 120, 180, 240, 360];
+const HORIZON_PRESETS = [6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200];
 
 interface OverviewViewProps {
   ledger: Ledger;
@@ -76,6 +78,10 @@ interface OverviewViewProps {
   entries: Entry[];
   runData: FullRunResponse;
   probabilityReport: ProbabilityBranchReport;
+  excludedGroupIds?: string[];
+  onToggleExcludeGroup?: (groupId: string) => void;
+  onResetExcludedGroups?: () => void;
+  planGroupsAnalysis?: AllPlanGroupsAnalysis | null;
   canvasMode?: OverviewCanvasMode;
   onCanvasModeChange?: (mode: OverviewCanvasMode) => void;
   selectedDate?: string;
@@ -119,6 +125,10 @@ export function OverviewView({
   entries,
   runData,
   probabilityReport,
+  excludedGroupIds = [],
+  onToggleExcludeGroup,
+  onResetExcludedGroups,
+  planGroupsAnalysis = null,
   canvasMode: controlledCanvasMode,
   onCanvasModeChange,
   selectedDate,
@@ -187,6 +197,7 @@ export function OverviewView({
   const [chartDim, setChartDim] = useState<ChartDimension>('balance');
   const [showStressBand, setShowStressBand] = useState(false);
   const [showPensionLine, setShowPensionLine] = useState(false);
+  const [showPureBaseOverlay, setShowPureBaseOverlay] = useState(false);
   const [whatIfAmount, setWhatIfAmount] = useState('');
   const [whatIfDate, setWhatIfDate] = useState(ledger.startDate);
   const [viewportMonths, setViewportMonths] = useState<number | null>(null);
@@ -232,7 +243,7 @@ export function OverviewView({
     viewportMonths !== null && viewportMonths < ledger.horizonMonths ? viewportMonths : null;
 
   const viewportOptions = useMemo(() => {
-    const candidates = [12, 36, 60, 120].filter((m) => m < ledger.horizonMonths);
+    const candidates = [12, 36, 60, 120, 360, 600].filter((m) => m < ledger.horizonMonths);
     return candidates;
   }, [ledger.horizonMonths]);
 
@@ -573,6 +584,26 @@ export function OverviewView({
     return chartMonthlyViews.map((mv) => toChartNumber(mv.endingPensionBalance ?? '0'));
   }, [showPensionLine, globalSnapshot.hasPensionEntries, chartMonthlyViews]);
 
+  const pureBaseOverlayViews = useMemo<MonthlyView[] | null>(() => {
+    if (
+      !showPureBaseOverlay ||
+      !planGroupsAnalysis?.hasPlanGroups ||
+      !planGroupsAnalysis.pureBaseCalc
+    ) {
+      return null;
+    }
+    const sliced =
+      activeViewport !== null
+        ? planGroupsAnalysis.pureBaseCalc.monthlyViews.slice(0, activeViewport + 1)
+        : planGroupsAnalysis.pureBaseCalc.monthlyViews;
+    return infOn
+      ? sliced.map((mv) => ({
+          ...mv,
+          closingBalance: deflateByInflation(mv.closingBalance, mv.periodIndex, infRate),
+        }))
+      : sliced;
+  }, [showPureBaseOverlay, planGroupsAnalysis, activeViewport, infOn, infRate]);
+
   const safePct = probabilityReport.safeProbabilityPct;
   const earliestRetireAge = globalSnapshot.retirement.reversePlan.earliestSafeRetireAge;
 
@@ -677,6 +708,24 @@ export function OverviewView({
           )}
         </div>
       </div>
+
+      {/* Non-destructive Modular Plan Group Exclusion Bar + Kill-Line Safety Alert (Works across Chart, Calendar & Table!) */}
+      {(ledger.planGroups ?? []).length > 0 && onToggleExcludeGroup && (
+        <PlanGroupFilterBar
+          planGroups={ledger.planGroups ?? []}
+          excludedGroupIds={excludedGroupIds}
+          onToggleExcludeGroup={onToggleExcludeGroup}
+          onResetExcluded={onResetExcludedGroups}
+          analysis={planGroupsAnalysis}
+          showPureBaseOverlay={showPureBaseOverlay}
+          onTogglePureBaseOverlay={() => {
+            setShowPureBaseOverlay((v) => !v);
+            if (canvasMode !== 'chart') setCanvasMode('chart');
+            if (chartDim !== 'balance') setChartDim('balance');
+          }}
+          onJumpToDate={onJumpToDate}
+        />
+      )}
 
       {/* Inline Calendar View (same ledger timeline!) */}
       {canvasMode === 'timeline' && (
@@ -1138,6 +1187,12 @@ export function OverviewView({
                     <span>含自有缓冲</span>
                   </span>
                 )}
+                {chartDim === 'balance' && !inlineWhatIf && pureBaseOverlayViews && (
+                  <span className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-300">
+                    <span className="h-[2px] w-3 border-t-2 border-dashed border-sky-500" />
+                    <span>纯基础底盘（不含规划组）</span>
+                  </span>
+                )}
                 {chartDim === 'balance' && showKillLegend && (
                   <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
                     <span className="h-[2px] w-3 bg-rose-500" />
@@ -1408,8 +1463,14 @@ export function OverviewView({
                       highlightedBranchId={highlightedBranchId}
                       unexpectedOverlayViews={unexpectedAnalysis.chartViews}
                       ownPoolOverlayViews={ownPoolChartViews}
-                      whatIfOverlayViews={inlineWhatIf?.views ?? null}
-                      whatIfLabel={inlineWhatIf ? `假设花 ${fmtMoney(inlineWhatIf.amount)}` : undefined}
+                      whatIfOverlayViews={inlineWhatIf?.views ?? pureBaseOverlayViews}
+                      whatIfLabel={
+                        inlineWhatIf
+                          ? `假设花 ${fmtMoney(inlineWhatIf.amount)}`
+                          : pureBaseOverlayViews
+                            ? '纯基础底盘（不含规划组）'
+                            : undefined
+                      }
                       pensionOverlayValues={chartPensionOverlayValues}
                       stressBandSeries={chartStressSeries}
                       extraMilestones={retirementChartMilestones}

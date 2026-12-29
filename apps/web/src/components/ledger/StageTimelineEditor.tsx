@@ -410,7 +410,7 @@ export function AmountStagesEditor({
                     type="number"
                     inputMode="numeric"
                     min={1}
-                    max={360}
+                    max={1200}
                     disabled={disabled}
                     value={st.fromMonth}
                     onChange={(e) =>
@@ -425,7 +425,7 @@ export function AmountStagesEditor({
                     type="number"
                     inputMode="numeric"
                     min={st.fromMonth}
-                    max={360}
+                    max={1200}
                     placeholder="长期"
                     disabled={disabled}
                     value={st.toMonth ?? ''}

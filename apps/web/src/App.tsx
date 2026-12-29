@@ -15,7 +15,11 @@ import {
   Undo2,
 } from 'lucide-react';
 import {
+  applyPlanGroupFilter,
+  calculateCashflow,
   calculateEarlySettlement,
+  calculateProbabilityBranches,
+  evaluateAllPlanGroupsImpact,
   runEntrySensitivityAnalysis,
   runSensitivityAnalysis,
   type DailyExpenseItem,
@@ -163,6 +167,8 @@ export function App() {
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [newEntryKind, setNewEntryKind] = useState<EntryKind | null>(null);
+  const [newEntryGroupId, setNewEntryGroupId] = useState<string | null>(null);
+  const [excludedGroupIds, setExcludedGroupIds] = useState<string[]>([]);
   const [modalTab, setModalTab] = useState<ModalTab | null>(null);
   const [lastCreated, setLastCreated] = useState<{
     entryId: string;
@@ -291,8 +297,9 @@ export function App() {
   const activeRunData = previewWorkspace?.runData ?? ws.runData ?? null;
   const activeProbReport = previewWorkspace?.probabilityReport ?? ws.probabilityReport ?? null;
 
-  // Default calendar date to today (clamped cleanly to active ledger range) and reset on ledger switch
+  // Default calendar date to today (clamped cleanly to active ledger range) and reset view filters on ledger switch
   useEffect(() => {
+    setExcludedGroupIds([]);
     if (activeLedger && activeRunData) {
       setSelectedDate(
         resolveDefaultCalendarDate(activeRunData.monthlyViews, activeLedger.startDate),
@@ -300,6 +307,68 @@ export function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLedger?.id]);
+
+  const toggleExcludeGroup = (groupId: string) => {
+    setExcludedGroupIds((prev) =>
+      prev.includes(groupId) ? prev.filter((id) => id !== groupId) : [...prev, groupId],
+    );
+  };
+
+  const planGroupsAnalysis = useMemo(() => {
+    if (!activeLedger || !activePrePeriod || !activeEntries) return null;
+    return evaluateAllPlanGroupsImpact(activeLedger, activePrePeriod, activeEntries, {
+      excludedGroupIds,
+    });
+  }, [activeLedger, activePrePeriod, activeEntries, excludedGroupIds]);
+
+  const viewComputation = useMemo(() => {
+    if (
+      !activeLedger ||
+      !activePrePeriod ||
+      !activeEntries ||
+      !activeRunData ||
+      !activeProbReport
+    ) {
+      return null;
+    }
+    const activeGroups = (activeLedger.planGroups ?? []).filter((g) => g.enabled);
+    const effectiveExcluded = excludedGroupIds.filter((id) =>
+      activeGroups.some((g) => g.id === id),
+    );
+    if (effectiveExcluded.length === 0) {
+      return {
+        entries: activeEntries,
+        runData: activeRunData,
+        probabilityReport: activeProbReport,
+      };
+    }
+    const filteredEntries = applyPlanGroupFilter(activeLedger, activeEntries, effectiveExcluded);
+    const calc = calculateCashflow(activeLedger, activePrePeriod, filteredEntries);
+    const prob = calculateProbabilityBranches(activeLedger, activePrePeriod, filteredEntries);
+    return {
+      entries: filteredEntries,
+      runData: {
+        ...activeRunData,
+        run: {
+          ...activeRunData.run,
+          paramsHash: calc.paramsHash,
+          summary: calc.summary,
+          identityCheck: calc.identityCheck,
+        },
+        columns: calc.columns,
+        events: calc.events,
+        monthlyViews: calc.monthlyViews,
+      },
+      probabilityReport: prob,
+    };
+  }, [
+    activeLedger,
+    activePrePeriod,
+    activeEntries,
+    activeRunData,
+    activeProbReport,
+    excludedGroupIds,
+  ]);
 
   // Auto-open import/preview modal when a `#share=YL1:...` URL is opened
   useEffect(() => {
@@ -588,6 +657,9 @@ export function App() {
   const entries = activeEntries;
   const runData = activeRunData;
   const probabilityReport = activeProbReport;
+  const viewEntries = viewComputation?.entries ?? entries;
+  const viewRunData = viewComputation?.runData ?? runData;
+  const viewProbReport = viewComputation?.probabilityReport ?? probabilityReport;
   const firstMonthKey = prePeriod.endDate.slice(0, 7);
   const reserveEntry = entries.find((e) => e.kind === 'reserve' && e.isActive) ?? null;
 
@@ -735,9 +807,13 @@ export function App() {
           ledger={ledger}
           prePeriod={prePeriod}
           entries={entries}
-          runData={runData}
+          runData={viewRunData}
           runs={isPreviewMode ? [] : ws.runs}
-          probabilityReport={probabilityReport}
+          probabilityReport={viewProbReport}
+          excludedGroupIds={excludedGroupIds}
+          onToggleExcludeGroup={toggleExcludeGroup}
+          onResetExcludedGroups={() => setExcludedGroupIds([])}
+          planGroupsAnalysis={planGroupsAnalysis}
           exportableBundle={isPreviewMode ? activeReadOnlyBundle : ws.exportableBundle}
           backupStatus={ws.backupStatus}
           cloudAuth={isStrictReadOnly ? undefined : cloudAuth}
@@ -782,7 +858,12 @@ export function App() {
           onUpdateEntry={(id, patch, imm) => !isPreviewMode && ws.updateEntry(id, patch, imm)}
           onCloneEntry={(e) => !isPreviewMode && ws.cloneEntry(e.id)}
           onDeleteEntry={(e) => !isPreviewMode && ws.deleteEntry(e.id)}
-          onOpenNewEntry={(kind) => !isPreviewMode && setNewEntryKind(kind)}
+          onOpenNewEntry={(kind, groupId) => {
+            if (!isPreviewMode) {
+              setNewEntryGroupId(groupId ?? null);
+              setNewEntryKind(kind);
+            }
+          }}
           onAddDailyExpense={isPreviewMode ? undefined : handleAddDailyExpense}
           onDeleteDailyExpense={isPreviewMode ? undefined : handleDeleteDailyExpense}
           onSetDailyBudgetOverride={isPreviewMode ? undefined : handleSetDailyBudgetOverride}
@@ -816,17 +897,23 @@ export function App() {
         {newEntryKind && !isPreviewMode && (
           <NewEntryModal
             initialKind={newEntryKind}
+            initialGroupId={newEntryGroupId}
+            planGroups={ledger.planGroups ?? []}
             defaultDate={ledger.startDate}
             firstMonthKey={firstMonthKey}
             paydayDay={ledger.paydayDay}
             onSwitchToQuickCommand={() => setQuickCmdTab('nlp')}
-            onCancel={() => setNewEntryKind(null)}
+            onCancel={() => {
+              setNewEntryKind(null);
+              setNewEntryGroupId(null);
+            }}
             onCreate={async (input) => {
               const id = ws.createEntry(input);
               if (id) {
                 setLastCreated({ entryId: id, kind: input.kind, name: input.name, ts: Date.now() });
               }
               setNewEntryKind(null);
+              setNewEntryGroupId(null);
             }}
           />
         )}
@@ -1282,9 +1369,13 @@ export function App() {
                   <OverviewView
                     ledger={ledger}
                     prePeriod={prePeriod}
-                    entries={entries}
-                    runData={runData}
-                    probabilityReport={probabilityReport}
+                    entries={viewEntries}
+                    runData={viewRunData}
+                    probabilityReport={viewProbReport}
+                    excludedGroupIds={excludedGroupIds}
+                    onToggleExcludeGroup={toggleExcludeGroup}
+                    onResetExcludedGroups={() => setExcludedGroupIds([])}
+                    planGroupsAnalysis={planGroupsAnalysis}
                     canvasMode={overviewCanvasMode}
                     onCanvasModeChange={setOverviewCanvasMode}
                     selectedDate={
@@ -1358,7 +1449,15 @@ export function App() {
                     lastCreated={isPreviewMode ? null : lastCreated}
                     latestCheckInDate={ws.checkIns[ws.checkIns.length - 1]?.date ?? null}
                     onOpenCheckIn={isPreviewMode ? undefined : () => setShowCheckIn(true)}
-                    onAddEntry={isPreviewMode ? undefined : (kind) => setNewEntryKind(kind)}
+                    onAddEntry={
+                      isPreviewMode
+                        ? undefined
+                        : (kind, groupId) => {
+                            setNewEntryGroupId(groupId ?? null);
+                            setNewEntryKind(kind);
+                          }
+                    }
+                    onJumpToDate={jumpToTimelineDate}
                     onUpdateLedger={(patch) => ws.updateLedger(patch)}
                     onUpdatePrePeriod={(patch) => ws.updatePrePeriod(patch)}
                     onUpdateReserve={(amt, checkFrom) => ws.upsertReserve(amt, checkFrom)}
@@ -1475,17 +1574,23 @@ export function App() {
       {newEntryKind && !isPreviewMode && (
         <NewEntryModal
           initialKind={newEntryKind}
+          initialGroupId={newEntryGroupId}
+          planGroups={ledger.planGroups ?? []}
           defaultDate={ledger.startDate}
           firstMonthKey={firstMonthKey}
           paydayDay={ledger.paydayDay}
           onSwitchToQuickCommand={() => setQuickCmdTab('nlp')}
-          onCancel={() => setNewEntryKind(null)}
+          onCancel={() => {
+            setNewEntryKind(null);
+            setNewEntryGroupId(null);
+          }}
           onCreate={async (input) => {
             const id = ws.createEntry(input);
             if (id) {
               setLastCreated({ entryId: id, kind: input.kind, name: input.name, ts: Date.now() });
             }
             setNewEntryKind(null);
+            setNewEntryGroupId(null);
           }}
         />
       )}

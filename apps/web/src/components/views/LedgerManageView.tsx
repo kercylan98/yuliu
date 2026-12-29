@@ -17,6 +17,7 @@ import {
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
   containsMathOperator,
+  evaluateAllPlanGroupsImpact,
   evaluateMoneyExpression,
   formatAmountStagesSummary,
   formatRateStagesSummary,
@@ -32,6 +33,7 @@ import {
   type Ledger,
   type LiabilityPayload,
   type OneoffPayload,
+  type PlanGroup,
   type PrePeriod,
   type RecurringPayload,
   type ReservePayload,
@@ -52,6 +54,7 @@ import {
 import { Money } from '../common/Money.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
+import { PlanGroupsSection } from '../ledger/PlanGroupsSection.js';
 
 const FILTER_TABS: Array<{ key: 'all' | Exclude<EntryKind, 'reserve'>; label: string }> = [
   { key: 'all', label: '全部' },
@@ -204,7 +207,8 @@ interface LedgerManageViewProps {
   disabled?: boolean;
   latestCheckInDate?: string | null;
   onOpenCheckIn?: () => void;
-  onAddEntry?: (kind: EntryKind) => void;
+  onAddEntry?: (kind: EntryKind, groupId?: string | null) => void;
+  onJumpToDate?: (date: string) => void;
   onUpdateLedger: (patch: Partial<Ledger>) => void;
   onUpdatePrePeriod: (patch: Partial<PrePeriod>) => void;
   onUpdateReserve: (amount: string, checkFrom?: string) => void;
@@ -229,6 +233,7 @@ export function LedgerManageView({
   latestCheckInDate,
   onOpenCheckIn,
   onAddEntry,
+  onJumpToDate,
   onUpdateLedger,
   onUpdatePrePeriod,
   onUpdateReserve,
@@ -259,9 +264,23 @@ export function LedgerManageView({
   const reserveEntry = entries.find((e) => e.kind === 'reserve' && e.isActive) ?? null;
   const reserveVal = reserveEntry ? (reserveEntry.payload as ReservePayload).amount ?? '0' : '0';
 
+  const planGroups: PlanGroup[] = ledger.planGroups ?? [];
+  const validGroupIds = useMemo(() => new Set(planGroups.map((g) => g.id)), [planGroups]);
+
   const cashflowEntries = useMemo(
     () => entries.filter((e) => e.kind !== 'reserve'),
     [entries],
+  );
+
+  // Flat base living entries (not assigned to an overlay PlanGroup)
+  const baseEntries = useMemo(
+    () => cashflowEntries.filter((e) => !e.groupId || !validGroupIds.has(e.groupId)),
+    [cashflowEntries, validGroupIds],
+  );
+
+  const planGroupsAnalysis = useMemo(
+    () => evaluateAllPlanGroupsImpact(ledger, prePeriod, entries),
+    [ledger, prePeriod, entries],
   );
 
   const monthlyStruct = useMemo(
@@ -269,14 +288,18 @@ export function LedgerManageView({
     [cashflowEntries],
   );
 
-  const inactiveCount = cashflowEntries.filter((e) => !e.isActive).length;
-  const probCount = cashflowEntries.filter(
+  const inactiveEntries = useMemo(
+    () => baseEntries.filter((e) => !e.isActive),
+    [baseEntries],
+  );
+  const inactiveCount = inactiveEntries.length;
+  const probCount = baseEntries.filter(
     (e) => e.isActive && resolveEntryBranchMode(e) !== 'certain',
   ).length;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return cashflowEntries.filter((e) => {
+    return baseEntries.filter((e) => {
       if (!showInactive && !e.isActive) return false;
       if (kindFilter !== 'all' && e.kind !== kindFilter) return false;
       if (onlyProb && resolveEntryBranchMode(e) === 'certain') return false;
@@ -286,7 +309,7 @@ export function LedgerManageView({
       }
       return true;
     });
-  }, [cashflowEntries, kindFilter, query, onlyProb, showInactive]);
+  }, [baseEntries, kindFilter, query, onlyProb, showInactive]);
 
   const semanticGroups = useMemo(() => buildSemanticLedgerGroups(filtered), [filtered]);
   const visibleGroups = useMemo(
@@ -296,13 +319,13 @@ export function LedgerManageView({
 
   const countByKind = useMemo(() => {
     const m: Record<string, number> = { all: 0 };
-    for (const e of cashflowEntries) {
+    for (const e of baseEntries) {
       if (!showInactive && !e.isActive) continue;
       m.all += 1;
       m[e.kind] = (m[e.kind] ?? 0) + 1;
     }
     return m;
-  }, [cashflowEntries, showInactive]);
+  }, [baseEntries, showInactive]);
 
   const isBufferSafe = D(summary.globalMinAvailableBuffer).gte(0);
   const netSurplusPositive = monthlyStruct.monthlyNetSurplus.gte(0);
@@ -360,15 +383,15 @@ export function LedgerManageView({
                 <Select
                   size="sm"
                   variant="subtle"
-                  className="w-[104px]"
+                  className="w-[116px]"
                   value={String(ledger.horizonMonths)}
                   onChange={(v) => onUpdateLedger({ horizonMonths: Number(v) })}
                   options={[
-                    ...[6, 12, 24, 36, 60, 120, 180, 240, 360].map((m) => ({
+                    ...[6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].map((m) => ({
                       value: String(m),
                       label: m >= 12 && m % 12 === 0 ? `${m} 月 (${m / 12}年)` : `${m} 个月`,
                     })),
-                    ...([6, 12, 24, 36, 60, 120, 180, 240, 360].includes(ledger.horizonMonths)
+                    ...([6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].includes(ledger.horizonMonths)
                       ? []
                       : [{ value: String(ledger.horizonMonths), label: `${ledger.horizonMonths} 个月` }]),
                   ]}
@@ -660,10 +683,10 @@ export function LedgerManageView({
                       <div
                         key={entry.id}
                         className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition hover:bg-zinc-50/75 dark:hover:bg-zinc-800/35 ${
-                          !entry.isActive ? 'opacity-45' : ''
-                        } ${isJustCreated ? 'animate-recalc-flash bg-teal-50/35 dark:bg-teal-500/10' : ''}`}
+                          isJustCreated ? 'animate-recalc-flash bg-teal-50/35 dark:bg-teal-500/10' : ''
+                        }`}
                       >
-                        <div className="flex min-w-[200px] flex-1 items-center gap-3">
+                        <div className={`flex min-w-[200px] flex-1 items-center gap-3 ${!entry.isActive ? 'opacity-50' : ''}`}>
                           <span className={`h-2 w-2 shrink-0 rounded-full ${KIND_DOT[entry.kind]}`} />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -1066,20 +1089,29 @@ export function LedgerManageView({
                                 <Copy className="h-3.5 w-3.5" />
                               </button>
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onUpdateEntry(entry.id, { isActive: !entry.isActive }, true)
-                                }
-                                className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                                title={entry.isActive ? '停用' : '启用'}
-                              >
-                                {entry.isActive ? (
+                              {!entry.isActive ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateEntry(entry.id, { isActive: true }, true)
+                                  }
+                                  className="btn-press inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-700"
+                                >
+                                  <Eye className="h-3 w-3" />
+                                  <span>恢复启用</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateEntry(entry.id, { isActive: false }, true)
+                                  }
+                                  className="btn-icon rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                  title="停用"
+                                >
                                   <EyeOff className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Eye className="h-3.5 w-3.5" />
-                                )}
-                              </button>
+                                </button>
+                              )}
 
                               <button
                                 type="button"
@@ -1101,6 +1133,82 @@ export function LedgerManageView({
           })}
         </div>
       )}
+
+      {/* 5. Dedicated 1-Click Re-Enable Tray for Paused Base Entries (Never lose track of paused items!) */}
+      {inactiveCount > 0 && !showInactive && (
+        <section className="surface-card overflow-hidden rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-zinc-50/70 px-4 py-2.5 dark:bg-zinc-900/50">
+            <div className="flex items-center gap-2 text-xs">
+              <EyeOff className="h-3.5 w-3.5 text-zinc-400" />
+              <span className="font-semibold text-zinc-600 dark:text-zinc-300">
+                {`已停用条目 (${inactiveCount})`}
+              </span>
+              <span className="text-[11px] text-zinc-400">随时一键恢复参与计算</span>
+            </div>
+            {!disabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  for (const item of inactiveEntries) {
+                    onUpdateEntry(item.id, { isActive: true }, true);
+                  }
+                }}
+                className="btn-press inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
+              >
+                <Eye className="h-3 w-3" />
+                <span>全部恢复</span>
+              </button>
+            )}
+          </div>
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+            {inactiveEntries.map((item) => {
+              const meta = ENTRY_KIND_META[item.kind];
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectEntry(item)}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left opacity-60 hover:opacity-100"
+                  >
+                    <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                      {meta.short}
+                    </span>
+                    <span className="truncate font-medium text-zinc-700 line-through dark:text-zinc-300">
+                      {item.name}
+                    </span>
+                  </button>
+                  {!disabled && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateEntry(item.id, { isActive: true }, true)}
+                      className="btn-press inline-flex shrink-0 items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-700"
+                    >
+                      <Eye className="h-3 w-3" />
+                      <span>恢复启用</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 6. Modular Overlay Plan Groups (Default ON, Kill-Line Safety Audit, View-Excludable!) */}
+      <PlanGroupsSection
+        planGroups={planGroups}
+        entries={entries}
+        analysis={planGroupsAnalysis}
+        disabled={disabled}
+        onUpdatePlanGroups={(next) => onUpdateLedger({ planGroups: next })}
+        onAddEntryToGroup={onAddEntry ? (kind, gid) => onAddEntry(kind, gid) : undefined}
+        onSelectEntry={onSelectEntry}
+        onUpdateEntry={onUpdateEntry}
+        onJumpToDate={onJumpToDate}
+      />
     </div>
   );
 }

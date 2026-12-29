@@ -172,6 +172,23 @@ export interface DailyExpenseItem {
   createdAt: string;
 }
 
+export type PlanGroupColor = 'teal' | 'violet' | 'sky' | 'amber' | 'rose';
+
+/**
+ * Optional overlay plan pack / group attached to a Ledger (e.g. "投资规划", "买车方案").
+ * Base living entries keep groupId = null (flat, zero forced grouping); grouped entries
+ * are active by default and can be excluded in charts/tables or audited for Kill-Line safety.
+ */
+export interface PlanGroup {
+  id: string;
+  name: string;
+  /** Default true; when false, all entries in this group pause cleanly as a unit */
+  enabled: boolean;
+  color: PlanGroupColor;
+  notes?: string;
+  createdAt: string;
+}
+
 export interface Ledger {
   id: string;
   userId: string;
@@ -187,6 +204,8 @@ export interface Ledger {
   unexpectedBuffer?: UnexpectedBufferConfig;
   liquidityPool?: LiquidityPoolConfig;
   retirementProfile?: RetirementProfileConfig;
+  /** Optional modular overlay plan packs (default ON; exclude in charts/tables or stress-check against Kill-Line) */
+  planGroups?: PlanGroup[];
   /** Lightweight daily spending logs reconciled against the monthly living budget pool */
   dailyExpenses?: DailyExpenseItem[];
   /** Optional explicit monthly discretionary spending budget override (otherwise auto-linked to living/commute recurring entries) */
@@ -469,6 +488,8 @@ export interface Entry {
   name: string;
   source: string;
   isActive: boolean;
+  /** Optional overlay plan pack ID (null/undefined = flat base living entry) */
+  groupId?: string | null;
   confirmedStatus: ConfirmedStatus;
   /**
    * Branching mode:
@@ -495,6 +516,7 @@ export interface ScenarioEntryOverride {
   entryId?: string;
   name?: string;
   isActive?: boolean;
+  groupId?: string | null;
   confirmedStatus?: ConfirmedStatus;
   branchMode?: EntryBranchMode;
   probability?: number;
@@ -542,6 +564,9 @@ export interface CashEvent {
   sequence: number;
   entryId: string | null;
   entryCode: string | null;
+  /** Set when this event originates from a modular PlanGroup pack */
+  groupId?: string | null;
+  groupName?: string | null;
   title: string;
   flowType: FlowType;
   columnKey: string;

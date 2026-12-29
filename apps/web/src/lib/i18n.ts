@@ -3062,6 +3062,94 @@ const EXACT_PHRASES: Record<string, Quad> = {
   ],
   '最紧日': ['最緊日', 'Tightest Day', '最逼迫日', '최저일'],
   '断流线': ['斷流線', 'Cash-Out Floor', '残高ゼロ線', '고갈선'],
+  // === 1-Click Re-Enable, Modular Overlay Plan Groups & 100-Year Horizon ===
+  '推演周期（6–1200 个月）': ['推演週期（6–1200 個月）', 'Horizon (6–1200 Months)', '予測期間（6〜1200ヶ月）', '예측 기간 (6–1200개월)'],
+  '50年': ['50年', '50y', '50年', '50년'],
+  '100年': ['100年', '100y', '100年', '100년'],
+  '50 年': ['50 年', '50 yr', '50年', '50년'],
+  '100 年': ['100 年', '100 yr', '100年', '100년'],
+  '前30年': ['前30年', 'First 30y', '最初の30年', '첫 30년'],
+  '前50年': ['前50年', 'First 50y', '最初の50年', '첫 50년'],
+  '恢复启用': ['恢復啟用', 'Re-enable', '再有効化', '다시 활성화'],
+  '全部恢复': ['全部恢復', 'Restore All', 'すべて復元', '모두 복원'],
+  '随时一键恢复参与计算': ['隨時一鍵恢復參與計算', 'Re-enable any item in 1 click', 'ワンクリックで計算に復帰', '원클릭으로 계산에 다시 포함'],
+  '当前基础条目均已停用，可在下方一键恢复启用': [
+    '目前基礎項目均已停用，可在下方一鍵恢復啟用',
+    'All base entries are currently paused — restore any item in 1 click below',
+    '基礎項目はすべて停止中です。下からワンクリックで復元できます',
+    '모든 기본 항목이 중지되어 있습니다. 아래에서 원클릭으로 복원하세요',
+  ],
+  '叠加规划组': ['疊加規劃組', 'Overlay Plan Groups', '重畳計画グループ', '중첩 계획 그룹'],
+  '默认参与全账本推演 · 图表可按需排除': [
+    '預設參與全帳本推演 · 圖表可按需排除',
+    'Active by default · Exclude anytime on charts',
+    '既定で全試算に参加・グラフで任意除外可',
+    '기본 전체 반영 · 차트에서 자유롭게 제외 가능',
+  ],
+  '基础生活条目继续平铺；把投资规划、买车方案等成套条目建组管理，自动体检叠加后是否会触发资金断层或跌破斩杀线': [
+    '基礎生活項目繼續平鋪；把投資規劃、買車方案等成套項目建組管理，自動體檢疊加後是否會觸發資金斷層或跌破斬殺線',
+    'Keep base living entries flat; group modular plans (investing, buying a car, etc.) to auto-audit cash-gap and Kill-Line safety.',
+    '基本の生活項目はそのまま平置き。投資計画や車購入案などをグループ管理し、資金ショートや生存ライン割れを自動診断します。',
+    '기본 생활 항목은 그대로 두고, 투자 계획·차량 구매 등 묶음 항목을 그룹으로 관리하여 자금 공백 및 킬라인 안전성을 자동 점검합니다.',
+  ],
+  '新建规划组': ['新建規劃組', 'New Plan Group', '新規グループ', '새 계획 그룹'],
+  '快速预设：': ['快速預設：', 'Quick presets:', 'クイック作成：', '빠른 프리셋:'],
+  '投资规划': ['投資規劃', 'Investment Plan', '投資計画', '투자 계획'],
+  '买车方案': ['買車方案', 'Car Purchase Plan', 'マイカー計画', '차량 구매안'],
+  '副业拓展': ['副業拓展', 'Side Hustle Plan', '副業プラン', '부업 계획'],
+  '大额消费计划': ['大額消費計畫', 'Major Purchase Plan', '大型支出計画', '대형 소비 계획'],
+  '+ 投资规划': ['+ 投資規劃', '+ Investment Plan', '+ 投資計画', '+ 투자 계획'],
+  '+ 买车方案': ['+ 買車方案', '+ Car Purchase Plan', '+ マイカー計画', '+ 차량 구매안'],
+  '+ 副业拓展': ['+ 副業拓展', '+ Side Hustle Plan', '+ 副業プラン', '+ 부업 계획'],
+  '+ 大额消费计划': ['+ 大額消費計畫', '+ Major Purchase Plan', '+ 大型支出計画', '+ 대형 소비 계획'],
+  '输入规划组名称，如：投资规划 / 买车方案': [
+    '輸入規劃組名稱，如：投資規劃 / 買車方案',
+    'Plan group name, e.g. Investment Plan / Car Plan',
+    'グループ名を入力（例：投資計画 / マイカー案）',
+    '그룹 이름 입력 (예: 투자 계획 / 차량 구매안)',
+  ],
+  '尚未创建叠加规划组。需要成套试算「投资规划」「买车方案」并体检是否跌破斩杀线时，点击右上角「+ 新建规划组」即可。': [
+    '尚未建立疊加規劃組。需要成套試算「投資規劃」「買車方案」並體檢是否跌破斬殺線時，點擊右上角「+ 新建規劃組」即可。',
+    'No overlay plan groups yet. Click "+ New Plan Group" above to group investing or major plans and audit Kill-Line impact.',
+    '重畳計画グループはまだありません。投資計画や大型支出をまとめて試算するには右上の「+ 新規グループ」を押してください。',
+    '아직 중첩 계획 그룹이 없습니다. 투자 계획이나 대형 지출을 묶어 킬라인 영향을 점검하려면 오른쪽 상단의 "+ 새 계획 그룹"을 누르세요.',
+  ],
+  '整组已停用': ['整組已停用', 'Group Paused', 'グループ停止中', '그룹 중지됨'],
+  '往组里加条目': ['往組裡加項目', 'Add Entry', '項目を追加', '항목 추가'],
+  '暂停整组': ['暫停整組', 'Pause Group', 'グループ停止', '그룹 중지'],
+  '解散分组（组内条目保留回基础账本）': [
+    '解散分組（組內項目保留回基礎帳本）',
+    'Dissolve group (keep all entries in base ledger)',
+    'グループを解散（項目は基礎帳簿へ戻す）',
+    '그룹 해제 (내부 항목은 기본 장부로 복귀)',
+  ],
+  '查看该日流水': ['查看該日流水', 'Inspect Date', 'この日の明細を見る', '해당 날짜 내역 보기'],
+  '组内暂无条目，点上方「+ 往组里加条目」，或在已有条目的编辑抽屉里将其归入此组': [
+    '組內暫無項目，點上方「+ 往組裡加項目」，或在已有項目的編輯抽屜裡將其歸入此組',
+    'No entries in this group yet. Click "+ Add Entry" above or assign an existing entry from its editor drawer.',
+    '項目がありません。上の「+ 項目を追加」を押すか、既存項目の編集画面から割り当ててください。',
+    '그룹에 항목이 없습니다. 위의 "+ 항목 추가"를 누르거나 기존 항목 편집 화면에서 이 그룹에 배정하세요.',
+  ],
+  '移回基础账本': ['移回基礎帳本', 'Move to Base Ledger', '基礎帳簿へ戻す', '기본 장부로 이동'],
+  '归属规划组': ['歸屬規劃組', 'Plan Group', '所属グループ', '소속 계획 그룹'],
+  '基础生活（不分组）': ['基礎生活（不分組）', 'Base Living (Ungrouped)', '基礎生活（グループなし）', '기본 생활 (그룹 없음)'],
+  '点击重新并入当前视图': ['點擊重新併入目前視圖', 'Click to re-include in view', 'クリックで表示に再合算', '클릭하여 현재 보기에 다시 포함'],
+  '点击先排除此组，仅看基础生活影响': [
+    '點擊先排除此組，僅看基礎生活影響',
+    'Click to exclude this group from view',
+    'クリックでこのグループを表示から除外',
+    '클릭하여 이 그룹을 보기에서 임시 제외',
+  ],
+  '全部恢复显示': ['全部恢復顯示', 'Show All Groups', 'すべて再表示', '모두 다시 표시'],
+  '底盘对比线': ['底盤對比線', 'Baseline Curve', '基礎比較線', '기본 추이선'],
+  '纯基础底盘（不含规划组）': [
+    '純基礎底盤（不含規劃組）',
+    'Pure Base (Excl. Plan Groups)',
+    '基礎推移のみ（計画グループ除外）',
+    '기본 생활 추이 (계획 그룹 제외)',
+  ],
+  '定位风险日': ['定位風險日', 'Jump to Risk Date', 'リスク日へ移動', '리스크 날짜로 이동'],
+  '假设支出后': ['假設支出後', 'After What-If', '仮支出後', '가정 지출 후'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -5682,6 +5770,118 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `移行期に ${n}件記録、移行予算を ${ov} 超過`,
       `전환기 ${n}건 기록, 전환 예산 ${ov} 초과`,
     ];
+    return out[idx];
+  }
+
+  if ((m = trimmed.match(/^已停用条目\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `已停用條目 (${n})`,
+      `Paused Entries (${n})`,
+      `停止中の項目 (${n})`,
+      `중지된 항목 (${n})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*条$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 條`, `${n} items`, `${n}件`, `${n}개`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)[（(]已暂停[）)]$/))) {
+    const [, name] = m;
+    const inner = translateText(name.trim(), lang);
+    const out: Quad = [
+      `${inner}（已暫停）`,
+      `${inner} (Paused)`,
+      `${inner}（停止中）`,
+      `${inner} (일시중지)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^加入此组后\s*([\d-]*)\s*将触发资金断层[（(]缺口\s*-([^）)]+)[）)]，可能导致资金见底$/))) {
+    const [, dt, gap] = m;
+    const d = dt.trim();
+    const out: Quad = [
+      `加入此組後 ${d} 將觸發資金斷層（缺口 -${gap}），可能導致資金見底`,
+      `Adding this group triggers a cash gap${d ? ` on ${d}` : ''} (-${gap} shortfall)`,
+      `この組を加えると${d ? ` ${d} に` : ''}資金ショート（不足 -${gap}）が発生します`,
+      `이 그룹을 추가하면${d ? ` ${d}에` : ''} 자금 공백(부족 -${gap})이 발생합니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^加入此组后\s*([\d-]*)\s*现金压低至月生存斩杀线以下[（(]余\s*([^<]+)\s*<\s*([^）)]+)[）)]$/))) {
+    const [, dt, bal, floor] = m;
+    const d = dt.trim();
+    const out: Quad = [
+      `加入此組後 ${d} 現金壓低至月生存斬殺線以下（餘 ${bal.trim()} < ${floor.trim()}）`,
+      `Adding this group pushes cash below monthly survival floor${d ? ` on ${d}` : ''} (${bal.trim()} < ${floor.trim()})`,
+      `この組を加えると${d ? ` ${d} に` : ''}月間生存ラインを下回ります（残 ${bal.trim()} < ${floor.trim()}）`,
+      `이 그룹을 추가하면${d ? ` ${d}에` : ''} 현금이 월 생존 킬라인 아래로 내려갑니다 (${bal.trim()} < ${floor.trim()})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^加入此组后\s*([\d-]*)\s*将挤压应急备用金[（(]最低可花\s*([^）)]+)[）)]$/))) {
+    const [, dt, amt] = m;
+    const d = dt.trim();
+    const out: Quad = [
+      `加入此組後 ${d} 將擠壓應急備用金（最低可花 ${amt}）`,
+      `Adding this group dips into emergency reserve${d ? ` on ${d}` : ''} (min free ${amt})`,
+      `この組を加えると${d ? ` ${d} に` : ''}緊急予備費を圧迫します（最低余剰 ${amt}）`,
+      `이 그룹을 추가하면${d ? ` ${d}에` : ''} 비상금을 압박합니다 (최저 가용 ${amt})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^安全叠加\s*·\s*不断流不破生存线\s*·\s*最紧日\s*([^·]+)\s*·\s*期末净资产\s*(.+)$/))) {
+    const [, dMin, dNw] = m;
+    const out: Quad = [
+      `安全疊加 · 不斷流不破生存線 · 最緊日 ${dMin.trim()} · 期末淨資產 ${dNw.trim()}`,
+      `Safe overlay · No cash gap · Tightest ${dMin.trim()} · Ending Net Worth ${dNw.trim()}`,
+      `安全に重畳可能・ショートなし・最逼迫 ${dMin.trim()}・期末純資産 ${dNw.trim()}`,
+      `안전 중첩 · 자금 공백 없음 · 최저일 ${dMin.trim()} · 기말 순자산 ${dNw.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^叠加规划组后\s*([\d-]*)\s*将出现资金断层[（(]缺口\s*-([^）)]+)[）)]，可点上方规划组先排除排查$/))) {
+    const [, dt, gap] = m;
+    const d = dt.trim();
+    const out: Quad = [
+      `疊加規劃組後 ${d} 將出現資金斷層（缺口 -${gap}），可點上方規劃組先排除排查`,
+      `Included plan groups cause a cash gap${d ? ` on ${d}` : ''} (-${gap}) — click a group above to exclude`,
+      `計画グループ重畳により${d ? ` ${d} に` : ''}資金ショート（-${gap}）発生・上のタグで除外できます`,
+      `계획 그룹 중첩 시${d ? ` ${d}에` : ''} 자금 공백(-${gap}) 발생 · 위 그룹을 눌러 제외해 보세요`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^叠加规划组后\s*([\d-]*)\s*现金跌破月生存斩杀线[（(]([^）)]+)[）)]，可点上方规划组对比基础底盘$/))) {
+    const [, dt, floor] = m;
+    const d = dt.trim();
+    const out: Quad = [
+      `疊加規劃組後 ${d} 現金跌破月生存斬殺線（${floor}），可點上方規劃組對比基礎底盤`,
+      `Included plan groups drop cash below survival Kill-Line (${floor})${d ? ` on ${d}` : ''} — click a group above to compare baseline`,
+      `計画グループ重畳により${d ? ` ${d} に` : ''}月間生存ライン（${floor}）割れ・上のタグで基礎推移と比較可能`,
+      `계획 그룹 중첩 시${d ? ` ${d}에` : ''} 현금이 월 생존 킬라인(${floor}) 미만으로 하락 · 위 그룹으로 비교하세요`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^叠加影响：最紧日\s*([^·]+)\s*·\s*净资产\s*(.+)$/))) {
+    const [, dMin, dNw] = m;
+    const out: Quad = [
+      `疊加影響：最緊日 ${dMin.trim()} · 淨資產 ${dNw.trim()}`,
+      `Overlay impact: Tightest ${dMin.trim()} · Net Worth ${dNw.trim()}`,
+      `重畳影響：最逼迫 ${dMin.trim()}・純資産 ${dNw.trim()}`,
+      `중첩 영향: 최저일 ${dMin.trim()} · 순자산 ${dNw.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^前(\d+)年$/))) {
+    const [, n] = m;
+    const out: Quad = [`前${n}年`, `First ${n}y`, `最初の${n}年`, `첫 ${n}년`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*年$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n}年`, `${n}y`, `${n}年`, `${n}년`];
     return out[idx];
   }
 

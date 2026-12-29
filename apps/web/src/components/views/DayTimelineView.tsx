@@ -372,6 +372,11 @@ export function DayTimelineView({
                         <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">
                           {ev.title}
                         </span>
+                        {ev.groupName && (
+                          <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                            {ev.groupName}
+                          </span>
+                        )}
                         {ev.confirmedStatus === 'assumed' && <AssumedBadge compact />}
                       </div>
                       {ev.notes && (

@@ -43,6 +43,7 @@ import {
   type LiabilityPrepayment,
   type OneoffMilestone,
   type OneoffPayload,
+  type PlanGroup,
   type PrePeriod,
   type RateStage,
   type RecurringPayload,
@@ -476,7 +477,7 @@ export function PrePeriodEditor({
         <div className="space-y-2.5 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-              推演周期（6–360 个月）
+              推演周期（6–1200 个月）
             </span>
             <span className="text-xs text-zinc-400 tabular-nums">
               {Number(horizonMonths) >= 12 && Number(horizonMonths) % 12 === 0
@@ -485,7 +486,7 @@ export function PrePeriodEditor({
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {[6, 12, 24, 36, 60, 120, 180, 240, 360].map((m) => (
+            {[6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].map((m) => (
               <button
                 key={m}
                 type="button"
@@ -510,12 +511,12 @@ export function PrePeriodEditor({
               <input
                 type="number"
                 min={6}
-                max={360}
+                max={1200}
                 disabled={disabled}
                 value={horizonMonths}
                 onChange={(e) => setHorizonMonths(e.target.value)}
                 onBlur={() => {
-                  const n = Math.max(6, Math.min(360, Math.round(Number(horizonMonths) || 24)));
+                  const n = Math.max(6, Math.min(1200, Math.round(Number(horizonMonths) || 24)));
                   setHorizonMonths(String(n));
                   if (n !== ledger.horizonMonths) {
                     onUpdateLedger({ horizonMonths: n });
@@ -712,7 +713,7 @@ export function EntryEditor({
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs sm:text-[11px] ${
                 entry.isActive
                   ? 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                  : 'bg-rose-50 text-rose-700 font-medium dark:bg-rose-950/50 dark:text-rose-300'
+                  : 'bg-teal-600 text-white font-semibold hover:bg-teal-700'
               }`}
             >
               {entry.isActive ? (
@@ -721,7 +722,7 @@ export function EntryEditor({
                 </>
               ) : (
                 <>
-                  <Eye className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> 重新启用
+                  <Eye className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> 恢复启用
                 </>
               )}
             </button>
@@ -736,6 +737,30 @@ export function EntryEditor({
             </button>
           )}
         </div>
+
+        {/* Optional Plan Group Assignment (visible whenever ledger has planGroups) */}
+        {(ledger?.planGroups ?? []).length > 0 && entry.kind !== 'reserve' && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 px-3 py-2.5 dark:bg-zinc-900/65">
+            <span className="shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              归属规划组
+            </span>
+            <Select
+              size="sm"
+              variant="bordered"
+              disabled={disabled}
+              className="w-[196px]"
+              value={entry.groupId ?? ''}
+              onChange={(v) => onUpdateEntry(entry.id, { groupId: v || null }, true)}
+              options={[
+                { value: '', label: '基础生活（不分组）' },
+                ...(ledger?.planGroups ?? []).map((g) => ({
+                  value: g.id,
+                  label: g.enabled ? g.name : `${g.name}（已暂停）`,
+                })),
+              ]}
+            />
+          </div>
+        )}
 
         {/* 3-Way Branch Mode Card: Certain / Choice (Do vs Skip) / Probability */}
         {entry.kind !== 'reserve' && (
@@ -2553,6 +2578,8 @@ const MODAL_CATEGORIES: Array<{
 
 export function NewEntryModal({
   initialKind,
+  initialGroupId = null,
+  planGroups = [],
   defaultDate,
   firstMonthKey,
   paydayDay = 5,
@@ -2561,6 +2588,8 @@ export function NewEntryModal({
   onCreate,
 }: {
   initialKind: EntryKind;
+  initialGroupId?: string | null;
+  planGroups?: PlanGroup[];
   defaultDate?: string;
   firstMonthKey?: string;
   paydayDay?: number;
@@ -2571,6 +2600,7 @@ export function NewEntryModal({
     name: string;
     source: string;
     isActive: boolean;
+    groupId?: string | null;
     confirmedStatus: ConfirmedStatus;
     branchMode?: EntryBranchMode;
     probability?: number;
@@ -2591,6 +2621,7 @@ export function NewEntryModal({
   })();
 
   const [kind, setKind] = useState<Exclude<EntryKind, 'reserve'>>(safeInitial);
+  const [groupId, setGroupId] = useState<string>(initialGroupId ?? '');
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [incomeSubKind, setIncomeSubKind] = useState<IncomePayload['subKind']>('salary');
@@ -2771,6 +2802,7 @@ export function NewEntryModal({
       name: name.trim(),
       source: '',
       isActive: true,
+      groupId: groupId || null,
       confirmedStatus: branchMode !== 'certain' || cleanAmt === null ? 'assumed' : 'confirmed',
       branchMode,
       probability: effectiveProb,
@@ -2889,6 +2921,23 @@ export function NewEntryModal({
               {ENTRY_KIND_META[kind].hint}
             </p>
           </div>
+
+          {planGroups.length > 0 && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 dark:bg-zinc-900/70">
+              <span className="shrink-0 text-xs text-zinc-500 sm:text-[11px]">归属规划组</span>
+              <Select
+                size="sm"
+                variant="bordered"
+                className="w-[200px]"
+                value={groupId}
+                onChange={setGroupId}
+                options={[
+                  { value: '', label: '基础生活（不分组）' },
+                  ...planGroups.map((g) => ({ value: g.id, label: g.name })),
+                ]}
+              />
+            </div>
+          )}
 
           {/* Stable Core Fields (NEVER jump position across categories!) */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

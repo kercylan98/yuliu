@@ -127,6 +127,47 @@ function canonicalize(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Returns true if an entry is active AND not belonging to a disabled or excluded PlanGroup.
+ */
+export function isEntryEffectivelyActive(
+  entry: Entry,
+  ledger: Pick<Ledger, 'planGroups'>,
+  excludedGroupIds?: ReadonlySet<string> | string[] | null,
+): boolean {
+  if (!entry.isActive) return false;
+  if (!entry.groupId) return true;
+  if (excludedGroupIds) {
+    const ex =
+      excludedGroupIds instanceof Set ? excludedGroupIds : new Set(excludedGroupIds);
+    if (ex.has(entry.groupId)) return false;
+  }
+  const grp = (ledger.planGroups ?? []).find((g) => g.id === entry.groupId);
+  if (grp && !grp.enabled) return false;
+  return true;
+}
+
+/**
+ * Returns a new entries array where entries belonging to disabled or view-excluded PlanGroups
+ * are marked `isActive: false` (non-destructive, zero mutation to caller's entries).
+ */
+export function applyPlanGroupFilter(
+  ledger: Pick<Ledger, 'planGroups'>,
+  entries: Entry[],
+  excludedGroupIds?: ReadonlySet<string> | string[] | null,
+): Entry[] {
+  const disabledSet = new Set<string>(
+    (ledger.planGroups ?? []).filter((g) => !g.enabled).map((g) => g.id),
+  );
+  if (excludedGroupIds) {
+    for (const id of excludedGroupIds) disabledSet.add(id);
+  }
+  if (disabledSet.size === 0) return entries;
+  return entries.map((e) =>
+    e.isActive && e.groupId && disabledSet.has(e.groupId) ? { ...e, isActive: false } : e,
+  );
+}
+
 export function computeParamsHash(
   ledger: Ledger,
   prePeriod: PrePeriod,
@@ -139,6 +180,10 @@ export function computeParamsHash(
       paydayDay: ledger.paydayDay,
       horizonMonths: ledger.horizonMonths,
       cashAdvanceConfig: ledger.cashAdvanceConfig,
+      planGroups: (ledger.planGroups ?? []).map((g) => ({
+        id: g.id,
+        enabled: g.enabled,
+      })),
     },
     prePeriod: {
       startDate: prePeriod.startDate,
@@ -153,6 +198,7 @@ export function computeParamsHash(
         kind: e.kind,
         name: e.name,
         isActive: e.isActive,
+        groupId: e.groupId ?? null,
         confirmedStatus: e.confirmedStatus,
         effectiveDate: e.effectiveDate,
         endDate: e.endDate,
@@ -798,8 +844,11 @@ export function calculateCashflow(
   const scenarioId = options?.scenario?.id ?? null;
   const paramsHash = computeParamsHash(ledger, prePeriod, entries);
 
+  const disabledGroupIds = new Set(
+    (ledger.planGroups ?? []).filter((g) => !g.enabled).map((g) => g.id),
+  );
   const activeEntries = [...entries]
-    .filter((e) => e.isActive)
+    .filter((e) => e.isActive && (!e.groupId || !disabledGroupIds.has(e.groupId)))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
 
   // Resolve reserve rule (supports multiple reserve entries summed, earliest checkFrom)
@@ -2857,6 +2906,29 @@ export function calculateCashflow(
     (a, b) => groupRank[a.group] - groupRank[b.group],
   );
 
+  // Stamp source PlanGroup metadata onto emitted cash events for Calendar, Table & Drilldown tagging
+  const planGroupById = new Map((ledger.planGroups ?? []).map((g) => [g.id, g]));
+  if (planGroupById.size > 0) {
+    const entryGroupById = new Map<string, { id: string; name: string }>();
+    const entryGroupByCode = new Map<string, { id: string; name: string }>();
+    for (const e of entries) {
+      if (!e.groupId) continue;
+      const grp = planGroupById.get(e.groupId);
+      if (!grp) continue;
+      entryGroupById.set(e.id, { id: grp.id, name: grp.name });
+      entryGroupByCode.set(e.code, { id: grp.id, name: grp.name });
+    }
+    for (const ev of allEvents) {
+      const hit =
+        (ev.entryId ? entryGroupById.get(ev.entryId) : undefined) ??
+        (ev.entryCode ? entryGroupByCode.get(ev.entryCode) : undefined);
+      if (hit) {
+        ev.groupId = hit.id;
+        ev.groupName = hit.name;
+      }
+    }
+  }
+
   return {
     paramsHash,
     columns,
@@ -3972,7 +4044,8 @@ export function calculateProbabilityBranches(
     baseEntries,
     options?.overrides ?? options?.scenario?.overrides ?? null,
   );
-  const { ledger, prePeriod, entries } = applied;
+  const { ledger, prePeriod, entries: rawEntries } = applied;
+  const entries = applyPlanGroupFilter(ledger, rawEntries);
 
   // Separate 0%-probability items (deterministic altAmount) from active branching factors (choice + 1..99% probability)
   const allFactors: ProbabilityFactor[] = [];
@@ -3996,7 +4069,13 @@ export function calculateProbabilityBranches(
     );
   });
   const maxFactors =
-    ledger.horizonMonths > 120 ? 4 : ledger.horizonMonths > 60 ? 5 : 6;
+    ledger.horizonMonths > 360
+      ? 3
+      : ledger.horizonMonths > 120
+        ? 4
+        : ledger.horizonMonths > 60
+          ? 5
+          : 6;
   const activeFactors = ranked.slice(0, maxFactors);
   const overflowFactors = ranked.slice(maxFactors);
   const choiceFactors = activeFactors.filter((f) => f.branchMode === 'choice');

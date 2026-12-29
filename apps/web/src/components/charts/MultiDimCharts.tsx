@@ -52,7 +52,8 @@ export function NetWorthWealthChart({
     ? toChartNumber(summary.investmentSummary.overallTargetAmount)
     : null;
 
-  const data = monthlyViews.map((mv, idx) => {
+  const useYearLabels = monthlyViews.length > 360;
+  const fullData = monthlyViews.map((mv, idx) => {
     const cash = toChartNumber(mv.closingBalance);
     const invBal = toChartNumber(mv.endingInvestmentBalance ?? '0');
     const pensionBal = toChartNumber(mv.endingPensionBalance ?? '0');
@@ -62,7 +63,12 @@ export function NetWorthWealthChart({
     const netWorth = toChartNumber(mv.endingNetWorth ?? mv.closingBalance);
     const mcPt = stressBandSeries?.[idx];
     return {
-      shortLabel: mv.periodIndex === 0 ? '过渡' : `${mv.periodIndex}月`,
+      shortLabel:
+        mv.periodIndex === 0
+          ? '过渡'
+          : useYearLabels && mv.periodIndex % 12 === 0
+            ? `${mv.periodIndex / 12}年`
+            : `${mv.periodIndex}月`,
       label: mv.label,
       cash: Math.max(0, cash),
       rawCash: cash,
@@ -78,6 +84,13 @@ export function NetWorthWealthChart({
       raw: mv,
     };
   });
+  const data =
+    fullData.length <= 260
+      ? fullData
+      : (() => {
+          const step = Math.ceil(fullData.length / 200);
+          return fullData.filter((_, idx) => idx === 0 || idx === fullData.length - 1 || idx % step === 0);
+        })();
 
   const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';
   const axisColor = isDark ? '#71717A' : '#A1A1AA';
@@ -318,8 +331,11 @@ export function MonthlyCashflowBarChart({
   const isDark = resolvedTheme === 'dark';
   const [pinnedPeriod, setPinnedPeriod] = useState<number | null>(null);
 
-  const data = monthlyViews.slice(1).map((mv) => ({
-    shortLabel: `${mv.periodIndex}月`,
+  const rawBarData = monthlyViews.slice(1).map((mv) => ({
+    shortLabel:
+      monthlyViews.length > 360 && mv.periodIndex % 12 === 0
+        ? `${mv.periodIndex / 12}年`
+        : `${mv.periodIndex}月`,
     label: mv.label,
     ownIn: toChartNumber(mv.ownInflowTotal),
     finIn: toChartNumber(mv.financingInflowTotal),
@@ -327,6 +343,15 @@ export function MonthlyCashflowBarChart({
     net: toChartNumber(mv.ownNetCashflow),
     raw: mv,
   }));
+  const data =
+    rawBarData.length <= 180
+      ? rawBarData
+      : (() => {
+          const step = Math.ceil(rawBarData.length / 120);
+          return rawBarData.filter(
+            (_, idx) => idx === 0 || idx === rawBarData.length - 1 || idx % step === 0,
+          );
+        })();
 
   const hasFinancing = data.some((d) => d.finIn > 0);
   const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';

@@ -332,7 +332,7 @@ export function PersonalView({
                   startDate: activeLedger.startDate,
                   startingCash: newCash.trim() || '0',
                   paydayDay: activeLedger.paydayDay,
-                  horizonMonths: Math.max(6, Math.min(360, Number(newHorizon) || 24)),
+                  horizonMonths: Math.max(6, Math.min(1200, Number(newHorizon) || 24)),
                 });
                 setNewName('');
                 setNewCash('');
@@ -369,7 +369,7 @@ export function PersonalView({
                 <input
                   type="number"
                   min={6}
-                  max={360}
+                  max={1200}
                   value={newHorizon}
                   onChange={(e) => setNewHorizon(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-950"
