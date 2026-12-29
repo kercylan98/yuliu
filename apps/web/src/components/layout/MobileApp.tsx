@@ -51,6 +51,7 @@ import {
   resolveEntryBranchMode,
   resolveInvestmentCategory,
   type AllPlanGroupsAnalysis,
+  type ChartMilestone,
   type DailyExpenseCategory,
   type DailyExpenseItem,
   type DailyExpensePayMethod,
@@ -115,6 +116,7 @@ import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
 import { EntryEditor, PrePeriodEditor } from '../ledger/EntryEditorDrawer.js';
+import { LedgerHealthAndDebtBar } from '../ledger/LedgerHealthAndDebtBar.js';
 import { PlanGroupsSection } from '../ledger/PlanGroupsSection.js';
 import type { LegalDocTab } from '../modals/LegalDocsModal.js';
 import { MonthDrilldownModal } from '../modals/MonthDrilldownModal.js';
@@ -181,6 +183,7 @@ interface MobileAppProps {
   onAddDailyExpense?: (item: Omit<DailyExpenseItem, 'id' | 'createdAt'>) => void;
   onDeleteDailyExpense?: (id: string) => void;
   onSetDailyBudgetOverride?: (amount: string | null) => void;
+  onCalibrateLivingBudget?: (amount: string, livingEntryId: string | null) => void;
   onSaveInlineWhatIf?: (
     entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
   ) => void;
@@ -347,6 +350,7 @@ export function MobileApp({
   onAddDailyExpense,
   onDeleteDailyExpense,
   onSetDailyBudgetOverride,
+  onCalibrateLivingBudget,
   onSaveInlineWhatIf,
   onOpenQuickSpendCheck,
   onOpenKillLineRescue,
@@ -516,6 +520,38 @@ export function MobileApp({
   }, [mobileWhatIfAmount, ledger, prePeriod, activeViewEntries, infOn, infRate]);
   const latestCheckIn = checkIns[checkIns.length - 1] ?? null;
   const mobileEarliestRetireAge = mobileGlobalSnapshot.retirement.reversePlan.earliestSafeRetireAge;
+  const mobileRetirementMilestones = useMemo<ChartMilestone[]>(() => {
+    const out: ChartMilestone[] = [];
+    const rIn = mobileGlobalSnapshot.retirement.input;
+    const curAge = rIn.currentAge;
+    const maxP = runData.monthlyViews.length - 1;
+    const pushAge = (
+      age: number | null,
+      kind: 'retirement_safe' | 'retirement_target' | 'pension_claim',
+      title: string,
+    ) => {
+      if (age === null || age <= curAge) return;
+      const pIdx = Math.round((age - curAge) * 12);
+      if (pIdx < 1 || pIdx > maxP) return;
+      const mv = runData.monthlyViews[pIdx];
+      if (!mv) return;
+      out.push({
+        id: `m-ms-${kind}-${pIdx}`,
+        periodIndex: pIdx,
+        monthKey: mv.monthKey,
+        date: mv.startDate,
+        kind,
+        title,
+        subtitle: title,
+      });
+    };
+    pushAge(mobileEarliestRetireAge, 'retirement_safe', `可停工 ${mobileEarliestRetireAge}岁`);
+    if (rIn.retireAge !== mobileEarliestRetireAge) {
+      pushAge(rIn.retireAge, 'retirement_target', `计划退休 ${rIn.retireAge}岁`);
+    }
+    pushAge(rIn.pensionStartAge, 'pension_claim', `领养老金 ${rIn.pensionStartAge}岁`);
+    return out;
+  }, [mobileGlobalSnapshot.retirement, mobileEarliestRetireAge, runData.monthlyViews]);
 
   // When a new entry is saved on Mobile, immediately ensure it is visible (never hidden by a stale filter!)
   useEffect(() => {
@@ -1374,7 +1410,7 @@ export function MobileApp({
               )}
             </div>
 
-            {/* Daily Spending Budget Pool & 3-Sec Quick-Log (Mobile & Duo Left Screen!) */}
+            {/* Daily Spending Budget Pool & 3-Sec Quick-Log (Slim 1-Row Capsule + Monthly Review & Calibration!) */}
             <DailyBudgetBar
               compact
               ledger={ledger}
@@ -1383,6 +1419,7 @@ export function MobileApp({
               onAddDailyExpense={onAddDailyExpense}
               onDeleteDailyExpense={onDeleteDailyExpense}
               onSetDailyBudgetOverride={onSetDailyBudgetOverride}
+              onCalibrateLivingBudget={onCalibrateLivingBudget}
               onJumpToDate={(d) => {
                 setSelectedTimelineDate(d);
                 setOverviewSubView('timeline');
@@ -1910,7 +1947,9 @@ export function MobileApp({
                           : undefined
                     }
                     stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
-                    height={204}
+                    milestones={[...(summary.milestones ?? []), ...mobileRetirementMilestones]}
+                    globalMinPeriodIndex={summary.globalMinPeriodIndex}
+                    height={224}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
                   />
                 )}
@@ -2268,6 +2307,36 @@ export function MobileApp({
                 )}
               </div>
             )}
+
+            {/* Mobile Built-in Health Self-Audit Radar + High-Interest Debt Payoff Roadmap */}
+            <LedgerHealthAndDebtBar
+              compact
+              ledger={ledger}
+              prePeriod={prePeriod}
+              entries={entries}
+              calc={{
+                paramsHash: runData.run.paramsHash,
+                columns: runData.columns,
+                events: runData.events,
+                monthlyViews: runData.monthlyViews,
+                identityCheck: runData.run.identityCheck,
+                summary: runData.run.summary,
+              }}
+              disabled={isReadOnly}
+              onMergeCashIncome={(entryId, amt) => {
+                onUpdateLedger({
+                  startingCash: D(ledger.startingCash || '0').plus(D(amt)).toFixed(2),
+                });
+                onUpdateEntry(entryId, { isActive: false }, true);
+              }}
+              onSetSurvivalReserve={(amt) => onUpdateReserve(amt, ledger.startDate)}
+              onFillPrePeriodSpend={(amt) => onUpdatePrePeriod({ actualSpent: amt })}
+              onApplyDebtPayoff={(entryId, targetMonthKey) =>
+                onUpdateEntry(entryId, { payload: { plannedSettlementMonth: targetMonthKey } }, true)
+              }
+              onOpenBaseline={() => !isReadOnly && setEditingPre(true)}
+              onSelectEntry={(entryId) => !isReadOnly && setEditingEntryId(entryId)}
+            />
 
             {/* Touch-Sized Category Filter Pills with Live Counts */}
             <div className="scroll-rail flex items-center gap-2 overflow-x-auto pb-1">

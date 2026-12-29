@@ -3215,6 +3215,55 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '月末に予備費を超えた余剰現金の指定割合を自動で投資口座へ移します。',
     '매월 말 비상금을 초과한 여유 현금의 지정 비율을 자동으로 투자 계좌에 적립합니다.',
   ],
+  // === Zero-Jitter Mobile Calculator, Text Spotlight, Health Radar, Debt Roadmap & Daily Review ===
+  '= 确认填入': ['= 確認填入', '= Confirm', '= 確定して入力', '= 계산 후 적용'],
+  '完成': ['完成', 'Done', '完了', '완료'],
+  '退格': ['退格', 'Backspace', '削除', '지우기'],
+  '正在输入': ['正在輸入', 'Typing', '入力中', '입력 중'],
+  '请开始输入...': ['請開始輸入...', 'Start typing...', '入力してください...', '입력해 주세요...'],
+  '记日常消费': ['記日常消費', 'Quick Daily Spend', '日常支出を記録', '일상 지출 기록'],
+  '本月日常': ['本月日常', 'Daily Budget', '今月の日常', '이번 달 일상'],
+  '复盘': ['復盤', 'Review', '振り返り', '리뷰'],
+  '复盘 · 可校准': ['復盤 · 可校準', 'Review · Calibrate', '振り返り・補正可', '리뷰 · 보정 가능'],
+  '月度实花分类复盘': ['月度實花分類復盤', 'Monthly Spending Breakdown', '月別カテゴリ実支出', '월별 카테고리 실지출 리뷰'],
+  '图面叠加': ['圖面疊加', 'Overlays', 'グラフ重ね表示', '차트 중첩'],
+  '已开': ['已開', 'ON', 'ON', '켜짐'],
+  '抗压波动带 · 含浮动': ['抗壓波動帶 · 含浮動', 'Stress Band · Var.', '耐性変動帯・変動込', '스트레스 대역 · 변동'],
+  '抗压波动带 (500次)': ['抗壓波動帶 (500次)', 'Stress Band (500 runs)', '耐性変動帯 (500回)', '스트레스 대역 (500회)'],
+  '叠加养老金曲线': ['疊加養老金曲線', 'Overlay Pension Curve', '年金推移を重ね表示', '연금 추이 곡선 중첩'],
+  '纯基础底盘对比线': ['純基礎底盤對比線', 'Pure Base Curve', '基礎推移比較線', '기본 생활 추이선'],
+  '当下核心洞察': ['當下核心洞察', 'Key Insights Now', '現在の重要インサイト', '현재 핵심 인사이트'],
+  '最紧日水位': ['最緊日水位', 'Tightest Day Cash', '最逼迫日の残高', '최저일 현금 수위'],
+  '下个释放拐点': ['下個釋放拐點', 'Next Relief Milestone', '次の解放転換点', '다음 여력 전환점'],
+  '去账本查看': ['去帳本查看', 'View in Ledger', '帳簿で確認', '장부에서 보기'],
+  '可在下方将任意条目设为「做/不做」抉择或概率分支': [
+    '可在下方將任意項目設為「做/不做」抉擇或機率分支',
+    'Set any entry below as a Do/Skip choice or probability branch.',
+    '下から任意の項目を「する/しない」選択や確率分岐に設定できます。',
+    '아래에서 원하는 항목을 실행/보류 선택이나 확률 분기로 설정할 수 있습니다.',
+  ],
+  '账本自检健康 · 结构无隐患': [
+    '帳本自檢健康 · 結構無隱患',
+    'Ledger Health Check · All Clear',
+    '帳簿ヘルスチェック・問題なし',
+    '장부 자가진단 양호 · 이상 없음',
+  ],
+  '查看并一键修复': ['查看並一鍵修復', 'Inspect & 1-Click Fix', '確認・ワンクリック修正', '확인 및 원클릭 수정'],
+  '债务清偿路线图': ['債務清償路線圖', 'Debt Payoff Roadmap', '返済最適化ロードマップ', '부채 상환 로드맵'],
+  '尚未设置应急备用金安全垫': [
+    '尚未設定應急備用金安全墊',
+    'Emergency reserve floor not set yet',
+    '緊急予備費ラインが未設定です',
+    '비상금 안전선이 아직 설정되지 않았습니다',
+  ],
+  '一键合并至起算现金': ['一鍵合併至起算現金', 'Merge to Start Cash', '開始残高へ統合', '시작 현금으로 병합'],
+  '去基准设置填写': ['去基準設定填寫', 'Open Baseline Setup', '初期設定で入力', '기준 설정으로 이동'],
+  '填上出生年月日后，主图会自动按真实年龄标注「可安全停工岁数」与养老金领取节点': [
+    '填上出生年月日後，主圖會自動按真實年齡標註「可安全停工歲數」與養老金領取節點',
+    'Add your birth date so the chart auto-marks your exact safe retirement & pension ages.',
+    '生年月日を入力すると、実年齢で安全な退職可能年齢や年金開始点を自動表示します。',
+    '생년월일을 입력하면 차트에 실제 나이 기준 안전 은퇴·연금 수령 시점이 자동 표시됩니다.',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -3554,6 +3603,230 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `Combined total is ${sum}% — month-end allocations will scale proportionally to 100%`,
       `同方式の合計が ${sum}% のため、月末に自動で合計 100% へ按分調整されます`,
       `동일 방식 합계가 ${sum}%이므로 월말에 비례하여 100%로 자동 조정됩니다`,
+    ];
+    return out[idx];
+  }
+
+  if ((m = trimmed.match(/^通胀折现\s*\(-([\d.]+)%\)$/))) {
+    const [, rate] = m;
+    const out: Quad = [
+      `通膨折現 (-${rate}%)`,
+      `Inflation (-${rate}%/yr)`,
+      `インフレ割引 (-${rate}%)`,
+      `물가 할인 (-${rate}%)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^账本自检\s*·\s*发现\s*(\d+)\s*项优化建议$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `帳本自檢 · 發現 ${n} 項優化建議`,
+      `Ledger Audit · ${n} suggestion(s)`,
+      `帳簿チェック・${n}件の改善提案`,
+      `장부 자가진단 · ${n}개 개선 제안`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)分$/))) {
+    const [, s] = m;
+    const out: Quad = [`${s}分`, `${s} pts`, `${s}点`, `${s}점`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^检测到「(.+)」录为收入，而起算现金为\s*¥0$/))) {
+    const [, name] = m;
+    const b = translateText(name, lang);
+    const out: Quad = [
+      `檢測到「${b}」錄為收入，而起算現金為 ¥0`,
+      `"${b}" is logged as income while starting cash is 0`,
+      `開始残高が0のまま「${b}」が収入として登録されています`,
+      `시작 현금이 0원인데 "${b}" 항목이 수입으로 기록되어 있습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^建议把\s*([^\s]+)\s*合并到顶部「起算现金」基准中，避免核对余额和统计收入时混淆$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `建議把 ${amt} 合併到頂部「起算現金」基準中，避免核對餘額和統計收入時混淆`,
+      `Merge ${amt} into Starting Cash so balance checks and income stats stay accurate`,
+      `${amt} を開始残高へ統合すると残高照合や収入集計が正確になります`,
+      `잔액 대조와 수입 통계 혼동을 막기 위해 ${amt}을(를) 시작 현금에 병합하세요`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^按你当前每月基本生存开支（房租\+生活费）测算，建议至少锁定\s*([^\s]+)\s*作为预警底线$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `按你目前每月基本生存開支（房租+生活費）測算，建議至少鎖定 ${amt} 作為預警底線`,
+      `Based on your monthly survival cost (rent + living), lock at least ${amt} as your safety floor`,
+      `毎月の基本生存支出から、最低 ${amt} を予備費ラインに設定することを推奨します`,
+      `월 기본 생존비(월세+생활비) 기준 최소 ${amt}을(를) 비상금 선으로 권장합니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^一键设为\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`一鍵設為 ${amt}`, `Set to ${amt}`, `${amt}に設定`, `${amt} 설정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^过渡期（(\d+)\s*天）尚未预留日常花销$/))) {
+    const [, d] = m;
+    const out: Quad = [
+      `過渡期（${d} 天）尚未預留日常花銷`,
+      `No daily spending budgeted for the ${d}-day pre-period`,
+      `移行期（${d}日間）の日常支出が未設定です`,
+      `전환기(${d}일) 일상 지출 예산이 비어 있습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^发薪前这\s*(\d+)\s*天的零散吃饭通勤若未预留，每记一笔日常消费都会直接压低起算余额$/))) {
+    const [, d] = m;
+    const out: Quad = [
+      `發薪前這 ${d} 天的零散吃飯通勤若未預留，每記一筆日常消費都會直接壓低起算餘額`,
+      `Without a ${d}-day pre-payday allowance, every daily expense logged deducts directly from starting cash`,
+      `給料日前 ${d}日間の生活費を未設定だと、日常記録のたびに開始残高が減ります`,
+      `급여 전 ${d}일 생활비를 미설정하면 일상 지출 기록마다 시작 현금이 바로 차감됩니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^预留\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`預留 ${amt}`, `Budget ${amt}`, `${amt}を計上`, `${amt} 반영`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^高息负债「(.+)」\(([\d.]+)%\)\s*可提前结清省息$/))) {
+    const [, name, apr] = m;
+    const b = translateText(name, lang);
+    const out: Quad = [
+      `高息負債「${b}」(${apr}%) 可提前結清省息`,
+      `High-APR loan "${b}" (${apr}%) can be paid off early to save interest`,
+      `高金利ローン「${b}」(${apr}%) は繰上完済で利息節約可能`,
+      `고금리 대출 "${b}" (${apr}%) 조기 상환으로 이자 절감 가능`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最早可在\s*([\d-]+)\s*一次性结清（需付\s*([^）]+)），预计省息\s*([^\s]+)\s*且不破底线$/))) {
+    const [, ym, pay, save] = m;
+    const out: Quad = [
+      `最早可在 ${ym} 一次性結清（需付 ${pay}），預計省息 ${save} 且不破底線`,
+      `Earliest safe payoff in ${ym} (${pay} needed), saving ~${save} interest without dipping reserve`,
+      `最短 ${ym} に一括完済可能（必要額 ${pay}・約 ${save} の利息節約・予備費維持）`,
+      `최단 ${ym} 일시 상환 가능 (필요액 ${pay}, 약 ${save} 이자 절감 · 비상금 유지)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^设为\s*([\d-]+)\s*(?:提前)?结清$/))) {
+    const [, ym] = m;
+    const out: Quad = [`設為 ${ym} 結清`, `Set payoff ${ym}`, `${ym}完済に設定`, `${ym} 상환 설정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已计划于\s*([\d-]+)\s*提前结清$/))) {
+    const [, ym] = m;
+    const out: Quad = [
+      `已計畫於 ${ym} 提前結清`,
+      `Scheduled for early payoff in ${ym}`,
+      `${ym} に繰上完済を設定済`,
+      `${ym} 조기 상환 예정됨`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已推演\s*(\d+)\s*年，建议补充出生日期$/))) {
+    const [, yrs] = m;
+    const out: Quad = [
+      `已推演 ${yrs} 年，建議補充出生日期`,
+      `${yrs}-year horizon active — add your birth date`,
+      `${yrs}年予測中・生年月日の登録を推奨`,
+      `${yrs}년 예측 중 · 생년월일 입력 권장`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^总待还\s*([^·]+)\s*·\s*月供合计\s*(.+)$/))) {
+    const [, tot, mp] = m;
+    const out: Quad = [
+      `總待還 ${tot.trim()} · 月供合計 ${mp.trim()}`,
+      `Remaining ${tot.trim()} · ${mp.trim()}/mo`,
+      `残債計 ${tot.trim()}・月返済 ${mp.trim()}`,
+      `총 잔액 ${tot.trim()} · 월 상환 ${mp.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^待还\s*([^·]+)\s*·\s*月供\s*(.+)$/))) {
+    const [, tot, mp] = m;
+    const out: Quad = [
+      `待還 ${tot.trim()} · 月供 ${mp.trim()}`,
+      `Debt ${tot.trim()} · ${mp.trim()}/mo`,
+      `残債 ${tot.trim()}・月 ${mp.trim()}`,
+      `잔액 ${tot.trim()} · 월 ${mp.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最高年化\s*([\d.]+)%$/))) {
+    const [, apr] = m;
+    const out: Quad = [`最高年化 ${apr}%`, `Max ${apr}% APR`, `最大年率 ${apr}%`, `최고 연 ${apr}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可提前省息\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`可提前省息 ${amt}`, `Save ${amt} int.`, `最大 ${amt} 節約`, `${amt} 이자 절감`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最早安全结清：([\d-]+)（需付\s*([^）]+)）·\s*预计省息\s*(.+)$/))) {
+    const [, ym, pay, save] = m;
+    const out: Quad = [
+      `最早安全結清：${ym}（需付 ${pay}）· 預計省息 ${save}`,
+      `Earliest safe payoff: ${ym} (${pay}) · Save ~${save}`,
+      `最短安全完済：${ym}（${pay}）・約 ${save} 節約`,
+      `최단 안전 상환: ${ym} (${pay}) · 약 ${save} 절감`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)\s*\(([\d.]+)%\)\s*可于\s*([\d-]+)\s*结清省息\s*(.+)$/))) {
+    const [, name, apr, ym, save] = m;
+    const b = translateText(name.trim(), lang);
+    const out: Quad = [
+      `${b} (${apr}%) 可於 ${ym} 結清省息 ${save}`,
+      `${b} (${apr}%) payoff in ${ym} saves ${save}`,
+      `${b} (${apr}%) は ${ym} 完済で ${save} 節約`,
+      `${b} (${apr}%) ${ym} 상환 시 ${save} 절감`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^近期月均实花\s*([^，]+)，与当前生活费预算\s*([^\s]+)\s*存在偏差$/))) {
+    const [, avg, bud] = m;
+    const out: Quad = [
+      `近期月均實花 ${avg}，與目前生活費預算 ${bud} 存在偏差`,
+      `Recent avg spend (${avg}/mo) differs from your living budget (${bud})`,
+      `直近の月平均実支出（${avg}）が生活費予算（${bud}）と乖離しています`,
+      `최근 월평균 실지출(${avg})이 현재 생활비 예산(${bud})과 차이가 있습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^一键校准生活费为\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `一鍵校準生活費為 ${amt}`,
+      `Calibrate Living to ${amt}`,
+      `生活費を ${amt} に補正`,
+      `생활비 ${amt}로 보정`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已将生活费预算校准为\s*([^/]+)\/月$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `已將生活費預算校準為 ${amt}/月`,
+      `Living budget calibrated to ${amt}/mo`,
+      `生活費予算を ${amt}/月 に補正しました`,
+      `생활비 예산을 ${amt}/월로 보정했습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^剩\s*([^·]+)\s*·\s*([^/]+)\/天$/))) {
+    const [, rem, daily] = m;
+    const out: Quad = [
+      `剩 ${rem.trim()} · ${daily.trim()}/天`,
+      `${rem.trim()} left · ${daily.trim()}/d`,
+      `残 ${rem.trim()}・${daily.trim()}/日`,
+      `잔여 ${rem.trim()} · ${daily.trim()}/일`,
     ];
     return out[idx];
   }
@@ -6138,6 +6411,230 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `Combined total is ${sum}% — month-end allocations will scale proportionally to 100%`,
       `同方式の合計が ${sum}% のため、月末に自動で合計 100% へ按分調整されます`,
       `동일 방식 합계가 ${sum}%이므로 월말에 비례하여 100%로 자동 조정됩니다`,
+    ];
+    return out[idx];
+  }
+
+  if ((m = trimmed.match(/^通胀折现\s*\(-([\d.]+)%\)$/))) {
+    const [, rate] = m;
+    const out: Quad = [
+      `通膨折現 (-${rate}%)`,
+      `Inflation (-${rate}%/yr)`,
+      `インフレ割引 (-${rate}%)`,
+      `물가 할인 (-${rate}%)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^账本自检\s*·\s*发现\s*(\d+)\s*项优化建议$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `帳本自檢 · 發現 ${n} 項優化建議`,
+      `Ledger Audit · ${n} suggestion(s)`,
+      `帳簿チェック・${n}件の改善提案`,
+      `장부 자가진단 · ${n}개 개선 제안`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)分$/))) {
+    const [, s] = m;
+    const out: Quad = [`${s}分`, `${s} pts`, `${s}点`, `${s}점`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^检测到「(.+)」录为收入，而起算现金为\s*¥0$/))) {
+    const [, name] = m;
+    const b = translateText(name, lang);
+    const out: Quad = [
+      `檢測到「${b}」錄為收入，而起算現金為 ¥0`,
+      `"${b}" is logged as income while starting cash is 0`,
+      `開始残高が0のまま「${b}」が収入として登録されています`,
+      `시작 현금이 0원인데 "${b}" 항목이 수입으로 기록되어 있습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^建议把\s*([^\s]+)\s*合并到顶部「起算现金」基准中，避免核对余额和统计收入时混淆$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `建議把 ${amt} 合併到頂部「起算現金」基準中，避免核對餘額和統計收入時混淆`,
+      `Merge ${amt} into Starting Cash so balance checks and income stats stay accurate`,
+      `${amt} を開始残高へ統合すると残高照合や収入集計が正確になります`,
+      `잔액 대조와 수입 통계 혼동을 막기 위해 ${amt}을(를) 시작 현금에 병합하세요`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^按你当前每月基本生存开支（房租\+生活费）测算，建议至少锁定\s*([^\s]+)\s*作为预警底线$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `按你目前每月基本生存開支（房租+生活費）測算，建議至少鎖定 ${amt} 作為預警底線`,
+      `Based on your monthly survival cost (rent + living), lock at least ${amt} as your safety floor`,
+      `毎月の基本生存支出から、最低 ${amt} を予備費ラインに設定することを推奨します`,
+      `월 기본 생존비(월세+생활비) 기준 최소 ${amt}을(를) 비상금 선으로 권장합니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^一键设为\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`一鍵設為 ${amt}`, `Set to ${amt}`, `${amt}に設定`, `${amt} 설정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^过渡期（(\d+)\s*天）尚未预留日常花销$/))) {
+    const [, d] = m;
+    const out: Quad = [
+      `過渡期（${d} 天）尚未預留日常花銷`,
+      `No daily spending budgeted for the ${d}-day pre-period`,
+      `移行期（${d}日間）の日常支出が未設定です`,
+      `전환기(${d}일) 일상 지출 예산이 비어 있습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^发薪前这\s*(\d+)\s*天的零散吃饭通勤若未预留，每记一笔日常消费都会直接压低起算余额$/))) {
+    const [, d] = m;
+    const out: Quad = [
+      `發薪前這 ${d} 天的零散吃飯通勤若未預留，每記一筆日常消費都會直接壓低起算餘額`,
+      `Without a ${d}-day pre-payday allowance, every daily expense logged deducts directly from starting cash`,
+      `給料日前 ${d}日間の生活費を未設定だと、日常記録のたびに開始残高が減ります`,
+      `급여 전 ${d}일 생활비를 미설정하면 일상 지출 기록마다 시작 현금이 바로 차감됩니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^预留\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`預留 ${amt}`, `Budget ${amt}`, `${amt}を計上`, `${amt} 반영`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^高息负债「(.+)」\(([\d.]+)%\)\s*可提前结清省息$/))) {
+    const [, name, apr] = m;
+    const b = translateText(name, lang);
+    const out: Quad = [
+      `高息負債「${b}」(${apr}%) 可提前結清省息`,
+      `High-APR loan "${b}" (${apr}%) can be paid off early to save interest`,
+      `高金利ローン「${b}」(${apr}%) は繰上完済で利息節約可能`,
+      `고금리 대출 "${b}" (${apr}%) 조기 상환으로 이자 절감 가능`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最早可在\s*([\d-]+)\s*一次性结清（需付\s*([^）]+)），预计省息\s*([^\s]+)\s*且不破底线$/))) {
+    const [, ym, pay, save] = m;
+    const out: Quad = [
+      `最早可在 ${ym} 一次性結清（需付 ${pay}），預計省息 ${save} 且不破底線`,
+      `Earliest safe payoff in ${ym} (${pay} needed), saving ~${save} interest without dipping reserve`,
+      `最短 ${ym} に一括完済可能（必要額 ${pay}・約 ${save} の利息節約・予備費維持）`,
+      `최단 ${ym} 일시 상환 가능 (필요액 ${pay}, 약 ${save} 이자 절감 · 비상금 유지)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^设为\s*([\d-]+)\s*(?:提前)?结清$/))) {
+    const [, ym] = m;
+    const out: Quad = [`設為 ${ym} 結清`, `Set payoff ${ym}`, `${ym}完済に設定`, `${ym} 상환 설정`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已计划于\s*([\d-]+)\s*提前结清$/))) {
+    const [, ym] = m;
+    const out: Quad = [
+      `已計畫於 ${ym} 提前結清`,
+      `Scheduled for early payoff in ${ym}`,
+      `${ym} に繰上完済を設定済`,
+      `${ym} 조기 상환 예정됨`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已推演\s*(\d+)\s*年，建议补充出生日期$/))) {
+    const [, yrs] = m;
+    const out: Quad = [
+      `已推演 ${yrs} 年，建議補充出生日期`,
+      `${yrs}-year horizon active — add your birth date`,
+      `${yrs}年予測中・生年月日の登録を推奨`,
+      `${yrs}년 예측 중 · 생년월일 입력 권장`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^总待还\s*([^·]+)\s*·\s*月供合计\s*(.+)$/))) {
+    const [, tot, mp] = m;
+    const out: Quad = [
+      `總待還 ${tot.trim()} · 月供合計 ${mp.trim()}`,
+      `Remaining ${tot.trim()} · ${mp.trim()}/mo`,
+      `残債計 ${tot.trim()}・月返済 ${mp.trim()}`,
+      `총 잔액 ${tot.trim()} · 월 상환 ${mp.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^待还\s*([^·]+)\s*·\s*月供\s*(.+)$/))) {
+    const [, tot, mp] = m;
+    const out: Quad = [
+      `待還 ${tot.trim()} · 月供 ${mp.trim()}`,
+      `Debt ${tot.trim()} · ${mp.trim()}/mo`,
+      `残債 ${tot.trim()}・月 ${mp.trim()}`,
+      `잔액 ${tot.trim()} · 월 ${mp.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最高年化\s*([\d.]+)%$/))) {
+    const [, apr] = m;
+    const out: Quad = [`最高年化 ${apr}%`, `Max ${apr}% APR`, `最大年率 ${apr}%`, `최고 연 ${apr}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可提前省息\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`可提前省息 ${amt}`, `Save ${amt} int.`, `最大 ${amt} 節約`, `${amt} 이자 절감`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最早安全结清：([\d-]+)（需付\s*([^）]+)）·\s*预计省息\s*(.+)$/))) {
+    const [, ym, pay, save] = m;
+    const out: Quad = [
+      `最早安全結清：${ym}（需付 ${pay}）· 預計省息 ${save}`,
+      `Earliest safe payoff: ${ym} (${pay}) · Save ~${save}`,
+      `最短安全完済：${ym}（${pay}）・約 ${save} 節約`,
+      `최단 안전 상환: ${ym} (${pay}) · 약 ${save} 절감`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)\s*\(([\d.]+)%\)\s*可于\s*([\d-]+)\s*结清省息\s*(.+)$/))) {
+    const [, name, apr, ym, save] = m;
+    const b = translateText(name.trim(), lang);
+    const out: Quad = [
+      `${b} (${apr}%) 可於 ${ym} 結清省息 ${save}`,
+      `${b} (${apr}%) payoff in ${ym} saves ${save}`,
+      `${b} (${apr}%) は ${ym} 完済で ${save} 節約`,
+      `${b} (${apr}%) ${ym} 상환 시 ${save} 절감`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^近期月均实花\s*([^，]+)，与当前生活费预算\s*([^\s]+)\s*存在偏差$/))) {
+    const [, avg, bud] = m;
+    const out: Quad = [
+      `近期月均實花 ${avg}，與目前生活費預算 ${bud} 存在偏差`,
+      `Recent avg spend (${avg}/mo) differs from your living budget (${bud})`,
+      `直近の月平均実支出（${avg}）が生活費予算（${bud}）と乖離しています`,
+      `최근 월평균 실지출(${avg})이 현재 생활비 예산(${bud})과 차이가 있습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^一键校准生活费为\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `一鍵校準生活費為 ${amt}`,
+      `Calibrate Living to ${amt}`,
+      `生活費を ${amt} に補正`,
+      `생활비 ${amt}로 보정`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已将生活费预算校准为\s*([^/]+)\/月$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `已將生活費預算校準為 ${amt}/月`,
+      `Living budget calibrated to ${amt}/mo`,
+      `生活費予算を ${amt}/月 に補正しました`,
+      `생활비 예산을 ${amt}/월로 보정했습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^剩\s*([^·]+)\s*·\s*([^/]+)\/天$/))) {
+    const [, rem, daily] = m;
+    const out: Quad = [
+      `剩 ${rem.trim()} · ${daily.trim()}/天`,
+      `${rem.trim()} left · ${daily.trim()}/d`,
+      `残 ${rem.trim()}・${daily.trim()}/日`,
+      `잔여 ${rem.trim()} · ${daily.trim()}/일`,
     ];
     return out[idx];
   }

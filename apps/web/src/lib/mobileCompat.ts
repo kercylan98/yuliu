@@ -24,9 +24,31 @@ let installed = false;
 
 function isTextEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target instanceof HTMLInputElement) {
+    if (target.readOnly || target.inputMode === 'none') return false;
+    if (
+      target.type === 'checkbox' ||
+      target.type === 'radio' ||
+      target.type === 'range' ||
+      target.type === 'button' ||
+      target.type === 'submit'
+    ) {
+      return false;
+    }
+    return true;
+  }
+  if (target instanceof HTMLTextAreaElement) return !target.readOnly;
   return target.isContentEditable;
+}
+
+let metricsRafId: number | null = null;
+function scheduleMetricsFrame(): void {
+  if (typeof window === 'undefined') return;
+  if (metricsRafId !== null) return;
+  metricsRafId = window.requestAnimationFrame(() => {
+    metricsRafId = null;
+    updateViewportMetrics();
+  });
 }
 
 function updateViewportMetrics(): void {
@@ -37,15 +59,19 @@ function updateViewportMetrics(): void {
   const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
   const kbInset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
 
-  root.style.setProperty('--app-vh', `${height}px`);
-  root.style.setProperty('--app-vw', `${width}px`);
-  root.style.setProperty('--vv-top', `${offsetTop}px`);
-  root.style.setProperty('--kb-inset', `${kbInset}px`);
-
-  // ONLY mark virtual keyboard open when a real text input is actually focused AND viewport shrank significantly!
-  // Prevents false triggers during live foldable/Duo unfold transitions.
+  // ONLY mark virtual keyboard open when a real non-readonly text input is focused AND viewport shrank significantly!
   const activeEditable = isTextEditable(document.activeElement);
   const keyboardOpen = activeEditable && kbInset > 120 && width < 1200;
+
+  // Keep --vv-height / --vv-top / --kb-inset updated for docked overlays without mutating base --app-vh during keyboard animation (zero page jitter!)
+  root.style.setProperty('--vv-height', `${height}px`);
+  root.style.setProperty('--vv-top', `${offsetTop}px`);
+  root.style.setProperty('--kb-inset', `${kbInset}px`);
+  if (!keyboardOpen) {
+    root.style.setProperty('--app-vh', `${height}px`);
+    root.style.setProperty('--app-vw', `${width}px`);
+  }
+
   if (keyboardOpen) {
     root.setAttribute('data-keyboard-open', 'true');
   } else {
@@ -144,10 +170,10 @@ export function initMobileBrowserCompat(): void {
   window.addEventListener('resize', scheduleSettledMetrics, { passive: true });
   window.addEventListener('orientationchange', scheduleSettledMetrics, { passive: true });
   window.screen?.orientation?.addEventListener?.('change', scheduleSettledMetrics);
-  window.visualViewport?.addEventListener('resize', updateViewportMetrics, { passive: true });
-  window.visualViewport?.addEventListener('scroll', updateViewportMetrics, { passive: true });
+  window.visualViewport?.addEventListener('resize', scheduleMetricsFrame, { passive: true });
+  window.visualViewport?.addEventListener('scroll', scheduleMetricsFrame, { passive: true });
   document.addEventListener('focusout', () => {
-    window.setTimeout(updateViewportMetrics, 120);
+    window.setTimeout(updateViewportMetrics, 140);
   }, { passive: true });
 
   // 1. iOS Safari pinch gesture guard (does NOT lock foldable layout viewport resize)
@@ -169,45 +195,31 @@ export function initMobileBrowserCompat(): void {
     { passive: false },
   );
 
-  // 4. Smoothly scroll focused mobile input into view inside its sheet or viewport above the soft keyboard
+  // 4. Gently center focused mobile input inside sheet once (skipping readOnly custom-keypad inputs to prevent fighting OS scroll!)
   document.addEventListener(
     'focusin',
     (e: FocusEvent) => {
       if (!isTouchLikeViewport()) return;
       const target = e.target;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement
-      ) {
-        if (target.type === 'checkbox' || target.type === 'radio' || target.type === 'range') {
-          return;
+      if (!isTextEditable(target) || !(target instanceof HTMLElement)) return;
+      if (target.dataset.noAutoscroll === 'true') return;
+      window.setTimeout(() => {
+        if (document.activeElement !== target) return;
+        updateViewportMetrics();
+        const scroller = target.closest('.sheet-scroll, [data-sheet-scroll]');
+        if (scroller instanceof HTMLElement) {
+          const tRect = target.getBoundingClientRect();
+          const sRect = scroller.getBoundingClientRect();
+          // Only adjust if input is genuinely obscured outside the visible scrollable band
+          if (tRect.top < sRect.top + 8 || tRect.bottom > sRect.bottom - 16) {
+            const desiredTop = Math.max(24, sRect.height * 0.35);
+            scroller.scrollTo({
+              top: Math.max(0, scroller.scrollTop + (tRect.top - sRect.top - desiredTop)),
+              behavior: 'auto',
+            });
+          }
         }
-        const scrollFocused = () => {
-          updateViewportMetrics();
-          const scroller = target.closest('.sheet-scroll, [data-sheet-scroll]');
-          if (scroller instanceof HTMLElement) {
-            const tRect = target.getBoundingClientRect();
-            const sRect = scroller.getBoundingClientRect();
-            const relativeTop = tRect.top - sRect.top;
-            const desiredTop = Math.max(24, sRect.height * 0.32);
-            if (relativeTop < 16 || tRect.bottom > sRect.bottom - 20) {
-              scroller.scrollTo({
-                top: Math.max(0, scroller.scrollTop + (relativeTop - desiredTop)),
-                behavior: 'smooth',
-              });
-            }
-            return;
-          }
-          try {
-            target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-          } catch {
-            target.scrollIntoView(false);
-          }
-        };
-        window.setTimeout(scrollFocused, 120);
-        window.setTimeout(scrollFocused, 340);
-      }
+      }, 220);
     },
     { passive: true },
   );
@@ -216,8 +228,11 @@ export function initMobileBrowserCompat(): void {
 /** Returns true on touch-primary or mobile-width viewports where hover tooltips do not exist */
 export function isTouchLikeViewport(): boolean {
   if (typeof window === 'undefined') return false;
+  const ds = typeof document !== 'undefined' ? document.documentElement.dataset : undefined;
   return (
     window.innerWidth < 768 ||
+    ds?.duoWide === 'true' ||
+    ds?.posture === 'dual-horizontal' ||
     Boolean(window.matchMedia?.('(hover: none), (pointer: coarse)').matches) ||
     (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth <= 1240)
   );

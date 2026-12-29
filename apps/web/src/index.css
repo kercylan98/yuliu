@@ -647,22 +647,21 @@ input[type="range"].prob-slider:active::-webkit-slider-thumb {
   overscroll-behavior: contain;
 }
 
-/* Pin mobile modal/drawer backdrops to the EXACT live visualViewport ONLY while the soft keyboard is actually open! */
+/* Pin mobile modal/drawer backdrops cleanly to the live visualViewport WITHOUT elastic height transitions (zero jitter!) */
 @media (max-width: 1180px) {
   html[data-keyboard-open="true"] .fixed.inset-0.z-50,
   html[data-keyboard-open="true"] .fixed.inset-0.z-\[70\],
   html[data-keyboard-open="true"] .mobile-sheet-backdrop {
     top: var(--vv-top, 0px) !important;
-    height: var(--app-vh, 100dvh) !important;
+    height: var(--vv-height, 100dvh) !important;
     bottom: auto !important;
-    transition: height 140ms ease-out, top 140ms ease-out;
   }
 
   /* Cap any sheet/modal inside the visualViewport while keyboard is up so headers & bottom CTAs NEVER get hidden behind the keyboard */
   html[data-keyboard-open="true"] .fixed.inset-0.z-50 > *,
   html[data-keyboard-open="true"] .fixed.inset-0.z-\[70\] > *,
   html[data-keyboard-open="true"] .mobile-sheet-panel {
-    max-height: calc(var(--app-vh, 100dvh) - 10px) !important;
+    max-height: calc(var(--vv-height, 100dvh) - 10px) !important;
   }
 
   /* Ensure scrollable sheet forms have extra bottom room when keyboard is up */
@@ -835,6 +834,84 @@ html[data-duo-wide="true"] .mobile-sheet-panel {
 html[data-posture="dual-horizontal"] [data-sheet-handle] > .sm\:hidden,
 html[data-duo-wide="true"] [data-sheet-handle] > .sm\:hidden {
   display: flex !important;
+}
+
+/* iPhone Duo / Foldable Half-Pane & Compact Phone Drawer Protection:
+ * In unfolded Duo posture or touch foldables, total window width triggers Tailwind sm:/md:/lg:/xl: grids even though
+ * each modal/drawer sits inside a ~340–480px half-screen! Keep grids 2-col and NEVER ellipsis button labels. */
+html[data-posture="dual-horizontal"] .mobile-sheet-panel .sm\:grid-cols-4,
+html[data-posture="dual-horizontal"] .mobile-sheet-panel .sm\:grid-cols-5,
+html[data-posture="dual-horizontal"] .mobile-sheet-panel .sm\:grid-cols-6,
+html[data-posture="dual-horizontal"] .mobile-sheet-panel .md\:grid-cols-4,
+html[data-posture="dual-horizontal"] .mobile-sheet-panel .lg\:grid-cols-4,
+html[data-posture="dual-horizontal"] .mobile-sheet-panel .xl\:grid-cols-4,
+html[data-duo-wide="true"] .mobile-sheet-panel .sm\:grid-cols-4,
+html[data-duo-wide="true"] .mobile-sheet-panel .sm\:grid-cols-5,
+html[data-duo-wide="true"] .mobile-sheet-panel .sm\:grid-cols-6,
+html[data-duo-wide="true"] .mobile-sheet-panel .md\:grid-cols-4,
+html[data-duo-wide="true"] .mobile-sheet-panel .lg\:grid-cols-4,
+html[data-duo-wide="true"] .mobile-sheet-panel .xl\:grid-cols-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+html[data-posture="dual-horizontal"] .mobile-sheet-panel .grid-cols-3:not([role="tablist"]),
+html[data-duo-wide="true"] .mobile-sheet-panel .grid-cols-3:not([role="tablist"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+html[data-posture="dual-horizontal"] .mobile-sheet-panel button,
+html[data-duo-wide="true"] .mobile-sheet-panel button {
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+html[data-posture="dual-horizontal"] .mobile-sheet-panel .scroll-rail button,
+html[data-duo-wide="true"] .mobile-sheet-panel .scroll-rail button {
+  white-space: nowrap;
+}
+
+html[data-posture="dual-horizontal"] .mobile-sheet-panel button.truncate,
+html[data-posture="dual-horizontal"] .mobile-sheet-panel button .truncate,
+html[data-duo-wide="true"] .mobile-sheet-panel button.truncate,
+html[data-duo-wide="true"] .mobile-sheet-panel button .truncate {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+}
+
+@media (max-width: 480px), ((max-width: 1220px) and (pointer: coarse)) {
+  .mobile-sheet-panel .sm\:grid-cols-4,
+  .mobile-sheet-panel .sm\:grid-cols-5,
+  .mobile-sheet-panel .sm\:grid-cols-6,
+  .mobile-sheet-panel .md\:grid-cols-4,
+  .mobile-sheet-panel .lg\:grid-cols-4,
+  .mobile-sheet-panel .xl\:grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .mobile-sheet-panel .grid-cols-3:not([role="tablist"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobile-sheet-panel button {
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .mobile-sheet-panel .scroll-rail button {
+    white-space: nowrap;
+  }
+
+  .mobile-sheet-panel button.truncate,
+  .mobile-sheet-panel button .truncate {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+  }
 }
 
 /* Vertical Dual-Screen / Tabletop Posture (Surface Duo / Fold rotated horizontally) */

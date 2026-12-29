@@ -34,11 +34,12 @@ import { useLedgerWorkspace } from './hooks/useLedgerWorkspace.js';
 import { useMediaQuery } from './hooks/useMediaQuery.js';
 import { type CloudSyncSummary } from './lib/cloudSync.js';
 import { downloadMonthlyCsv, type ShareableLedgerBundle } from './lib/compress.js';
-import { resolveDefaultCalendarDate } from './lib/format.js';
+import { fmtMoney, resolveDefaultCalendarDate } from './lib/format.js';
 import { bundleToStoredLedger, computeLocalWorkspaceRun } from './lib/localStore.js';
 import { LANGUAGE_OPTIONS, usePreferences, type LangMode } from './lib/preferences.js';
 import { IdentityPill } from './components/common/Badges.js';
 import { BrandMark } from './components/common/BrandMark.js';
+import { MobileTextSpotlight } from './components/common/MobileTextSpotlight.js';
 import { SegmentedTabs } from './components/common/SegmentedTabs.js';
 import { Select } from './components/common/Select.js';
 import {
@@ -764,6 +765,19 @@ export function App() {
     ws.updateLedger({ dailyBudgetMonthlyOverride: amount });
   };
 
+  const handleCalibrateLivingBudget = (amount: string, livingEntryId: string | null) => {
+    if (isPreviewMode) return;
+    if (livingEntryId) {
+      ws.updateEntry(livingEntryId, { payload: { amount } }, true);
+      if (ledger.dailyBudgetMonthlyOverride) {
+        ws.updateLedger({ dailyBudgetMonthlyOverride: null });
+      }
+    } else {
+      ws.updateLedger({ dailyBudgetMonthlyOverride: amount });
+    }
+    setUndoToast(`已将生活费预算校准为 ${fmtMoney(amount)}/月`);
+  };
+
   const handleSolidifyUnexpectedBuffer = (
     input: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
   ) => {
@@ -867,6 +881,7 @@ export function App() {
           onAddDailyExpense={isPreviewMode ? undefined : handleAddDailyExpense}
           onDeleteDailyExpense={isPreviewMode ? undefined : handleDeleteDailyExpense}
           onSetDailyBudgetOverride={isPreviewMode ? undefined : handleSetDailyBudgetOverride}
+          onCalibrateLivingBudget={isPreviewMode ? undefined : handleCalibrateLivingBudget}
           onSaveInlineWhatIf={isPreviewMode ? undefined : handleSolidifyUnexpectedBuffer}
           onOpenQuickSpendCheck={() => setShowQuickSpendCheck(true)}
           onOpenKillLineRescue={() => setShowKillLineRescue(true)}
@@ -1092,6 +1107,7 @@ export function App() {
             onClose={handleCloseRetirement}
           />
         )}
+        <MobileTextSpotlight />
       </Suspense>
     );
   }
@@ -1387,6 +1403,9 @@ export function App() {
                     onDeleteDailyExpense={isPreviewMode ? undefined : handleDeleteDailyExpense}
                     onSetDailyBudgetOverride={
                       isPreviewMode ? undefined : handleSetDailyBudgetOverride
+                    }
+                    onCalibrateLivingBudget={
+                      isPreviewMode ? undefined : handleCalibrateLivingBudget
                     }
                     onExportCsv={() => downloadMonthlyCsv(ledger, runData)}
                     onExportExcel={() => void runExport('excel')}
@@ -1781,6 +1800,7 @@ export function App() {
           </div>
         </div>
       )}
+      <MobileTextSpotlight />
     </div>
   );
 }

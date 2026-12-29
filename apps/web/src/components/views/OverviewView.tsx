@@ -2,15 +2,18 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   CalendarDays,
+  ChevronDown,
   ChevronRight,
   Dice5,
   Flag,
   Flame,
   GitBranch,
   ImageDown,
+  Layers,
   LifeBuoy,
   Plus,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Table2,
   Target,
@@ -20,6 +23,7 @@ import {
 } from 'lucide-react';
 import {
   D,
+  analyzeDebtPayoffRoadmap,
   analyzeKillLineAndRescue,
   applyUnexpectedBufferToEntries,
   calculateCashflow,
@@ -89,6 +93,7 @@ interface OverviewViewProps {
   onAddDailyExpense?: (item: Omit<DailyExpenseItem, 'id' | 'createdAt'>) => void;
   onDeleteDailyExpense?: (id: string) => void;
   onSetDailyBudgetOverride?: (amount: string | null) => void;
+  onCalibrateLivingBudget?: (amount: string, livingEntryId: string | null) => void;
   onExportCsv?: () => void;
   onExportExcel?: () => void;
   onExportPdf?: () => void;
@@ -136,6 +141,7 @@ export function OverviewView({
   onAddDailyExpense,
   onDeleteDailyExpense,
   onSetDailyBudgetOverride,
+  onCalibrateLivingBudget,
   onExportCsv,
   onExportExcel,
   onExportPdf,
@@ -198,6 +204,7 @@ export function OverviewView({
   const [showStressBand, setShowStressBand] = useState(false);
   const [showPensionLine, setShowPensionLine] = useState(false);
   const [showPureBaseOverlay, setShowPureBaseOverlay] = useState(false);
+  const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
   const [whatIfAmount, setWhatIfAmount] = useState('');
   const [whatIfDate, setWhatIfDate] = useState(ledger.startDate);
   const [viewportMonths, setViewportMonths] = useState<number | null>(null);
@@ -518,6 +525,26 @@ export function OverviewView({
     (e) => e.isActive && e.kind !== 'reserve',
   ).length;
 
+  const debtRoadmap = useMemo(
+    () =>
+      analyzeDebtPayoffRoadmap(ledger, prePeriod, entries, {
+        paramsHash: run.paramsHash,
+        columns,
+        events,
+        monthlyViews,
+        identityCheck: run.identityCheck,
+        summary,
+      }),
+    [ledger, prePeriod, entries, run.paramsHash, columns, events, monthlyViews, run.identityCheck, summary],
+  );
+  const topHighDebtOffer = useMemo(
+    () =>
+      debtRoadmap.items.find(
+        (d) => d.isHighInterest && d.earliestSafePayoffMonth && d.earliestSafeInterestSaved,
+      ) ?? null,
+    [debtRoadmap],
+  );
+
   // Live Inline What-If Spend Overlay (draws dashed comparison line directly on main balance chart!)
   const inlineWhatIf = useMemo(() => {
     const clean = whatIfAmount.trim();
@@ -773,7 +800,7 @@ export function OverviewView({
 
       {canvasMode === 'chart' && (
         <>
-      {/* Compact Daily Spending Budget-Pool Strip (Reconciled against monthly living budget — zero double-counting!) */}
+      {/* Compact Daily Spending Budget-Pool Strip (Slim 1-line capsule by default + Monthly Review & Calibration!) */}
       <DailyBudgetBar
         ledger={ledger}
         entries={entries}
@@ -781,6 +808,7 @@ export function OverviewView({
         onAddDailyExpense={onAddDailyExpense}
         onDeleteDailyExpense={onDeleteDailyExpense}
         onSetDailyBudgetOverride={onSetDailyBudgetOverride}
+        onCalibrateLivingBudget={onCalibrateLivingBudget}
         onJumpToDate={onJumpToDate}
       />
 
@@ -1047,72 +1075,184 @@ export function OverviewView({
                   />
                 )}
 
+                {/* Unified Chart Overlay Menu (Active overlays stay visible as removable pills; inactive tuck neatly inside!) */}
                 {chartDim !== 'pension' && (
-                  <button
-                    type="button"
-                    onClick={() => updatePrefs({ inflationEnabled: !infOn })}
-                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium ${
-                      infOn
-                        ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/40'
-                        : 'bg-zinc-100/85 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:bg-zinc-800/85 dark:text-zinc-400 dark:hover:text-zinc-100'
-                    }`}
-                    title={`按年化 ${infRate}% 通胀将未来金额折算为今日购买力（可在「我的」修改通胀率）`}
-                  >
-                    <Flame className="h-3 w-3" />
-                    <span>{infOn ? `现值 (-${infRate}%)` : '通胀'}</span>
-                  </button>
-                )}
+                  <div className="relative flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setOverlayMenuOpen((v) => !v)}
+                      className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium ${
+                        overlayMenuOpen
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'bg-zinc-100/85 text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900 dark:bg-zinc-800/85 dark:text-zinc-300 dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      <SlidersHorizontal className="h-3 w-3" />
+                      <span>图面叠加</span>
+                      <ChevronDown
+                        className={`h-3 w-3 transition-transform duration-150 ${overlayMenuOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
 
-                {(chartDim === 'balance' || chartDim === 'networth') && (
-                  <button
-                    type="button"
-                    onClick={() => setShowStressBand((v) => !v)}
-                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium ${
-                      showStressBand
-                        ? 'bg-violet-100 text-violet-900 ring-1 ring-violet-300/80 dark:bg-violet-500/20 dark:text-violet-300 dark:ring-violet-500/40'
-                        : 'bg-zinc-100/85 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:bg-zinc-800/85 dark:text-zinc-400 dark:hover:text-zinc-100'
-                    }`}
-                    title="直接在主图叠加 500 次蒙特卡洛 P10–P90 随机波动区间（含收入/支出月度波动与投资波动）"
-                  >
-                    <Dice5 className="h-3 w-3" />
-                    <span>{globalSnapshot.hasCashFluctuation ? '抗压 · 含浮动' : '抗压'}</span>
-                  </button>
-                )}
+                    {/* Active overlay pills remain 1-click toggleable directly on the toolbar */}
+                    {infOn && (
+                      <button
+                        type="button"
+                        onClick={() => updatePrefs({ inflationEnabled: false })}
+                        className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-amber-100 px-2 text-[11px] font-medium text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/40"
+                      >
+                        <Flame className="h-3 w-3" />
+                        <span>{`现值 (-${infRate}%)`}</span>
+                        <X className="h-3 w-3 opacity-70" />
+                      </button>
+                    )}
+                    {showStressBand && (chartDim === 'balance' || chartDim === 'networth') && (
+                      <button
+                        type="button"
+                        onClick={() => setShowStressBand(false)}
+                        className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-violet-100 px-2 text-[11px] font-medium text-violet-900 ring-1 ring-violet-300/80 dark:bg-violet-500/20 dark:text-violet-300 dark:ring-violet-500/40"
+                      >
+                        <Dice5 className="h-3 w-3" />
+                        <span>{globalSnapshot.hasCashFluctuation ? '抗压 · 含浮动' : '抗压'}</span>
+                        <X className="h-3 w-3 opacity-70" />
+                      </button>
+                    )}
+                    {showPensionLine && chartDim === 'balance' && globalSnapshot.hasPensionEntries && (
+                      <button
+                        type="button"
+                        onClick={() => setShowPensionLine(false)}
+                        className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-sky-100 px-2 text-[11px] font-medium text-sky-900 ring-1 ring-sky-300/80 dark:bg-sky-500/20 dark:text-sky-300 dark:ring-sky-500/40"
+                      >
+                        <TrendingUp className="h-3 w-3" />
+                        <span>养老金线</span>
+                        <X className="h-3 w-3 opacity-70" />
+                      </button>
+                    )}
+                    {unexpectedAnalysis.active && chartDim === 'balance' && (
+                      <button
+                        type="button"
+                        onClick={handleToggleUnexpectedButton}
+                        className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-amber-100 px-2 text-[11px] font-medium text-amber-900 ring-1 ring-amber-300/80 tabular-nums dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/40"
+                      >
+                        <Umbrella className="h-3 w-3" />
+                        <span>{`意外 -${fmtMoney(unexpectedAnalysis.monthlyAmount)}/月`}</span>
+                      </button>
+                    )}
+                    {showPureBaseOverlay && chartDim === 'balance' && planGroupsAnalysis?.hasPlanGroups && (
+                      <button
+                        type="button"
+                        onClick={() => setShowPureBaseOverlay(false)}
+                        className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-sky-100 px-2 text-[11px] font-medium text-sky-900 ring-1 ring-sky-300/80 dark:bg-sky-500/20 dark:text-sky-300 dark:ring-sky-500/40"
+                      >
+                        <Layers className="h-3 w-3" />
+                        <span>底盘对比线</span>
+                        <X className="h-3 w-3 opacity-70" />
+                      </button>
+                    )}
 
-                {chartDim === 'balance' && globalSnapshot.hasPensionEntries && (
-                  <button
-                    type="button"
-                    onClick={() => setShowPensionLine((v) => !v)}
-                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium ${
-                      showPensionLine
-                        ? 'bg-sky-100 text-sky-900 ring-1 ring-sky-300/80 dark:bg-sky-500/20 dark:text-sky-300 dark:ring-sky-500/40'
-                        : 'bg-zinc-100/85 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:bg-zinc-800/85 dark:text-zinc-400 dark:hover:text-zinc-100'
-                    }`}
-                    title="叠加账本内养老保险/个人养老金累积余额曲线"
-                  >
-                    <TrendingUp className="h-3 w-3" />
-                    <span>养老金线</span>
-                  </button>
-                )}
+                    {overlayMenuOpen && (
+                      <>
+                        <div
+                          onClick={() => setOverlayMenuOpen(false)}
+                          className="fixed inset-0 z-30"
+                        />
+                        <div className="animate-pop-in surface-elevated absolute top-9 left-0 z-40 w-56 space-y-1 rounded-xl border border-zinc-200/90 p-1.5 text-xs shadow-xl dark:border-zinc-700/90">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updatePrefs({ inflationEnabled: !infOn });
+                              setOverlayMenuOpen(false);
+                            }}
+                            className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                          >
+                            <span className="inline-flex items-center gap-2">
+                              <Flame className="h-3.5 w-3.5 text-amber-500" />
+                              <span>{`通胀折现 (-${infRate}%)`}</span>
+                            </span>
+                            <span className={`text-[10px] font-bold ${infOn ? 'text-teal-600 dark:text-teal-400' : 'text-zinc-400'}`}>
+                              {infOn ? '已开' : '关闭'}
+                            </span>
+                          </button>
 
-                {chartDim === 'balance' && (
-                  <button
-                    type="button"
-                    onClick={handleToggleUnexpectedButton}
-                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium tabular-nums ${
-                      unexpectedAnalysis.active
-                        ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/40'
-                        : 'bg-zinc-100/85 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:bg-zinc-800/85 dark:text-zinc-400 dark:hover:text-zinc-100'
-                    }`}
-                    title="给理想生活费叠加每月意外支出冗余，实时对比现实轨迹"
-                  >
-                    <Umbrella className="h-3 w-3" />
-                    <span>
-                      {unexpectedAnalysis.active
-                        ? `意外 -${fmtMoney(unexpectedAnalysis.monthlyAmount)}/月`
-                        : '意外'}
-                    </span>
-                  </button>
+                          {(chartDim === 'balance' || chartDim === 'networth') && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowStressBand((v) => !v);
+                                setOverlayMenuOpen(false);
+                              }}
+                              className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <Dice5 className="h-3.5 w-3.5 text-violet-500" />
+                                <span>{globalSnapshot.hasCashFluctuation ? '抗压波动带 · 含浮动' : '抗压波动带 (500次)'}</span>
+                              </span>
+                              <span className={`text-[10px] font-bold ${showStressBand ? 'text-teal-600 dark:text-teal-400' : 'text-zinc-400'}`}>
+                                {showStressBand ? '已开' : '关闭'}
+                              </span>
+                            </button>
+                          )}
+
+                          {chartDim === 'balance' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleToggleUnexpectedButton();
+                                setOverlayMenuOpen(false);
+                              }}
+                              className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <Umbrella className="h-3.5 w-3.5 text-amber-600" />
+                                <span>意外支出冗余</span>
+                              </span>
+                              <span className={`text-[10px] font-bold ${unexpectedAnalysis.active ? 'text-teal-600 dark:text-teal-400' : 'text-zinc-400'}`}>
+                                {unexpectedAnalysis.active ? '已开' : '关闭'}
+                              </span>
+                            </button>
+                          )}
+
+                          {chartDim === 'balance' && globalSnapshot.hasPensionEntries && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowPensionLine((v) => !v);
+                                setOverlayMenuOpen(false);
+                              }}
+                              className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <TrendingUp className="h-3.5 w-3.5 text-sky-500" />
+                                <span>叠加养老金曲线</span>
+                              </span>
+                              <span className={`text-[10px] font-bold ${showPensionLine ? 'text-teal-600 dark:text-teal-400' : 'text-zinc-400'}`}>
+                                {showPensionLine ? '已开' : '关闭'}
+                              </span>
+                            </button>
+                          )}
+
+                          {chartDim === 'balance' && planGroupsAnalysis?.hasPlanGroups && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowPureBaseOverlay((v) => !v);
+                                setOverlayMenuOpen(false);
+                              }}
+                              className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <Layers className="h-3.5 w-3.5 text-sky-500" />
+                                <span>纯基础底盘对比线</span>
+                              </span>
+                              <span className={`text-[10px] font-bold ${showPureBaseOverlay ? 'text-teal-600 dark:text-teal-400' : 'text-zinc-400'}`}>
+                                {showPureBaseOverlay ? '已开' : '关闭'}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -1948,10 +2088,49 @@ export function OverviewView({
               </div>
             )}
 
-            {/* 2. Draggable Probability Sliders (Chance Factors) */}
+            {/* 2. Draggable Probability Sliders (Chance Factors) or Smart Actionable Insights when deterministic */}
             {choiceEntries.length === 0 && probEntries.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-200 px-4 py-6 text-center text-xs text-zinc-400 dark:border-zinc-800">
-                <p>将任意条目设为「做/不做」抉择或 1%–99% 概率事件，即可在此实时对比多条平行轨迹</p>
+              <div className="space-y-2.5">
+                <div className="rounded-xl border border-zinc-200/75 bg-zinc-50/75 p-3 space-y-2 text-[11px] dark:border-zinc-800 dark:bg-zinc-900/55">
+                  <div className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    当下核心洞察
+                  </div>
+                  <div className="flex items-center justify-between gap-2 tabular-nums">
+                    <span className="text-zinc-500 dark:text-zinc-400">最紧日水位</span>
+                    <button
+                      type="button"
+                      onClick={() => onJumpToDate(displayMinDate)}
+                      className="font-semibold text-zinc-900 hover:underline dark:text-zinc-100"
+                    >
+                      {`${displayMinDate} · ${fmtMoney(displayMinAvail)}`}
+                    </button>
+                  </div>
+                  {nextTp && (
+                    <div className="flex items-center justify-between gap-2 tabular-nums">
+                      <span className="text-zinc-500 dark:text-zinc-400">下个释放拐点</span>
+                      <span className="font-semibold text-teal-700 dark:text-teal-400">
+                        {`${nextTp.monthKey} · +${fmtMoney(nextTp.releasedAmount)}/月`}
+                      </span>
+                    </div>
+                  )}
+                  {topHighDebtOffer && (
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-rose-50/85 px-2.5 py-1.5 text-rose-800 tabular-nums dark:bg-rose-500/15 dark:text-rose-200">
+                      <span>
+                        {`${topHighDebtOffer.name} (${topHighDebtOffer.effectiveAprPct}%) 可于 ${topHighDebtOffer.earliestSafePayoffMonth} 结清省息 ${fmtMoney(topHighDebtOffer.earliestSafeInterestSaved)}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onOpenLedger}
+                        className="font-semibold underline underline-offset-2"
+                      >
+                        去账本查看
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <div className="rounded-xl border border-dashed border-zinc-200 px-3.5 py-3 text-center text-[11px] text-zinc-400 dark:border-zinc-800">
+                  <p>可在下方将任意条目设为「做/不做」抉择或概率分支</p>
+                </div>
               </div>
             ) : probEntries.length > 0 ? (
               <div className="max-h-[210px] space-y-3 overflow-y-auto pr-1">

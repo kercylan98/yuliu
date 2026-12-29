@@ -53,6 +53,7 @@ import {
 } from '../../lib/ledgerStructure.js';
 import { Money } from '../common/Money.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
+import { LedgerHealthAndDebtBar } from '../ledger/LedgerHealthAndDebtBar.js';
 import { Select } from '../common/Select.js';
 import { PlanGroupsSection } from '../ledger/PlanGroupsSection.js';
 
@@ -523,6 +524,38 @@ export function LedgerManageView({
           )}
         </section>
       )}
+
+      {/* 2.5 Built-In Ledger Health Self-Audit Radar + High-Interest Debt Payoff Roadmap */}
+      <LedgerHealthAndDebtBar
+        ledger={ledger}
+        prePeriod={prePeriod}
+        entries={entries}
+        calc={{
+          paramsHash: runData.run.paramsHash,
+          columns: runData.columns,
+          events: runData.events,
+          monthlyViews: runData.monthlyViews,
+          identityCheck: runData.run.identityCheck,
+          summary: runData.run.summary,
+        }}
+        disabled={disabled}
+        onMergeCashIncome={(entryId, amt) => {
+          onUpdateLedger({
+            startingCash: D(ledger.startingCash || '0').plus(D(amt)).toFixed(2),
+          });
+          onUpdateEntry(entryId, { isActive: false }, true);
+        }}
+        onSetSurvivalReserve={(amt) => onUpdateReserve(amt, ledger.startDate)}
+        onFillPrePeriodSpend={(amt) => onUpdatePrePeriod({ actualSpent: amt })}
+        onApplyDebtPayoff={(entryId, targetMonthKey) =>
+          onUpdateEntry(entryId, { payload: { plannedSettlementMonth: targetMonthKey } }, true)
+        }
+        onOpenBaseline={onSelectPrePeriod}
+        onSelectEntry={(entryId) => {
+          const found = entries.find((e) => e.id === entryId);
+          if (found) onSelectEntry(found);
+        }}
+      />
 
       {/* 3. Filter Bar + Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">

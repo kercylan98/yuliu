@@ -34,10 +34,14 @@ export function SegmentedTabs<T extends string = string>({
   const btnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const [pill, setPill] = useState<{ left: number; width: number; top: number; height: number } | null>(null);
   const [ready, setReady] = useState(false);
+  const [containerWidth, setContainerWidth] = useState<number>(600);
 
   const measure = useCallback(() => {
     const container = containerRef.current;
     const activeBtn = btnRefs.current.get(value);
+    if (container && container.clientWidth > 0) {
+      setContainerWidth(container.clientWidth);
+    }
     if (!container || !activeBtn) return;
     setPill({
       left: activeBtn.offsetLeft,
@@ -69,7 +73,7 @@ export function SegmentedTabs<T extends string = string>({
       ? 'surface-card relative inline-flex flex-wrap items-center gap-0.5 rounded-xl p-1'
       : variant === 'grid'
         ? 'relative grid gap-1 rounded-xl bg-zinc-100/90 p-1 dark:bg-zinc-900'
-        : 'relative inline-flex items-center gap-0.5 rounded-xl bg-zinc-100/90 p-1 dark:bg-zinc-900';
+        : 'scroll-rail relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-zinc-100/90 p-1 dark:bg-zinc-900';
 
   const defaultIndicatorClass =
     variant === 'filter'
@@ -82,8 +86,19 @@ export function SegmentedTabs<T extends string = string>({
     size === 'md'
       ? 'px-3.5 py-1.5 text-xs'
       : variant === 'grid'
-        ? 'py-2 sm:py-1.5 text-xs sm:text-[11px]'
+        ? 'py-2 sm:py-1.5 text-[11px]'
         : 'px-3 py-1 text-xs';
+
+  // On narrow screens & iPhone Duo half-pane drawers (< 380px), wrap 5–6 tab grids into 2 clean 3-col rows
+  // so every button label is 100% readable without ellipsis!
+  const gridCols =
+    variant === 'grid'
+      ? items.length >= 5 && containerWidth < 380
+        ? 3
+        : items.length === 4 && containerWidth < 310
+          ? 2
+          : items.length
+      : items.length;
 
   return (
     <div
@@ -91,7 +106,7 @@ export function SegmentedTabs<T extends string = string>({
       role="tablist"
       style={
         variant === 'grid'
-          ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }
+          ? { gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))` }
           : undefined
       }
       className={`${containerStyle} ${className}`}
@@ -139,8 +154,8 @@ export function SegmentedTabs<T extends string = string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(item.id)}
-            className={`relative z-10 inline-flex min-w-0 items-center justify-center gap-1 rounded-lg font-medium select-none transition-colors duration-150 active:scale-[0.97] ${
-              variant === 'grid' ? 'flex-col px-1.5' : ''
+            className={`relative z-10 inline-flex min-w-0 shrink-0 items-center justify-center gap-1 rounded-lg font-medium select-none transition-colors duration-150 active:scale-[0.97] ${
+              variant === 'grid' ? 'flex-col px-1.5 text-center leading-tight' : 'whitespace-nowrap'
             } ${padClass} ${
               active
                 ? activeTextClass
@@ -148,7 +163,15 @@ export function SegmentedTabs<T extends string = string>({
             }`}
           >
             {item.icon}
-            <span className="max-w-full truncate whitespace-nowrap">{item.label}</span>
+            <span
+              className={
+                variant === 'grid'
+                  ? 'max-w-full whitespace-normal break-words leading-tight'
+                  : 'whitespace-nowrap'
+              }
+            >
+              {item.label}
+            </span>
             {item.count !== undefined && (
               <span
                 className={`text-[10px] tabular-nums transition-opacity duration-150 ${

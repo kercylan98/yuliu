@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Banknote,
+  BarChart3,
   Bus,
   ChevronDown,
   CreditCard,
@@ -10,14 +11,17 @@ import {
   Receipt,
   Settings2,
   ShoppingBag,
+  Sparkles,
   Trash2,
   Utensils,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   D,
   computeMonthlyDailyBudgetSummary,
   extractInlineMoneyMath,
+  summarizeDailyExpensesHistory,
   type DailyExpenseCategory,
   type DailyExpenseItem,
   type DailyExpensePayMethod,
@@ -30,6 +34,7 @@ import {
   fmtMoney,
   getLocalTodayIso,
 } from '../../lib/format.js';
+import { isTouchLikeViewport } from '../../lib/mobileCompat.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { FloatingMathToolbar, MATH_OPS, MoneyMathInput } from './MoneyMathInput.js';
 
@@ -40,6 +45,15 @@ const CATEGORY_ICON: Record<DailyExpenseCategory, typeof Utensils> = {
   entertainment: Gamepad2,
   medical: HeartPulse,
   other: Receipt,
+};
+
+const CATEGORY_BAR_COLOR: Record<DailyExpenseCategory, string> = {
+  food: 'bg-teal-500',
+  transport: 'bg-sky-500',
+  shopping: 'bg-violet-500',
+  entertainment: 'bg-amber-500',
+  medical: 'bg-rose-500',
+  other: 'bg-zinc-400',
 };
 
 function guessCategoryFromNote(note: string): DailyExpenseCategory | null {
@@ -93,7 +107,6 @@ export function parseQuickDailyExpense(
   if (!extracted || extracted.evaluated.value.lte(0)) return null;
   const inferredPay = !payMethodTouched ? guessPayMethodFromText(trimmed) : null;
   const noteRaw = extracted.remainingText;
-  // Strip trailing/standalone channel words from note if descriptive words remain
   const strippedNote = noteRaw
     .replace(/(?:^|\s)(?:刷卡|信用卡|花呗|白条|现金|储蓄卡|credit\s*card|card|cash|debit|クレカ|カード|現金|신용카드|카드|현금)(?=\s|$)/gi, ' ')
     .replace(/\s+/g, ' ')
@@ -117,6 +130,7 @@ interface DailyBudgetBarProps {
   onAddDailyExpense?: (item: Omit<DailyExpenseItem, 'id' | 'createdAt'>) => void;
   onDeleteDailyExpense?: (id: string) => void;
   onSetDailyBudgetOverride?: (amount: string | null) => void;
+  onCalibrateLivingBudget?: (amount: string, livingEntryId: string | null) => void;
   onJumpToDate?: (date: string) => void;
 }
 
@@ -128,6 +142,7 @@ export function DailyBudgetBar({
   onAddDailyExpense,
   onDeleteDailyExpense,
   onSetDailyBudgetOverride,
+  onCalibrateLivingBudget,
   onJumpToDate,
 }: DailyBudgetBarProps) {
   const { currencySymbol, tr } = usePreferences();
@@ -138,8 +153,15 @@ export function DailyBudgetBar({
     () => computeMonthlyDailyBudgetSummary(ledger, entries, currentMonthKey, today),
     [ledger, entries, currentMonthKey, today],
   );
+  const reviewReport = useMemo(
+    () => summarizeDailyExpensesHistory(ledger, entries, today),
+    [ledger, entries, today],
+  );
 
   const quickInputRef = useRef<HTMLInputElement>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [showReview, setShowReview] = useState(false);
+  const [reviewMonthKey, setReviewMonthKey] = useState<string>('');
   const [quickInput, setQuickInput] = useState('');
   const [quickFocused, setQuickFocused] = useState(false);
   const [category, setCategory] = useState<DailyExpenseCategory>('food');
@@ -153,6 +175,7 @@ export function DailyBudgetBar({
     ledger.dailyBudgetMonthlyOverride ?? (D(summary.budgetMonthly).gt(0) ? summary.budgetMonthly : '2500'),
   );
 
+  const isTouch = isTouchLikeViewport();
   const hasBudget = D(summary.budgetMonthly).gt(0);
   const isOver = D(summary.overspend).gt(0);
   const isNear = !isOver && hasBudget && summary.usedPct >= 80;
@@ -160,6 +183,11 @@ export function DailyBudgetBar({
   const hasCardOver = D(summary.creditCardOverspend).gt(0);
   const hasCashOver = D(summary.cashOverspend).gt(0);
   const barWidth = Math.min(100, Math.max(0, summary.usedPct));
+
+  const activeReviewMonth =
+    reviewReport.months.find((m) => m.monthKey === reviewMonthKey) ??
+    reviewReport.months[0] ??
+    null;
 
   const parsedPreview = useMemo(
     () =>
@@ -201,79 +229,18 @@ export function DailyBudgetBar({
   };
 
   return (
-    <section className="surface-card rounded-2xl p-3.5 sm:px-4 sm:py-3.5">
-      <div className={`flex flex-col gap-3 ${compact ? '' : 'lg:flex-row lg:items-center lg:justify-between lg:gap-5'}`}>
-        {/* Left: Monthly Living Budget Pool Status + Progress Bar */}
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-xs">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
-                <Wallet className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                <span>本月日常预算</span>
-              </span>
-              <span className="text-[11px] text-zinc-400 tabular-nums">{currentMonthKey}</span>
-              {D(summary.todaySpent).gt(0) && (
-                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">
-                  {`今日已花 ${fmtMoney(summary.todaySpent)}`}
-                </span>
-              )}
-              {hasCardSpent && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 tabular-nums dark:bg-amber-500/15 dark:text-amber-300">
-                  <CreditCard className="h-2.5 w-2.5" />
-                  <span>{`含刷卡 ${fmtMoney(summary.creditCardSpentThisMonth)}`}</span>
-                </span>
-              )}
-            </div>
+    <section className="surface-card rounded-2xl px-3.5 py-2.5 sm:px-4">
+      {/* Slim Cohesive 1-Row Status Capsule (Keeps Hero & Chart in the golden first screen!) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
+            <Wallet className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+            <span>本月日常</span>
+          </span>
 
-            <div className="flex flex-wrap items-center gap-2 tabular-nums">
-              {hasBudget ? (
-                isOver ? (
-                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
-                    {hasCardOver && !hasCashOver
-                      ? `已超支 ${fmtMoney(summary.overspend)} · 计入下月还卡`
-                      : hasCardOver && hasCashOver
-                        ? `已超支 ${fmtMoney(summary.overspend)} · 当月 ${fmtMoney(summary.cashOverspend)} · 下月还卡 ${fmtMoney(summary.creditCardOverspend)}`
-                        : `已超支 ${fmtMoney(summary.overspend)} · 已计入曲线`}
-                  </span>
-                ) : (
-                  <span
-                    className={`text-[11px] font-semibold ${
-                      isNear
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : 'text-teal-700 dark:text-teal-400'
-                    }`}
-                  >
-                    {`还剩 ${fmtMoney(summary.remaining)} · 日均还能花 ${fmtMoney(summary.dailyAllowance)}/天`}
-                  </span>
-                )
-              ) : (
-                <span className="text-[11px] text-zinc-400">
-                  未设生活费预算 · 记账直接计入流水
-                </span>
-              )}
-
-              {!readOnly && onSetDailyBudgetOverride && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBudgetDraft(
-                      ledger.dailyBudgetMonthlyOverride ??
-                        (D(summary.budgetMonthly).gt(0) ? summary.budgetMonthly : '2500'),
-                    );
-                    setEditingBudget((v) => !v);
-                  }}
-                  title="自定义本月日常预算上限"
-                  className="btn-icon rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                >
-                  <Settings2 className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Budget Pool Progress Bar */}
-          <div className="flex items-center gap-3">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+          {/* Compact Inline Progress Pill */}
+          <div className="flex items-center gap-2 tabular-nums">
+            <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-zinc-100 sm:block dark:bg-zinc-800">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   isOver
@@ -285,217 +252,423 @@ export function DailyBudgetBar({
                 style={{ width: `${hasBudget ? barWidth : summary.monthItems.length > 0 ? 100 : 0}%` }}
               />
             </div>
-            <div className="flex shrink-0 items-center gap-2 text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
-              <span>
-                {hasBudget
-                  ? `${fmtMoney(summary.spentThisMonth)} / ${fmtMoney(summary.budgetMonthly)}`
-                  : `已花 ${fmtMoney(summary.spentThisMonth)}`}
-              </span>
-              {summary.monthItems.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowList((v) => !v)}
-                  className="btn-press inline-flex items-center gap-0.5 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
-                >
-                  <span>{`明细 ${summary.monthItems.length}笔`}</span>
-                  <ChevronDown
-                    className={`h-3 w-3 transition-transform duration-200 ${showList ? 'rotate-180' : ''}`}
-                  />
-                </button>
-              )}
-            </div>
+            <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+              {hasBudget
+                ? `${fmtMoney(summary.spentThisMonth)} / ${fmtMoney(summary.budgetMonthly)}`
+                : `已花 ${fmtMoney(summary.spentThisMonth)}`}
+            </span>
           </div>
 
-          {editingBudget && !readOnly && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-900/70">
-              <span className="text-zinc-500">本月日常预算</span>
-              <div className="relative inline-flex items-center">
-                <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 text-xs text-zinc-400">
-                  {currencySymbol}
-                </span>
-                <MoneyMathInput
-                  showMathBar={false}
-                  value={budgetDraft}
-                  onValueChange={setBudgetDraft}
-                  className="h-8 w-28 rounded-lg border border-zinc-200 bg-white pl-5 pr-2 text-xs font-semibold tabular-nums focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handleSaveBudget}
-                className="btn-press rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+          {/* Remaining / Overspend Status */}
+          {hasBudget ? (
+            isOver ? (
+              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 tabular-nums dark:bg-rose-500/15 dark:text-rose-300">
+                {hasCardOver && !hasCashOver
+                  ? `已超支 ${fmtMoney(summary.overspend)} · 计入下月还卡`
+                  : hasCardOver && hasCashOver
+                    ? `已超支 ${fmtMoney(summary.overspend)} · 当月 ${fmtMoney(summary.cashOverspend)} · 下月还卡 ${fmtMoney(summary.creditCardOverspend)}`
+                    : `已超支 ${fmtMoney(summary.overspend)} · 已计入曲线`}
+              </span>
+            ) : (
+              <span
+                className={`text-[11px] font-semibold tabular-nums ${
+                  isNear
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-teal-700 dark:text-teal-400'
+                }`}
               >
-                保存
-              </button>
-              {ledger.dailyBudgetMonthlyOverride && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetDailyBudgetOverride?.(null);
-                    setEditingBudget(false);
-                  }}
-                  className="rounded-lg px-2 py-1 text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-                >
-                  恢复按账本生活费
-                </button>
-              )}
-            </div>
+                {compact
+                  ? `剩 ${fmtMoney(summary.remaining)} · ${fmtMoney(summary.dailyAllowance)}/天`
+                  : `还剩 ${fmtMoney(summary.remaining)} · 日均还能花 ${fmtMoney(summary.dailyAllowance)}/天`}
+              </span>
+            )
+          ) : (
+            <span className="text-[11px] text-zinc-400">未设生活费预算 · 记账直接计入流水</span>
+          )}
+
+          {hasCardSpent && !compact && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 tabular-nums dark:bg-amber-500/15 dark:text-amber-300">
+              <CreditCard className="h-2.5 w-2.5" />
+              <span>{`含刷卡 ${fmtMoney(summary.creditCardSpentThisMonth)}`}</span>
+            </span>
           )}
         </div>
 
-        {/* Right: 3-Second Daily Expense Quick-Log Form */}
-        {!readOnly && onAddDailyExpense && (
-          <form
-            onSubmit={handleSubmit}
-            className={`flex flex-col gap-2 ${compact ? '' : 'lg:w-[460px] lg:shrink-0'}`}
-          >
-            <div className="flex items-center gap-1.5">
-              <div className="relative min-w-0 flex-1">
-                <input
-                  ref={quickInputRef}
-                  type="text"
-                  value={quickInput}
-                  onFocus={() => setQuickFocused(true)}
-                  onBlur={() => setQuickFocused(false)}
-                  onChange={(e) => setQuickInput(e.target.value)}
-                  placeholder="如：午饭 18+12 或 360/4 刷卡"
-                  className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm sm:h-8 sm:rounded-lg sm:text-xs focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
-                />
-              </div>
-              <input
-                type="date"
-                value={logDate}
-                onChange={(e) => setLogDate(e.target.value || today)}
-                aria-label="消费日期"
-                className="hidden h-8 w-[114px] shrink-0 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] tabular-nums focus:border-teal-500 focus:outline-none sm:block dark:border-zinc-700 dark:bg-zinc-950"
-              />
-              <button
-                type="submit"
-                disabled={!parsedPreview}
-                className="btn-press inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 sm:h-8 sm:rounded-lg"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>
-                  {parsedPreview?.hadExpression ? `= ${fmtMoney(parsedPreview.amount)}` : '记消费'}
-                </span>
-              </button>
-            </div>
-
-            {/* Zero-layout-shift floating math bar anchored to quick-log input */}
-            <FloatingMathToolbar
-              anchorRef={quickInputRef}
-              open={quickFocused && !readOnly}
+        {/* Right Action Pills: + 记消费 | 复盘 | 明细 | 设置 */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {!readOnly && onAddDailyExpense && (
+            <button
+              type="button"
+              onClick={() => {
+                setComposerOpen((v) => {
+                  const next = !v;
+                  if (next && !isTouch) {
+                    requestAnimationFrame(() => quickInputRef.current?.focus());
+                  }
+                  return next;
+                });
+              }}
+              className={`btn-press inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold ${
+                composerOpen
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'bg-teal-600 text-white hover:bg-teal-700'
+              }`}
             >
-              <div className="flex items-center gap-1">
-                {MATH_OPS.map((op) => (
-                  <button
-                    key={op.insert}
-                    type="button"
-                    tabIndex={-1}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      const el = quickInputRef.current;
-                      if (el && el.selectionStart !== null && el.selectionEnd !== null) {
-                        const start = el.selectionStart;
-                        const end = el.selectionEnd;
-                        setQuickInput((prev) => prev.slice(0, start) + op.insert + prev.slice(end));
-                        requestAnimationFrame(() => {
-                          el.focus();
-                          const pos = start + op.insert.length;
-                          el.setSelectionRange(pos, pos);
-                        });
-                      } else {
-                        setQuickInput((prev) => `${prev}${op.insert}`);
-                        el?.focus();
-                      }
-                    }}
-                    className="btn-press inline-flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-100 text-sm font-semibold text-zinc-700 hover:bg-zinc-200 sm:h-6 sm:w-6 sm:text-xs dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                  >
-                    {op.label}
-                  </button>
-                ))}
-              </div>
-              <span className="truncate text-[11px] tabular-nums text-zinc-400">
-                {parsedPreview?.hadExpression ? (
-                  <span className="font-semibold text-teal-700 dark:text-teal-400">
-                    {tr(`算式结果 ${fmtMoney(parsedPreview.amount)}`)}
-                  </span>
-                ) : (
-                  <span>{tr('支持四则运算，如 18+12 或 360/4')}</span>
-                )}
-              </span>
-            </FloatingMathToolbar>
+              {composerOpen ? <X className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+              <span>{composerOpen ? '收起' : '记消费'}</span>
+            </button>
+          )}
 
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap items-center gap-1">
-                {DAILY_EXPENSE_CATEGORY_OPTIONS.map((opt) => {
-                  const Icon = CATEGORY_ICON[opt.value];
-                  const effectiveCat = parsedPreview?.category ?? category;
-                  const active = effectiveCat === opt.value;
+          {reviewReport.hasLogs && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowReview((v) => !v);
+                if (!showReview) setShowList(false);
+              }}
+              className={`btn-press inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold ${
+                showReview
+                  ? 'bg-violet-600 text-white'
+                  : reviewReport.suggestedLivingBudget
+                    ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/35'
+                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300'
+              }`}
+            >
+              <BarChart3 className="h-3 w-3" />
+              <span>{reviewReport.suggestedLivingBudget ? '复盘 · 可校准' : '复盘'}</span>
+            </button>
+          )}
+
+          {summary.monthItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowList((v) => !v);
+                if (!showList) setShowReview(false);
+              }}
+              className="btn-press inline-flex h-7 items-center gap-0.5 rounded-lg bg-zinc-100 px-2 text-[11px] font-medium text-zinc-600 hover:bg-zinc-200/80 tabular-nums dark:bg-zinc-800 dark:text-zinc-300"
+            >
+              <span>{`明细 ${summary.monthItems.length}笔`}</span>
+              <ChevronDown
+                className={`h-3 w-3 transition-transform duration-200 ${showList ? 'rotate-180' : ''}`}
+              />
+            </button>
+          )}
+
+          {!readOnly && onSetDailyBudgetOverride && (
+            <button
+              type="button"
+              onClick={() => {
+                setBudgetDraft(
+                  ledger.dailyBudgetMonthlyOverride ??
+                    (D(summary.budgetMonthly).gt(0) ? summary.budgetMonthly : '2500'),
+                );
+                setEditingBudget((v) => !v);
+              }}
+              title="自定义本月日常预算上限"
+              className="btn-icon rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Custom Budget Override Editor */}
+      {editingBudget && !readOnly && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-900/70">
+          <span className="text-zinc-500">本月日常预算</span>
+          <div className="relative inline-flex items-center">
+            <span className="pointer-events-none absolute top-1/2 left-2 z-10 -translate-y-1/2 text-xs text-zinc-400">
+              {currencySymbol}
+            </span>
+            <MoneyMathInput
+              showMathBar={false}
+              keypadLabel="本月日常预算"
+              value={budgetDraft}
+              onValueChange={setBudgetDraft}
+              className="h-8 w-28 rounded-lg border border-zinc-200 bg-white pr-2 pl-5 text-xs font-semibold tabular-nums focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleSaveBudget}
+            className="btn-press rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+          >
+            保存
+          </button>
+          {ledger.dailyBudgetMonthlyOverride && (
+            <button
+              type="button"
+              onClick={() => {
+                onSetDailyBudgetOverride?.(null);
+                setEditingBudget(false);
+              }}
+              className="rounded-lg px-2 py-1 text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+            >
+              恢复按账本生活费
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Collapsible 3-Second Daily Expense Quick-Log Form */}
+      {!readOnly && onAddDailyExpense && (
+        <div className="collapse-grid" data-open={composerOpen ? 'true' : 'false'}>
+          <div className="collapse-inner">
+            <form
+              onSubmit={handleSubmit}
+              className="mt-2.5 space-y-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80"
+            >
+              <div className="flex items-center gap-1.5">
+                <div className="relative min-w-0 flex-1">
+                  <input
+                    ref={quickInputRef}
+                    type="text"
+                    aria-label="记日常消费"
+                    value={quickInput}
+                    onFocus={() => setQuickFocused(true)}
+                    onBlur={() => setQuickFocused(false)}
+                    onChange={(e) => setQuickInput(e.target.value)}
+                    placeholder="如：午饭 18+12 或 360/4 刷卡"
+                    className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none sm:h-8 sm:rounded-lg sm:text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                  />
+                </div>
+                <input
+                  type="date"
+                  value={logDate}
+                  onChange={(e) => setLogDate(e.target.value || today)}
+                  aria-label="消费日期"
+                  className="hidden h-8 w-[114px] shrink-0 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] tabular-nums focus:border-teal-500 focus:outline-none sm:block dark:border-zinc-700 dark:bg-zinc-950"
+                />
+                <button
+                  type="submit"
+                  disabled={!parsedPreview}
+                  className="btn-press inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 sm:h-8 sm:rounded-lg"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>
+                    {parsedPreview?.hadExpression ? `= ${fmtMoney(parsedPreview.amount)}` : '记消费'}
+                  </span>
+                </button>
+              </div>
+
+              {/* Desktop-only floating math bar (touch devices use zero-jitter MobileTextSpotlight!) */}
+              {!isTouch && (
+                <FloatingMathToolbar
+                  anchorRef={quickInputRef}
+                  open={quickFocused && !readOnly}
+                >
+                  <div className="flex items-center gap-1">
+                    {MATH_OPS.map((op) => (
+                      <button
+                        key={op.insert}
+                        type="button"
+                        tabIndex={-1}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          const el = quickInputRef.current;
+                          if (el && el.selectionStart !== null && el.selectionEnd !== null) {
+                            const start = el.selectionStart;
+                            const end = el.selectionEnd;
+                            setQuickInput((prev) => prev.slice(0, start) + op.insert + prev.slice(end));
+                            requestAnimationFrame(() => {
+                              el.focus();
+                              const pos = start + op.insert.length;
+                              el.setSelectionRange(pos, pos);
+                            });
+                          } else {
+                            setQuickInput((prev) => `${prev}${op.insert}`);
+                            el?.focus();
+                          }
+                        }}
+                        className="btn-press inline-flex h-6 w-6 items-center justify-center rounded-lg bg-zinc-100 text-xs font-semibold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                      >
+                        {op.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="truncate text-[11px] tabular-nums text-zinc-400">
+                    {parsedPreview?.hadExpression ? (
+                      <span className="font-semibold text-teal-700 dark:text-teal-400">
+                        {tr(`算式结果 ${fmtMoney(parsedPreview.amount)}`)}
+                      </span>
+                    ) : (
+                      <span>{tr('支持四则运算，如 18+12 或 360/4')}</span>
+                    )}
+                  </span>
+                </FloatingMathToolbar>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  {DAILY_EXPENSE_CATEGORY_OPTIONS.map((opt) => {
+                    const Icon = CATEGORY_ICON[opt.value];
+                    const effectiveCat = parsedPreview?.category ?? category;
+                    const active = effectiveCat === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setCategory(opt.value);
+                          setCategoryTouched(true);
+                        }}
+                        className={`btn-press inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium ${
+                          active
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-zinc-100/80 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:text-zinc-100'
+                        }`}
+                      >
+                        <Icon className="h-3 w-3" />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Cash vs Credit-Card 1-tap channel switch */}
+                <div className="inline-flex shrink-0 items-center rounded-lg bg-zinc-100/90 p-0.5 text-[11px] dark:bg-zinc-800/90">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayMethod('cash');
+                      setPayMethodTouched(true);
+                    }}
+                    className={`btn-press inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                      effectivePayMethod === 'cash'
+                        ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
+                        : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <Banknote className="h-3 w-3" />
+                    <span>现金</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayMethod('credit_card');
+                      setPayMethodTouched(true);
+                    }}
+                    className={`btn-press inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                      effectivePayMethod === 'credit_card'
+                        ? 'bg-amber-500 text-white shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <CreditCard className="h-3 w-3" />
+                    <span>刷卡</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Monthly Category Review & 1-Click Living Budget Calibration Panel */}
+      {reviewReport.hasLogs && activeReviewMonth && (
+        <div className="collapse-grid" data-open={showReview ? 'true' : 'false'}>
+          <div className="collapse-inner">
+            <div className="mt-2.5 space-y-3 border-t border-zinc-100 pt-3 text-xs dark:border-zinc-800/80">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    月度实花分类复盘
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {reviewReport.months.slice(0, 6).map((m) => (
+                      <button
+                        key={m.monthKey}
+                        type="button"
+                        onClick={() => setReviewMonthKey(m.monthKey)}
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                          activeReviewMonth.monthKey === m.monthKey
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-zinc-100 text-zinc-500 hover:text-zinc-900 dark:bg-zinc-800 dark:text-zinc-400'
+                        }`}
+                      >
+                        {m.monthKey}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <span>{`合计 ${fmtMoney(activeReviewMonth.totalSpent)}`}</span>
+                  {D(activeReviewMonth.creditCardSpent).gt(0) && (
+                    <span className="text-amber-700 dark:text-amber-300">
+                      {`含刷卡 ${fmtMoney(activeReviewMonth.creditCardSpent)}`}
+                    </span>
+                  )}
+                  <span>{`${activeReviewMonth.itemCount} 笔`}</span>
+                </div>
+              </div>
+
+              {/* Category Breakdown Bars */}
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {activeReviewMonth.categories.map((cat) => {
+                  const Icon = CATEGORY_ICON[cat.category] ?? Receipt;
                   return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => {
-                        setCategory(opt.value);
-                        setCategoryTouched(true);
-                      }}
-                      className={`btn-press inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium ${
-                        active
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                          : 'bg-zinc-100/80 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:text-zinc-100'
-                      }`}
+                    <div
+                      key={cat.category}
+                      className="rounded-xl bg-zinc-50/85 px-3 py-2 tabular-nums dark:bg-zinc-900/60"
                     >
-                      <Icon className="h-3 w-3" />
-                      <span>{opt.label}</span>
-                    </button>
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-zinc-800 dark:text-zinc-200">
+                          <Icon className="h-3 w-3 text-zinc-400" />
+                          <span>{DAILY_EXPENSE_CATEGORY_LABEL[cat.category]}</span>
+                          <span className="text-[10px] text-zinc-400">{`${cat.pct}%`}</span>
+                        </span>
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                          {fmtMoney(cat.amount)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-200/75 dark:bg-zinc-800">
+                        <div
+                          className={`h-full rounded-full ${CATEGORY_BAR_COLOR[cat.category]}`}
+                          style={{ width: `${Math.max(4, cat.pct)}%` }}
+                        />
+                      </div>
+                    </div>
                   );
                 })}
               </div>
 
-              {/* Cash vs Credit-Card 1-tap channel switch */}
-              <div className="inline-flex shrink-0 items-center rounded-lg bg-zinc-100/90 p-0.5 text-[11px] dark:bg-zinc-800/90">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayMethod('cash');
-                    setPayMethodTouched(true);
-                  }}
-                  className={`btn-press inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
-                    effectivePayMethod === 'cash'
-                      ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  <Banknote className="h-3 w-3" />
-                  <span>现金</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayMethod('credit_card');
-                    setPayMethodTouched(true);
-                  }}
-                  className={`btn-press inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
-                    effectivePayMethod === 'credit_card'
-                      ? 'bg-amber-500 text-white shadow-2xs'
-                      : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  <CreditCard className="h-3 w-3" />
-                  <span>刷卡</span>
-                </button>
-              </div>
+              {/* 1-Click Calibration Suggestion Banner */}
+              {reviewReport.suggestedLivingBudget && !readOnly && (onCalibrateLivingBudget || onSetDailyBudgetOverride) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950 tabular-nums dark:border-amber-500/30 dark:bg-amber-500/12 dark:text-amber-200">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      {`近期月均实花 ${fmtMoney(reviewReport.recentAvgMonthlySpend)}，与当前生活费预算 ${fmtMoney(reviewReport.currentLivingBudget)} 存在偏差`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = reviewReport.suggestedLivingBudget!;
+                      if (onCalibrateLivingBudget) {
+                        onCalibrateLivingBudget(target, reviewReport.primaryLivingEntryId);
+                      } else {
+                        onSetDailyBudgetOverride?.(target);
+                      }
+                    }}
+                    className="btn-press shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
+                  >
+                    {`一键校准生活费为 ${fmtMoney(reviewReport.suggestedLivingBudget)}`}
+                  </button>
+                </div>
+              )}
             </div>
-          </form>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
 
       {/* Collapsible Monthly Daily Spending Log */}
       {summary.monthItems.length > 0 && (
         <div className="collapse-grid" data-open={showList ? 'true' : 'false'}>
           <div className="collapse-inner">
-            <div className="mt-3 space-y-1.5 border-t border-zinc-100 pt-3 dark:border-zinc-800/80">
+            <div className="mt-2.5 space-y-1.5 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
               <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-zinc-400">
                 <span>预算内不重复扣款；现金超支扣当月，刷卡超支自动计入下月还卡</span>
                 <span className="tabular-nums">{`剩余 ${summary.daysRemaining} 天`}</span>

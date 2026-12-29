@@ -12,7 +12,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { toChartNumber, type MonteCarloPoint, type MonthlyView } from '@yuliu/shared';
+import {
+  toChartNumber,
+  type ChartMilestone,
+  type MonteCarloPoint,
+  type MonthlyView,
+} from '@yuliu/shared';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
 import { isTouchLikeViewport } from '../../lib/mobileCompat.js';
 import { usePreferences } from '../../lib/preferences.js';
@@ -26,6 +31,8 @@ export function MiniSparkline({
   whatIfOverlayViews = null,
   whatIfLabel = '假设支出后',
   stressBandSeries = null,
+  milestones = [],
+  globalMinPeriodIndex,
   height = 196,
   onSelectPeriod,
 }: {
@@ -37,10 +44,12 @@ export function MiniSparkline({
   whatIfOverlayViews?: MonthlyView[] | null;
   whatIfLabel?: string;
   stressBandSeries?: MonteCarloPoint[] | null;
+  milestones?: ChartMilestone[];
+  globalMinPeriodIndex?: number;
   height?: number;
   onSelectPeriod?: (mv: MonthlyView) => void;
 }) {
-  const { resolvedTheme } = usePreferences();
+  const { resolvedTheme, tr } = usePreferences();
   const isDark = resolvedTheme === 'dark';
   const [pinnedPeriod, setPinnedPeriod] = useState<number | null>(null);
 
@@ -76,7 +85,7 @@ export function MiniSparkline({
     raw: mv,
   }));
 
-  // Smart downsampling for 50–100 year mobile trajectories while preserving global minimum & pinned points
+  // Smart downsampling for 50–100 year mobile trajectories while preserving global minimum, key milestones & pinned points
   const data = (() => {
     if (rawData.length <= 180) return rawData;
     const mustKeep = new Set<number>([0, rawData.length - 1]);
@@ -85,12 +94,68 @@ export function MiniSparkline({
       if (rawData[i].closing < rawData[minIdx].closing) minIdx = i;
     }
     mustKeep.add(minIdx);
+    if (globalMinPeriodIndex !== undefined) {
+      const gmIdx = rawData.findIndex((r) => r.periodIndex === globalMinPeriodIndex);
+      if (gmIdx >= 0) mustKeep.add(gmIdx);
+    }
+    for (const ms of milestones) {
+      const mIdx = rawData.findIndex((r) => r.periodIndex === ms.periodIndex);
+      if (mIdx >= 0) mustKeep.add(mIdx);
+    }
     if (pinnedPeriod !== null) {
       const pIdx = rawData.findIndex((r) => r.periodIndex === pinnedPeriod);
       if (pIdx >= 0) mustKeep.add(pIdx);
     }
     const stride = Math.ceil(rawData.length / 150);
     return rawData.filter((_, i) => i % stride === 0 || mustKeep.has(i));
+  })();
+
+  const minRow =
+    globalMinPeriodIndex !== undefined
+      ? data.find((d) => d.periodIndex === globalMinPeriodIndex) ?? null
+      : null;
+
+  const slotMap = new Map(data.map((d, pos) => [d.periodIndex, { label: d.shortLabel, pos }]));
+  const positionedMilestones = (() => {
+    const deduped: ChartMilestone[] = [];
+    const seen = new Set<string>();
+    for (const ms of milestones) {
+      if (ms.kind === 'min_cash' || !slotMap.has(ms.periodIndex)) continue;
+      const key = `${ms.periodIndex}-${ms.kind}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(ms);
+    }
+    deduped.sort((a, b) => a.periodIndex - b.periodIndex);
+    const totalSlots = Math.max(1, data.length - 1);
+    const laneOccupiedUntil: number[] = [-1, -1];
+    return deduped.map((ms) => {
+      const slot = slotMap.get(ms.periodIndex)!;
+      const posFrac = slot.pos / totalSlots;
+      const placeLeft = posFrac > 0.62;
+      const rawLabel = ms.kind === 'investment_goal' ? '定投达标' : ms.title;
+      const localized = tr(rawLabel);
+      const maxChars = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(localized) ? 6 : 11;
+      const shortText = localized.length > maxChars ? `${localized.slice(0, maxChars)}…` : localized;
+      const estW = Math.min(0.32, Math.max(0.16, shortText.length * 0.028));
+      const startF = placeLeft ? Math.max(0, posFrac - estW) : posFrac;
+      const endF = placeLeft ? posFrac : Math.min(1, posFrac + estW);
+      let lane = -1;
+      for (let i = 0; i < laneOccupiedUntil.length; i++) {
+        if (startF >= laneOccupiedUntil[i] + 0.02) {
+          lane = i;
+          laneOccupiedUntil[i] = endF;
+          break;
+        }
+      }
+      return {
+        ms,
+        xLabel: slot.label,
+        placeLeft,
+        dy: lane >= 0 ? lane * 13 : 0,
+        shortText: lane >= 0 ? shortText : '',
+      };
+    });
   })();
 
   const pinnedRow = pinnedPeriod !== null ? data.find((d) => d.periodIndex === pinnedPeriod) ?? null : null;
@@ -142,7 +207,7 @@ export function MiniSparkline({
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           data={data}
-          margin={{ top: 10, right: 8, left: 0, bottom: 2 }}
+          margin={{ top: 20, right: 10, left: 0, bottom: 2 }}
           onClick={handleChartPointClick}
         >
           <defs>
@@ -155,6 +220,7 @@ export function MiniSparkline({
           <XAxis
             dataKey="shortLabel"
             minTickGap={26}
+            padding={{ left: 6, right: 6 }}
             interval="preserveStartEnd"
             tick={{ fontSize: 10, fill: axisColor }}
             tickLine={false}
@@ -166,7 +232,7 @@ export function MiniSparkline({
             tick={{ fontSize: 10, fill: axisColor }}
             tickLine={false}
             axisLine={false}
-            width={48}
+            width={54}
           />
           <Tooltip
             wrapperStyle={{ pointerEvents: 'auto', zIndex: 30 }}
@@ -350,6 +416,59 @@ export function MiniSparkline({
               strokeDasharray="5 3"
               dot={false}
               isAnimationActive={false}
+            />
+          )}
+          {positionedMilestones.map(({ ms, xLabel, placeLeft, dy, shortText }) => {
+            const stroke =
+              ms.kind === 'investment_goal'
+                ? violetStroke
+                : ms.kind === 'retirement_safe' ||
+                    ms.kind === 'retirement_target' ||
+                    ms.kind === 'pension_claim' ||
+                    ms.kind === 'withdrawal_start'
+                  ? skyStroke
+                  : ms.kind === 'loan_settled'
+                    ? amberStroke
+                    : tealStroke;
+            return (
+              <ReferenceLine
+                key={ms.id}
+                x={xLabel}
+                stroke={stroke}
+                strokeOpacity={0.55}
+                strokeDasharray="2 3"
+                strokeWidth={1.1}
+                label={
+                  shortText
+                    ? (props: { viewBox?: { x?: number; y?: number } }) => {
+                        const bx = props?.viewBox?.x ?? 0;
+                        const by = props?.viewBox?.y ?? 0;
+                        return (
+                          <text
+                            x={placeLeft ? bx - 4 : bx + 4}
+                            y={by + 10 + dy}
+                            textAnchor={placeLeft ? 'end' : 'start'}
+                            fill={stroke}
+                            fontSize={9}
+                            fontWeight={600}
+                          >
+                            {shortText}
+                          </text>
+                        );
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
+          {minRow && (
+            <ReferenceDot
+              x={minRow.shortLabel}
+              y={minRow.closing}
+              r={4.2}
+              fill={roseStroke}
+              stroke={isDark ? '#141418' : '#FFFFFF'}
+              strokeWidth={1.5}
             />
           )}
           {pinnedRow && (
