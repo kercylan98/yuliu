@@ -2203,7 +2203,12 @@ export function OverviewView({
                         {plan.name}
                       </div>
                       <div className="mt-0.5 text-[11px] text-zinc-400 tabular-nums">
-                        {fmtMoney(plan.contributionAmount)}/{plan.frequency === 'yearly' ? '年' : '月'} ·{' '}
+                        {plan.contributionMode === 'surplus_pct'
+                          ? `月余 ${plan.surplusPct ?? '0'}% · 月均 ${fmtMoney(plan.avgMonthlyContribution ?? '0')}`
+                          : plan.contributionMode === 'excess_cash_pct'
+                            ? `超备用金 ${plan.surplusPct ?? '0'}% · 月均 ${fmtMoney(plan.avgMonthlyContribution ?? '0')}`
+                            : `${fmtMoney(plan.contributionAmount)}/${plan.frequency === 'yearly' ? '年' : '月'}`}{' '}
+                        ·{' '}
                         {plan.stageSummary
                           ? `${plan.stageCount} 阶段：${plan.stageSummary}`
                           : `年化 ${plan.effectiveAnnualRatePct}% · 月化 ${plan.effectiveMonthlyRatePct}%`}

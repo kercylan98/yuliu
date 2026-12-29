@@ -36,6 +36,7 @@ import {
   type FinancingPayload,
   type IncomePayload,
   type InvestmentAssetCategory,
+  type InvestmentContributionMode,
   type InvestmentOneoffEvent,
   type InvestmentPayload,
   type Ledger,
@@ -567,6 +568,7 @@ export function PrePeriodEditor({
 
 interface EntryEditorProps {
   entry: Entry;
+  allEntries?: Entry[];
   firstMonthKey?: string;
   monthKeys?: string[];
   ledger?: Ledger;
@@ -591,6 +593,7 @@ interface EntryEditorProps {
 
 export function EntryEditor({
   entry,
+  allEntries,
   firstMonthKey,
   monthKeys = [],
   ledger,
@@ -889,7 +892,12 @@ export function EntryEditor({
 
         {/* Live In-Drawer Trajectory Mini Sparkline */}
         {ledger && prePeriod && entry.kind !== 'reserve' && (
-          <EntryMiniSparkline entry={previewEntry} ledger={ledger} prePeriod={prePeriod} />
+          <EntryMiniSparkline
+            entry={previewEntry}
+            ledger={ledger}
+            prePeriod={prePeriod}
+            allEntries={allEntries}
+          />
         )}
 
         {/* Kind-specific Core Fields */}
@@ -1962,16 +1970,28 @@ export function EntryEditor({
 
         {entry.kind === 'investment' && (() => {
           const p = payload as unknown as InvestmentPayload;
+          const contribMode: InvestmentContributionMode = p.contributionMode ?? 'fixed';
+          const isPctMode = contribMode === 'surplus_pct' || contribMode === 'excess_cash_pct';
           const rates = computeInvestmentRates(p.returnRate, p.returnRatePeriod ?? 'annual');
           const contribStages = p.contributionStages ?? [];
           const retStages = p.returnStages ?? [];
           const invEvents = p.oneoffEvents ?? [];
           const advParts: string[] = [];
-          if (contribStages.length > 0) advParts.push(`投入${contribStages.length}阶段`);
+          if (!isPctMode && contribStages.length > 0) advParts.push(`投入${contribStages.length}阶段`);
+          if (isPctMode && (p.monthlyCap || p.monthlyMinThreshold)) advParts.push('含上下限');
           if (retStages.length > 0) advParts.push(`收益${retStages.length}阶段`);
           if (invEvents.length > 0) advParts.push(`${invEvents.length}事件`);
           if (p.withdrawalMode && p.withdrawalMode !== 'none') advParts.push('含提取');
           const currentCategory = resolveInvestmentCategory(name || entry.name, p);
+          const sameModePctTotal = isPctMode && allEntries
+            ? allEntries
+                .filter((e) => e.isActive && e.kind === 'investment')
+                .reduce((sum, e) => {
+                  const ep = e.id === entry.id ? p : (e.payload as InvestmentPayload);
+                  if ((ep.contributionMode ?? 'fixed') !== contribMode) return sum;
+                  return sum + Math.max(0, Math.min(100, Number(ep.surplusPct ?? 0) || 0));
+                }, 0)
+            : 0;
           return (
             <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/70">
               <div>
@@ -2001,35 +2021,139 @@ export function EntryEditor({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="text-zinc-500">
-                    {p.frequency === 'yearly' ? '每年投入金额' : '每月定投金额'}
-                  </span>
-                  <MoneyMathInput
-                    disabled={disabled}
-                    value={p.amount ?? ''}
-                    onValueChange={(v) => patchPayload({ amount: v === '' ? null : v })}
-                    wrapperClassName="mt-1.5"
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
-                  />
-                </label>
-                <div>
-                  <div className="mb-1.5 text-zinc-500">投入周期</div>
-                  <Select
-                    size="md"
-                    variant="bordered"
-                    className="w-full"
-                    disabled={disabled}
-                    value={p.frequency ?? 'monthly'}
-                    onChange={(v) => patchPayload({ frequency: v })}
-                    options={[
-                      { value: 'monthly', label: '每月定投' },
-                      { value: 'yearly', label: '每年投入' },
-                    ]}
-                  />
-                </div>
+              {/* Contribution Mode Switch: Fixed Amount vs Monthly Surplus % vs Excess Cash Sweep % */}
+              <div className="space-y-2">
+                <div className="text-zinc-500">投入方式</div>
+                <SegmentedTabs
+                  variant="grid"
+                  value={contribMode}
+                  onChange={(nextMode) => {
+                    if (disabled) return;
+                    patchPayload({
+                      contributionMode: nextMode,
+                      ...(nextMode !== 'fixed' && !p.surplusPct ? { surplusPct: '50' } : {}),
+                      ...(nextMode !== 'fixed' && p.pauseWhenBelowReserve === undefined
+                        ? { pauseWhenBelowReserve: true }
+                        : {}),
+                    });
+                  }}
+                  items={[
+                    { id: 'fixed', label: '固定金额' },
+                    { id: 'surplus_pct', label: '月余比例' },
+                    { id: 'excess_cash_pct', label: '超备用金归集' },
+                  ]}
+                />
+                {isPctMode && (
+                  <div className="rounded-lg bg-violet-50/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-violet-900 dark:bg-violet-500/12 dark:text-violet-200">
+                    {contribMode === 'surplus_pct'
+                      ? '月末自动结算：按当月净结余（自有进账 − 全部支出/分期/固定定投/超支核销）的对应比例投入；结余 ≤ 0 自动投 ¥0'
+                      : '月末自动归集：账面余额超出应急备用金的闲钱，按比例自动扫入投资账户，始终守住备用金'}
+                  </div>
+                )}
               </div>
+
+              {isPctMode ? (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="text-zinc-500">
+                        {contribMode === 'surplus_pct' ? '投入月余比例 (%)' : '归集闲钱比例 (%)'}
+                      </span>
+                      <div className="relative mt-1.5">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          max={100}
+                          step="1"
+                          disabled={disabled}
+                          value={p.surplusPct ?? '50'}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              patchPayload({ surplusPct: '0' });
+                              return;
+                            }
+                            const n = Math.max(0, Math.min(100, Number(raw)));
+                            patchPayload({ surplusPct: Number.isFinite(n) ? String(n) : '0' });
+                          }}
+                          className="w-full rounded-xl border border-zinc-200 bg-white py-2 pr-8 pl-3 text-base font-bold tabular-nums sm:rounded-lg sm:py-1.5 sm:pr-7 sm:pl-2.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-zinc-400">
+                          %
+                        </span>
+                      </div>
+                    </label>
+                    <div>
+                      <div className="mb-1.5 text-zinc-500">结算周期</div>
+                      <Select
+                        size="md"
+                        variant="bordered"
+                        className="w-full"
+                        disabled={disabled}
+                        value={p.frequency ?? 'monthly'}
+                        onChange={(v) => patchPayload({ frequency: v })}
+                        options={[
+                          { value: 'monthly', label: '每月末结算' },
+                          { value: 'yearly', label: '每年指定月末' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                    {['20', '30', '50', '70', '100'].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => patchPayload({ surplusPct: pct })}
+                        className={`btn-press rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                          String(Number(p.surplusPct ?? '0')) === pct
+                            ? 'bg-violet-600 text-white'
+                            : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                        }`}
+                      >
+                        {`${pct}%`}
+                      </button>
+                    ))}
+                  </div>
+                  {sameModePctTotal > 100 && (
+                    <div className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 tabular-nums dark:bg-amber-500/15 dark:text-amber-300">
+                      {`同口径多笔比例合计 ${Math.round(sameModePctTotal)}%，月末将按比例自动封顶至 100%`}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-zinc-500">
+                      {p.frequency === 'yearly' ? '每年投入金额' : '每月定投金额'}
+                    </span>
+                    <MoneyMathInput
+                      disabled={disabled}
+                      value={p.amount ?? ''}
+                      onValueChange={(v) => patchPayload({ amount: v === '' ? null : v })}
+                      wrapperClassName="mt-1.5"
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-bold tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                  <div>
+                    <div className="mb-1.5 text-zinc-500">投入周期</div>
+                    <Select
+                      size="md"
+                      variant="bordered"
+                      className="w-full"
+                      disabled={disabled}
+                      value={p.frequency ?? 'monthly'}
+                      onChange={(v) => patchPayload({ frequency: v })}
+                      options={[
+                        { value: 'monthly', label: '每月定投' },
+                        { value: 'yearly', label: '每年投入' },
+                      ]}
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
@@ -2131,37 +2255,79 @@ export function EntryEditor({
                     />
                   </div>
                 )}
-                <label className="block">
-                  <span className="text-zinc-500">每月扣款日</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={31}
-                    disabled={disabled}
-                    value={p.dayOfMonth ?? 10}
-                    onChange={(e) =>
-                      patchPayload({ dayOfMonth: Math.max(1, Math.min(31, Number(e.target.value) || 10)) })
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
-                  />
-                </label>
+                {isPctMode ? (
+                  <div className="flex flex-col justify-end">
+                    <span className="text-zinc-500">扣款时机</span>
+                    <div className="mt-1.5 flex h-[38px] items-center rounded-xl border border-zinc-200/80 bg-zinc-100/70 px-3 text-xs font-medium text-zinc-500 sm:h-[30px] sm:rounded-lg dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+                      月末自动结算
+                    </div>
+                  </div>
+                ) : (
+                  <label className="block">
+                    <span className="text-zinc-500">每月扣款日</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={31}
+                      disabled={disabled}
+                      value={p.dayOfMonth ?? 10}
+                      onChange={(e) =>
+                        patchPayload({ dayOfMonth: Math.max(1, Math.min(31, Number(e.target.value) || 10)) })
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                )}
               </div>
 
               <AdvancedPlanSection
-                title="进阶规划（阶梯定投 / 多阶段收益 / 冲击与提取）"
+                title={
+                  isPctMode
+                    ? '进阶规划（单月上限 / 起投门槛 / 多阶段收益 / 提取）'
+                    : '进阶规划（阶梯定投 / 多阶段收益 / 冲击与提取）'
+                }
                 badge={advParts.length > 0 ? advParts.join(' · ') : null}
                 defaultOpen={advParts.length > 0 || Boolean(p.pauseWhenBelowReserve)}
               >
-                <AmountStagesEditor
-                  stages={contribStages}
-                  baseAmount={p.amount ?? '2000'}
-                  disabled={disabled}
-                  title="定投投入额分阶段（阶梯加仓 / 暂停 / 递增）"
-                  emptyHint="可设置如：前 3 年每月 ¥2000 → 第 4 年起 ¥5000 → 第 11 年暂停(¥0)"
-                  presets={INVESTMENT_CONTRIB_PRESETS}
-                  onChange={(next) => patchPayload({ contributionStages: next })}
-                />
+                {isPctMode ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="text-[11px] text-zinc-500">单月投入上限 (选填)</span>
+                      <MoneyMathInput
+                        placeholder="不限"
+                        disabled={disabled}
+                        value={p.monthlyCap ?? ''}
+                        onValueChange={(v) => patchPayload({ monthlyCap: v === '' ? null : v })}
+                        wrapperClassName="mt-1"
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] text-zinc-500">起投门槛 (选填)</span>
+                      <MoneyMathInput
+                        placeholder="如 500"
+                        disabled={disabled}
+                        value={p.monthlyMinThreshold ?? ''}
+                        onValueChange={(v) =>
+                          patchPayload({ monthlyMinThreshold: v === '' ? null : v })
+                        }
+                        wrapperClassName="mt-1"
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  <AmountStagesEditor
+                    stages={contribStages}
+                    baseAmount={p.amount ?? '2000'}
+                    disabled={disabled}
+                    title="定投投入额分阶段（阶梯加仓 / 暂停 / 递增）"
+                    emptyHint="可设置如：前 3 年每月 ¥2000 → 第 4 年起 ¥5000 → 第 11 年暂停(¥0)"
+                    presets={INVESTMENT_CONTRIB_PRESETS}
+                    onChange={(next) => patchPayload({ contributionStages: next })}
+                  />
+                )}
 
                 <div className="border-t border-zinc-200/70 pt-3 dark:border-zinc-800/80">
                   <RateStagesEditor
@@ -2182,18 +2348,24 @@ export function EntryEditor({
                 />
 
                 {/* Cash-Reserve Safety Guard */}
-                <div className="border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-violet-600 dark:accent-violet-400"
-                      disabled={disabled}
-                      checked={Boolean(p.pauseWhenBelowReserve)}
-                      onChange={(e) => patchPayload({ pauseWhenBelowReserve: e.target.checked })}
-                    />
-                    <span>遇备用金缺口时自动暂停当月定投</span>
-                  </label>
-                </div>
+                {contribMode !== 'excess_cash_pct' && (
+                  <div className="border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-violet-600 dark:accent-violet-400"
+                        disabled={disabled}
+                        checked={Boolean(p.pauseWhenBelowReserve)}
+                        onChange={(e) => patchPayload({ pauseWhenBelowReserve: e.target.checked })}
+                      />
+                      <span>
+                        {contribMode === 'surplus_pct'
+                          ? '扣款后若跌破备用金，自动缩减至守住备用金的额度'
+                          : '遇备用金缺口时自动暂停当月定投'}
+                      </span>
+                    </label>
+                  </div>
+                )}
 
                 {/* Withdrawal / Drawdown Phase */}
                 <div className="space-y-2.5 border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
@@ -2665,6 +2837,10 @@ export function NewEntryModal({
 
   // Investment / DCA state
   const [invCategory, setInvCategory] = useState<InvestmentAssetCategory>('general');
+  const [invContribMode, setInvContribMode] = useState<InvestmentContributionMode>('fixed');
+  const [invSurplusPct, setInvSurplusPct] = useState('50');
+  const [invMonthlyCap, setInvMonthlyCap] = useState('');
+  const [invMonthlyMin, setInvMonthlyMin] = useState('');
   const [invFreq, setInvFreq] = useState<'monthly' | 'yearly'>('monthly');
   const [invMonth, setInvMonth] = useState('1');
   const [invRate, setInvRate] = useState('8');
@@ -2750,9 +2926,15 @@ export function NewEntryModal({
         ...(oneoffPriceGrowth ? { priceGrowthAnnual: oneoffPriceGrowth } : {}),
       };
     } else if (kind === 'investment') {
+      const isPct = invContribMode !== 'fixed';
+      const safePct = String(Math.max(0, Math.min(100, Number(invSurplusPct) || 0)));
       payload = {
         assetCategory: invCategory,
-        amount: cleanAmt,
+        contributionMode: invContribMode,
+        ...(isPct ? { surplusPct: safePct } : {}),
+        ...(isPct && invMonthlyCap.trim() ? { monthlyCap: invMonthlyCap.trim() } : {}),
+        ...(isPct && invMonthlyMin.trim() ? { monthlyMinThreshold: invMonthlyMin.trim() } : {}),
+        amount: isPct ? '0' : cleanAmt,
         frequency: invFreq,
         dayOfMonth: dayNum,
         investMonth: Math.max(1, Math.min(12, Number(invMonth) || 1)),
@@ -2761,7 +2943,7 @@ export function NewEntryModal({
         initialPrincipal: invInitialPrincipal.trim() === '' ? null : invInitialPrincipal.trim(),
         returnRate: invRate.trim() === '' ? '0' : invRate.trim(),
         returnRatePeriod: invRatePeriod,
-        ...(invContribStages.length > 0 ? { contributionStages: invContribStages } : {}),
+        ...(!isPct && invContribStages.length > 0 ? { contributionStages: invContribStages } : {}),
         ...(invStages.length > 0 ? { returnStages: invStages } : {}),
         ...(invEvents.length > 0 ? { oneoffEvents: invEvents } : {}),
         targetAmount: invTargetAmount.trim() === '' ? null : invTargetAmount.trim(),
@@ -2837,9 +3019,13 @@ export function NewEntryModal({
       : kind === 'liability'
         ? '每期月供 (¥)'
         : kind === 'investment'
-          ? invFreq === 'yearly'
-            ? '每年投入 (¥)'
-            : '每月定投 (¥)'
+          ? invContribMode === 'surplus_pct'
+            ? '投入月余比例 (%)'
+            : invContribMode === 'excess_cash_pct'
+              ? '归集闲钱比例 (%)'
+              : invFreq === 'yearly'
+                ? '每年投入 (¥)'
+                : '每月定投 (¥)'
           : kind === 'recurring' || (kind === 'income' && incomeFreq === 'monthly')
             ? '每月金额 (¥)'
             : '金额 (¥)';
@@ -2963,20 +3149,39 @@ export function NewEntryModal({
             </label>
             <label className="block">
               <span className="text-zinc-500">{amountLabel}</span>
-              <MoneyMathInput
-                placeholder="输入金额或算式，如 900+300"
-                value={amount}
-                onValueChange={setAmount}
-                wrapperClassName="mt-1.5"
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold tabular-nums focus:border-zinc-400 focus:outline-none sm:rounded-lg sm:px-2.5 sm:py-2 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
-              />
+              {kind === 'investment' && invContribMode !== 'fixed' ? (
+                <div className="relative mt-1.5">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={100}
+                    step="1"
+                    placeholder="如 50"
+                    value={invSurplusPct}
+                    onChange={(e) => setInvSurplusPct(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pr-8 pl-3 text-base font-bold tabular-nums focus:border-zinc-400 focus:outline-none sm:rounded-lg sm:py-2 sm:pr-7 sm:pl-2.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-zinc-400">
+                    %
+                  </span>
+                </div>
+              ) : (
+                <MoneyMathInput
+                  placeholder="输入金额或算式，如 900+300"
+                  value={amount}
+                  onValueChange={setAmount}
+                  wrapperClassName="mt-1.5"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold tabular-nums focus:border-zinc-400 focus:outline-none sm:rounded-lg sm:px-2.5 sm:py-2 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              )}
             </label>
           </div>
 
           {/* Smooth Height-Morphing Category-Specific Panel */}
           <SmoothHeightPanel>
             <div
-              key={`${kind}-${incomeFreq}-${useCreditCard}-${invFreq}-${invRatePeriod}`}
+              key={`${kind}-${incomeFreq}-${useCreditCard}-${invFreq}-${invRatePeriod}-${invContribMode}`}
               className="animate-field-swap space-y-3 rounded-xl bg-zinc-50 p-3.5 dark:bg-zinc-900/70"
             >
               {kind === 'income' && (
@@ -3618,6 +3823,60 @@ export function NewEntryModal({
               {kind === 'investment' && (
                 <div className="space-y-3">
                   <div>
+                    <div className="mb-1.5 text-zinc-500">投入方式</div>
+                    <SegmentedTabs
+                      variant="grid"
+                      value={invContribMode}
+                      onChange={setInvContribMode}
+                      items={[
+                        {
+                          id: 'fixed',
+                          label: '固定金额',
+                          activeClass: 'bg-white shadow-2xs dark:bg-zinc-800',
+                          activeTextClass: 'text-zinc-900 dark:text-zinc-50',
+                        },
+                        {
+                          id: 'surplus_pct',
+                          label: '月余比例',
+                          activeClass: 'bg-violet-600 shadow-2xs dark:bg-violet-500',
+                          activeTextClass: 'text-white',
+                        },
+                        {
+                          id: 'excess_cash_pct',
+                          label: '超备用金归集',
+                          activeClass: 'bg-violet-600 shadow-2xs dark:bg-violet-500',
+                          activeTextClass: 'text-white',
+                        },
+                      ]}
+                    />
+                    {invContribMode !== 'fixed' && (
+                      <div className="mt-2 space-y-2">
+                        <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                          {['20', '30', '50', '70', '100'].map((pct) => (
+                            <button
+                              key={pct}
+                              type="button"
+                              onClick={() => setInvSurplusPct(pct)}
+                              className={`btn-press rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                                invSurplusPct === pct
+                                  ? 'bg-violet-600 text-white'
+                                  : 'bg-white text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                              }`}
+                            >
+                              {`${pct}%`}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="rounded-lg bg-violet-50/75 px-2.5 py-1.5 text-[11px] leading-relaxed text-violet-900 dark:bg-violet-500/12 dark:text-violet-200">
+                          {invContribMode === 'surplus_pct'
+                            ? '月末自动按当月真实净结余比例投入；花超或结余 ≤ 0 自动少投/停投，不破底线'
+                            : '月末自动把账面超出应急备用金的闲钱按比例扫入投资账户'}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
                     <div className="mb-1.5 text-zinc-500">资产归属（自动联动曲线）</div>
                     <SegmentedTabs
                       variant="grid"
@@ -3686,6 +3945,13 @@ export function NewEntryModal({
                           className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
                         />
                       </label>
+                    ) : invContribMode !== 'fixed' ? (
+                      <div className="flex flex-col justify-end">
+                        <span className="text-zinc-500">扣款时机</span>
+                        <div className="mt-1.5 flex h-[38px] items-center rounded-xl border border-zinc-200/80 bg-zinc-100/70 px-3 text-xs font-medium text-zinc-500 sm:h-[30px] sm:rounded-lg dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+                          月末自动结算
+                        </div>
+                      </div>
                     ) : (
                       <label className="block">
                         <span className="text-zinc-500">每月几号扣款</span>
@@ -3770,20 +4036,50 @@ export function NewEntryModal({
                   </div>
 
                   <AdvancedPlanSection
-                    title="进阶规划（阶梯投入 / 多阶段收益 / 冲击与提取 · 可选）"
+                    title={
+                      invContribMode !== 'fixed'
+                        ? '进阶规划（单月上限 / 起投门槛 / 多阶段收益 / 提取 · 可选）'
+                        : '进阶规划（阶梯投入 / 多阶段收益 / 冲击与提取 · 可选）'
+                    }
                     badge={
-                      invContribStages.length + invStages.length + invEvents.length > 0
-                        ? `${invContribStages.length + invStages.length + invEvents.length} 项`
+                      invContribStages.length + invStages.length + invEvents.length > 0 ||
+                      (invContribMode !== 'fixed' && (invMonthlyCap || invMonthlyMin))
+                        ? `${invContribStages.length + invStages.length + invEvents.length + (invContribMode !== 'fixed' && invMonthlyCap ? 1 : 0) + (invContribMode !== 'fixed' && invMonthlyMin ? 1 : 0)} 项`
                         : null
                     }
                   >
-                    <AmountStagesEditor
-                      stages={invContribStages}
-                      baseAmount={amount || '2000'}
-                      title="定投投入额分阶段"
-                      presets={INVESTMENT_CONTRIB_PRESETS}
-                      onChange={setInvContribStages}
-                    />
+                    {invContribMode !== 'fixed' ? (
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="block">
+                          <span className="text-[11px] text-zinc-500">单月投入上限 (选填)</span>
+                          <MoneyMathInput
+                            placeholder="不限"
+                            value={invMonthlyCap}
+                            onValueChange={setInvMonthlyCap}
+                            wrapperClassName="mt-1"
+                            className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] text-zinc-500">起投门槛 (选填)</span>
+                          <MoneyMathInput
+                            placeholder="如 500"
+                            value={invMonthlyMin}
+                            onValueChange={setInvMonthlyMin}
+                            wrapperClassName="mt-1"
+                            className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                        </label>
+                      </div>
+                    ) : (
+                      <AmountStagesEditor
+                        stages={invContribStages}
+                        baseAmount={amount || '2000'}
+                        title="定投投入额分阶段"
+                        presets={INVESTMENT_CONTRIB_PRESETS}
+                        onChange={setInvContribStages}
+                      />
+                    )}
 
                     <div className="border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
                       <RateStagesEditor
@@ -3802,15 +4098,21 @@ export function NewEntryModal({
                     />
 
                     <div className="space-y-2.5 border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 accent-violet-600 dark:accent-violet-400"
-                          checked={invPauseGuard}
-                          onChange={(e) => setInvPauseGuard(e.target.checked)}
-                        />
-                        <span>遇备用金缺口时自动暂停当月定投</span>
-                      </label>
+                      {invContribMode !== 'excess_cash_pct' && (
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-violet-600 dark:accent-violet-400"
+                            checked={invPauseGuard}
+                            onChange={(e) => setInvPauseGuard(e.target.checked)}
+                          />
+                          <span>
+                            {invContribMode === 'surplus_pct'
+                              ? '扣款后若跌破备用金，自动缩减至守住备用金的额度'
+                              : '遇备用金缺口时自动暂停当月定投'}
+                          </span>
+                        </label>
+                      )}
 
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-zinc-500">后期提取回流（选填）</span>

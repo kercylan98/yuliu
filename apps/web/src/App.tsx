@@ -1545,6 +1545,7 @@ export function App() {
               ) : selectedEntry ? (
                 <EntryEditor
                   entry={selectedEntry}
+                  allEntries={entries}
                   firstMonthKey={firstMonthKey}
                   monthKeys={runData.monthlyViews
                     .filter((m) => m.periodIndex > 0)

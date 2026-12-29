@@ -236,6 +236,8 @@ function getEntryAmountDisplay(entry: Entry): string {
   }
   if (entry.kind === 'investment') {
     const p = entry.payload as InvestmentPayload;
+    if (p.contributionMode === 'surplus_pct') return `月余 ${p.surplusPct ?? '0'}%`;
+    if (p.contributionMode === 'excess_cash_pct') return `超备 ${p.surplusPct ?? '0'}%`;
     return `${fmtMoney(p.amount)}/${p.frequency === 'yearly' ? '年' : '月'}`;
   }
   return fmtMoney((entry.payload as ReservePayload).amount);
@@ -283,10 +285,16 @@ function getEntrySubtitle(entry: Entry): string {
     const p = entry.payload as InvestmentPayload;
     const cat = resolveInvestmentCategory(entry.name, p);
     const catTag = cat === 'pension' ? '养老保险 · ' : cat === 'provident_fund' ? '公积金 · ' : '';
+    const modeTag =
+      p.contributionMode === 'surplus_pct'
+        ? '月末净结余动态投 · '
+        : p.contributionMode === 'excess_cash_pct'
+          ? '月末超备用金归集 · '
+          : '';
     const st = formatRateStagesSummary(p.returnStages);
-    const cs = formatAmountStagesSummary(p.contributionStages);
+    const cs = p.contributionMode && p.contributionMode !== 'fixed' ? null : formatAmountStagesSummary(p.contributionStages);
     const r = computeInvestmentRates(p.returnRate, p.returnRatePeriod ?? 'annual');
-    return `${catTag}${cs ? `投入 ${cs} · ` : ''}${
+    return `${catTag}${modeTag}${cs ? `投入 ${cs} · ` : ''}${
       st ? `收益 ${st}` : `年化 ${r.effectiveAnnualRatePct}%`
     }${p.targetAmount ? ` · 目标 ${fmtMoney(p.targetAmount)}` : ''}`;
   }
@@ -2015,6 +2023,11 @@ export function MobileApp({
                         </span>
                       </div>
                       <div className="text-zinc-400">
+                        {plan.contributionMode === 'surplus_pct'
+                          ? `月余 ${plan.surplusPct ?? '0'}% · 月均 ${fmtMoney(plan.avgMonthlyContribution ?? '0')} · `
+                          : plan.contributionMode === 'excess_cash_pct'
+                            ? `超备用金 ${plan.surplusPct ?? '0'}% · 月均 ${fmtMoney(plan.avgMonthlyContribution ?? '0')} · `
+                            : ''}
                         {plan.stageSummary
                           ? `${plan.stageCount} 阶段：${plan.stageSummary}`
                           : `年化 ${plan.effectiveAnnualRatePct}% · 月化 ${plan.effectiveMonthlyRatePct}%`}
@@ -2686,6 +2699,7 @@ export function MobileApp({
                 editingEntry && (
                   <EntryEditor
                     entry={editingEntry}
+                    allEntries={entries}
                     firstMonthKey={firstMonthKey}
                     monthKeys={runData.monthlyViews
                       .filter((m) => m.periodIndex > 0)

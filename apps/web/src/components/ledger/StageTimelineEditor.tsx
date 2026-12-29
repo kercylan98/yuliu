@@ -80,17 +80,19 @@ export function EntryMiniSparkline({
   entry,
   ledger,
   prePeriod,
+  allEntries,
 }: {
   entry: Entry;
   ledger: Ledger;
   prePeriod: PrePeriod;
+  allEntries?: Entry[];
 }) {
   const isInv = entry.kind === 'investment';
   const [invMode, setInvMode] = useState<'portfolio' | 'flow'>('portfolio');
 
   const points = useMemo(
-    () => computeEntryPreviewSeries(entry, ledger, prePeriod),
-    [entry, ledger, prePeriod],
+    () => computeEntryPreviewSeries(entry, ledger, prePeriod, allEntries),
+    [entry, ledger, prePeriod, allEntries],
   );
 
   const values = useMemo(

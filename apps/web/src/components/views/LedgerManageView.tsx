@@ -793,22 +793,34 @@ export function LedgerManageView({
                               })()}
                               {entry.kind === 'investment' && (() => {
                                 const ip = entry.payload as InvestmentPayload;
+                                const contribMode = ip.contributionMode ?? 'fixed';
+                                const isPct = contribMode === 'surplus_pct' || contribMode === 'excess_cash_pct';
                                 const stageStr = formatRateStagesSummary(ip.returnStages);
-                                const contribStr = formatAmountStagesSummary(ip.contributionStages);
+                                const contribStr = !isPct ? formatAmountStagesSummary(ip.contributionStages) : null;
                                 const rates = computeInvestmentRates(
                                   ip.returnRate,
                                   ip.returnRatePeriod ?? 'annual',
                                 );
                                 const freqStr =
-                                  ip.frequency === 'yearly'
-                                    ? `每年 ${ip.investMonth ?? 1} 月投入`
-                                    : `每月 ${ip.dayOfMonth ?? 10} 日定投`;
-                                return `${freqStr}${contribStr ? ` (${contribStr})` : ''} · ${
+                                  contribMode === 'surplus_pct'
+                                    ? `月末按净结余 ${ip.surplusPct ?? '0'}% 投入`
+                                    : contribMode === 'excess_cash_pct'
+                                      ? `月末按超备用金 ${ip.surplusPct ?? '0'}% 归集`
+                                      : ip.frequency === 'yearly'
+                                        ? `每年 ${ip.investMonth ?? 1} 月投入`
+                                        : `每月 ${ip.dayOfMonth ?? 10} 日定投`;
+                                const capStr =
+                                  isPct && ip.monthlyCap && D(ip.monthlyCap).gt(0)
+                                    ? ` · 上限 ${fmtMoney(ip.monthlyCap)}`
+                                    : '';
+                                return `${freqStr}${contribStr ? ` (${contribStr})` : ''}${capStr} · ${
                                   stageStr
                                     ? `收益：${stageStr}`
                                     : `年化 ${rates.effectiveAnnualRatePct}%`
                                 }${(ip.oneoffEvents?.length ?? 0) > 0 ? ` · ${ip.oneoffEvents!.length} 事件` : ''}${
-                                  ip.pauseWhenBelowReserve ? ' · 缺口保护' : ''
+                                  ip.pauseWhenBelowReserve && contribMode !== 'excess_cash_pct'
+                                    ? ' · 缺口保护'
+                                    : ''
                                 }${
                                   ip.withdrawalMode && ip.withdrawalMode !== 'none' && ip.withdrawalStartMonth
                                     ? ` · ${ip.withdrawalStartMonth} 起提取`
@@ -994,18 +1006,47 @@ export function LedgerManageView({
                           })()}
                           {entry.kind === 'investment' && (() => {
                             const ip = entry.payload as InvestmentPayload;
+                            const isPct =
+                              ip.contributionMode === 'surplus_pct' ||
+                              ip.contributionMode === 'excess_cash_pct';
                             return (
                               <>
-                                <InlineNumber
-                                  tone="wealth"
-                                  value={ip.amount}
-                                  prefix="↗¥"
-                                  suffix={ip.frequency === 'yearly' ? '/年' : '/月'}
-                                  disabled={disabled}
-                                  onCommit={(v) =>
-                                    onUpdateEntry(entry.id, { payload: { amount: v === '' ? null : v } }, true)
-                                  }
-                                />
+                                {isPct ? (
+                                  <InlineNumber
+                                    tone="wealth"
+                                    enableMath={false}
+                                    value={ip.surplusPct ?? '50'}
+                                    prefix={ip.contributionMode === 'excess_cash_pct' ? '超备' : '月余'}
+                                    suffix="%"
+                                    widthClass="w-11"
+                                    disabled={disabled}
+                                    onCommit={(v) =>
+                                      onUpdateEntry(
+                                        entry.id,
+                                        {
+                                          payload: {
+                                            surplusPct:
+                                              v === ''
+                                                ? '0'
+                                                : String(Math.max(0, Math.min(100, Number(v) || 0))),
+                                          },
+                                        },
+                                        true,
+                                      )
+                                    }
+                                  />
+                                ) : (
+                                  <InlineNumber
+                                    tone="wealth"
+                                    value={ip.amount}
+                                    prefix="↗¥"
+                                    suffix={ip.frequency === 'yearly' ? '/年' : '/月'}
+                                    disabled={disabled}
+                                    onCommit={(v) =>
+                                      onUpdateEntry(entry.id, { payload: { amount: v === '' ? null : v } }, true)
+                                    }
+                                  />
+                                )}
                                 <InlineNumber
                                   enableMath={false}
                                   value={ip.returnRate}

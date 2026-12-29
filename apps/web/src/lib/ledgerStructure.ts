@@ -62,6 +62,9 @@ export function getEntryMonthlyNormalized(entry: Entry): Decimal {
   }
   if (entry.kind === 'investment') {
     const p = entry.payload as InvestmentPayload;
+    if (p.contributionMode === 'surplus_pct' || p.contributionMode === 'excess_cash_pct') {
+      return new Decimal(0);
+    }
     const amt = D(p.amount || '0');
     return p.frequency === 'yearly' ? amt.div(12) : amt;
   }
@@ -114,6 +117,38 @@ export function computeLedgerMonthlyStructure(entries: Entry[]): LedgerMonthlySt
   }
 
   const monthlyFixedAndDebt = monthlyRecurring.plus(monthlyDebt);
+  // Estimate monthly dynamic surplus-percentage investments against steady monthly surplus
+  const surplusPctEntries = entries.filter(
+    (e) =>
+      e.isActive &&
+      e.kind === 'investment' &&
+      (e.payload as InvestmentPayload).contributionMode === 'surplus_pct',
+  );
+  if (surplusPctEntries.length > 0) {
+    const preDynamicSurplus = Decimal.max(
+      new Decimal(0),
+      monthlyIncome.minus(monthlyFixedAndDebt).minus(monthlyInvest),
+    );
+    const totalPct = surplusPctEntries.reduce(
+      (s, e) => s.plus(Decimal.min(100, Decimal.max(0, D((e.payload as InvestmentPayload).surplusPct ?? '0')))),
+      new Decimal(0),
+    );
+    const scale = totalPct.gt(100) ? new Decimal(100).div(totalPct) : new Decimal(1);
+    for (const e of surplusPctEntries) {
+      const p = e.payload as InvestmentPayload;
+      const pct = Decimal.min(100, Decimal.max(0, D(p.surplusPct ?? '0'))).mul(scale);
+      let est = preDynamicSurplus.mul(pct).div(100);
+      if (p.monthlyCap && D(p.monthlyCap).gt(0) && est.gt(D(p.monthlyCap))) {
+        est = D(p.monthlyCap);
+      }
+      if (p.monthlyMinThreshold && D(p.monthlyMinThreshold).gt(0) && est.lt(D(p.monthlyMinThreshold))) {
+        est = new Decimal(0);
+      }
+      if (p.frequency === 'yearly') est = est.div(12);
+      monthlyInvest = monthlyInvest.plus(est);
+    }
+  }
+
   const monthlyNetSurplus = monthlyIncome.minus(monthlyFixedAndDebt).minus(monthlyInvest);
 
   const denom = Decimal.max(monthlyIncome, monthlyFixedAndDebt.plus(monthlyInvest), new Decimal(1));

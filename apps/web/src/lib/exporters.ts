@@ -181,16 +181,24 @@ function describeEntrySummary(entry: Entry, lang: LangMode): {
 
   if (entry.kind === 'investment') {
     const p = entry.payload as InvestmentPayload;
+    const isPct = p.contributionMode === 'surplus_pct' || p.contributionMode === 'excess_cash_pct';
     const rates = computeInvestmentRates(p.returnRate, p.returnRatePeriod ?? 'annual');
     const sched =
-      p.frequency === 'yearly'
-        ? tr(`每年 ${p.investMonth ?? 1} 月投入`, lang)
-        : tr(`每月 ${p.dayOfMonth ?? 10} 日定投`, lang);
+      p.contributionMode === 'surplus_pct'
+        ? tr('每月末按净结余结算', lang)
+        : p.contributionMode === 'excess_cash_pct'
+          ? tr('每月末超备用金归集', lang)
+          : p.frequency === 'yearly'
+            ? tr(`每年 ${p.investMonth ?? 1} 月投入`, lang)
+            : tr(`每月 ${p.dayOfMonth ?? 10} 日定投`, lang);
     const parts: string[] = [];
     const rs = formatRateStagesSummary(p.returnStages);
     parts.push(rs ? `${tr('阶段收益', lang)}: ${tr(rs, lang)}` : `${tr('年化', lang)} ${rates.effectiveAnnualRatePct}%`);
-    const cs = formatAmountStagesSummary(p.contributionStages);
+    const cs = !isPct ? formatAmountStagesSummary(p.contributionStages) : null;
     if (cs) parts.push(`${tr('投入阶段', lang)}: ${tr(cs, lang)}`);
+    if (isPct && p.monthlyCap && D(p.monthlyCap).gt(0)) {
+      parts.push(`${tr('单月上限', lang)} ${fmtMoney(p.monthlyCap)}`);
+    }
     if (p.initialPrincipal && D(p.initialPrincipal).gt(0)) {
       parts.push(`${tr('已有持仓', lang)} ${fmtMoney(p.initialPrincipal)}`);
     }
@@ -206,7 +214,13 @@ function describeEntrySummary(entry: Entry, lang: LangMode): {
         }`,
       );
     }
-    return { subKind: tr('定投理财', lang), amount: fmtMoney(p.amount ?? '0'), schedule: sched, advanced: parts.join(' · ') };
+    const amtText =
+      p.contributionMode === 'surplus_pct'
+        ? tr(`月余 ${p.surplusPct ?? '0'}%`, lang)
+        : p.contributionMode === 'excess_cash_pct'
+          ? tr(`超备用金 ${p.surplusPct ?? '0'}%`, lang)
+          : fmtMoney(p.amount ?? '0');
+    return { subKind: tr('定投理财', lang), amount: amtText, schedule: sched, advanced: parts.join(' · ') };
   }
 
   const p = entry.payload as ReservePayload;

@@ -1517,6 +1517,13 @@ export function calculateCashflow(
     const opening = runningCash;
 
     const pending: PendingEvent[] = [];
+    const pendingPercentInvestments: Array<{
+      entry: Entry;
+      payload: InvestmentPayload;
+      tracker: InvestmentTracker;
+      pct: Decimal;
+      mode: 'surplus_pct' | 'excess_cash_pct';
+    }> = [];
     let orderCounter = 0;
     let monthCardSwipeTotal = new Decimal(0);
     const rigidItems = new Map<string, { code: string; name: string; amount: Decimal }>();
@@ -2124,39 +2131,61 @@ export function calculateCashflow(
 
           // 3. Schedule DCA contribution (skipped automatically once withdrawal phase begins)
           if (!inWithdrawalPhase) {
-            const amt = periodContribAmt;
+            const contribMode = p.contributionMode ?? 'fixed';
             const withinStart = !p.startMonth || monthKey >= p.startMonth;
             const withinEnd = !p.endMonth || monthKey <= p.endMonth;
             const cadenceMatches =
               p.frequency === 'monthly' || monthOfYear === (p.investMonth ?? 1);
-            if (amt.gt(0) && withinStart && withinEnd && cadenceMatches) {
-              const date = makeMonthDate(monthKey, p.dayOfMonth ?? ledger.paydayDay);
-              if (isWithinDateRange(date, entry.effectiveDate, entry.endDate)) {
-                pending.push({
-                  date,
-                  priority: 55,
-                  order: ++orderCounter,
-                  entryId: entry.id,
-                  entryCode: entry.code,
-                  title: `${entry.name}（${p.frequency === 'yearly' ? '年度定投' : '月度定投'}）`,
-                  flowType: 'outflow',
-                  columnKey: `out_${entry.code}`,
-                  columnLabel: entry.name,
-                  amount: amt,
-                  debtDelta: new Decimal(0),
-                  confirmedStatus: entry.confirmedStatus,
-                  tags: p.pauseWhenBelowReserve
-                    ? ['investment', 'dca', 'investment_guarded']
-                    : ['investment', 'dca'],
-                  notes: entry.notes,
-                  isRigid: p.frequency === 'monthly' && !p.pauseWhenBelowReserve,
+
+            if (contribMode === 'surplus_pct' || contribMode === 'excess_cash_pct') {
+              const rawPct = D(p.surplusPct ?? '0');
+              const clampedPct = Decimal.min(new Decimal(100), Decimal.max(new Decimal(0), rawPct));
+              if (
+                clampedPct.gt(0) &&
+                withinStart &&
+                withinEnd &&
+                cadenceMatches &&
+                isWithinDateRange(monthEnd, entry.effectiveDate, entry.endDate)
+              ) {
+                pendingPercentInvestments.push({
+                  entry,
+                  payload: p,
+                  tracker: tr,
+                  pct: clampedPct,
+                  mode: contribMode,
                 });
-                if (p.frequency === 'monthly' && !p.pauseWhenBelowReserve) {
-                  rigidItems.set(entry.code, {
-                    code: entry.code,
-                    name: entry.name,
+              }
+            } else {
+              const amt = periodContribAmt;
+              if (amt.gt(0) && withinStart && withinEnd && cadenceMatches) {
+                const date = makeMonthDate(monthKey, p.dayOfMonth ?? ledger.paydayDay);
+                if (isWithinDateRange(date, entry.effectiveDate, entry.endDate)) {
+                  pending.push({
+                    date,
+                    priority: 55,
+                    order: ++orderCounter,
+                    entryId: entry.id,
+                    entryCode: entry.code,
+                    title: `${entry.name}（${p.frequency === 'yearly' ? '年度定投' : '月度定投'}）`,
+                    flowType: 'outflow',
+                    columnKey: `out_${entry.code}`,
+                    columnLabel: entry.name,
                     amount: amt,
+                    debtDelta: new Decimal(0),
+                    confirmedStatus: entry.confirmedStatus,
+                    tags: p.pauseWhenBelowReserve
+                      ? ['investment', 'dca', 'investment_guarded']
+                      : ['investment', 'dca'],
+                    notes: entry.notes,
+                    isRigid: p.frequency === 'monthly' && !p.pauseWhenBelowReserve,
                   });
+                  if (p.frequency === 'monthly' && !p.pauseWhenBelowReserve) {
+                    rigidItems.set(entry.code, {
+                      code: entry.code,
+                      name: entry.name,
+                      amount: amt,
+                    });
+                  }
                 }
               }
             }
@@ -2393,6 +2422,133 @@ export function calculateCashflow(
     if (periodIndex === 1) {
       month1CashAdvance = monthCashAdvanced;
       month1CreditCardUsage = monthCardSwipeTotal.plus(monthCashAdvanced);
+    }
+
+    // 4a. End-of-month dynamic percentage investment settlement (after all incomes, bills, fixed DCA & daily overspend!)
+    if (pendingPercentInvestments.length > 0) {
+      const preOwnInflow = monthEvents
+        .filter((ev) => ev.flowType === 'own_inflow')
+        .reduce((s, ev) => s.plus(D(ev.amount)), new Decimal(0));
+      const preOutflowAndRepay = monthEvents
+        .filter((ev) => ev.flowType === 'outflow' || ev.flowType === 'repayment')
+        .reduce((s, ev) => s.plus(D(ev.amount)), new Decimal(0));
+      const monthNetSurplus = Decimal.max(new Decimal(0), preOwnInflow.minus(preOutflowAndRepay));
+
+      // Pass A: Monthly Net Surplus % investments (share the exact same monthly net surplus base; normalize if >100%)
+      const surplusItems = pendingPercentInvestments.filter((x) => x.mode === 'surplus_pct');
+      if (surplusItems.length > 0) {
+        const totalPct = surplusItems.reduce((s, x) => s.plus(x.pct), new Decimal(0));
+        const scale = totalPct.gt(100) ? new Decimal(100).div(totalPct) : new Decimal(1);
+        for (const item of surplusItems) {
+          const effPct = item.pct.mul(scale);
+          let amt = monthNetSurplus
+            .mul(effPct)
+            .div(100)
+            .toDecimalPlaces(2, Decimal.ROUND_DOWN);
+          const cap = isNonEmptyDecimal(item.payload.monthlyCap)
+            ? D(item.payload.monthlyCap)
+            : null;
+          if (cap && cap.gt(0) && amt.gt(cap)) amt = cap.toDecimalPlaces(2, Decimal.ROUND_DOWN);
+          const minT = isNonEmptyDecimal(item.payload.monthlyMinThreshold)
+            ? D(item.payload.monthlyMinThreshold)
+            : null;
+
+          let guardedNote = '';
+          if (item.payload.pauseWhenBelowReserve && amt.gt(0)) {
+            const headroom = Decimal.max(new Decimal(0), runningCash.minus(reserveAmount))
+              .toDecimalPlaces(2, Decimal.ROUND_DOWN);
+            if (amt.gt(headroom)) {
+              amt = headroom;
+              guardedNote = headroom.gt(0) ? ' · 备用金保底缩减' : '';
+            }
+          }
+
+          if (amt.lte(0) || (minT && minT.gt(0) && amt.lt(minT))) {
+            if (monthNetSurplus.lte(0) || (item.payload.pauseWhenBelowReserve && runningCash.lte(reserveAmount))) {
+              item.tracker.pausedCount += 1;
+            }
+            continue;
+          }
+
+          const pctLabel = item.pct.toDecimalPlaces(2).toString();
+          const committed = commitEvent(periodIndex, monthKey, {
+            date: monthEnd,
+            priority: 90,
+            order: ++orderCounter,
+            entryId: item.entry.id,
+            entryCode: item.entry.code,
+            title: `${item.entry.name}（月余 ${pctLabel}% 投入）`,
+            flowType: 'outflow',
+            columnKey: `out_${item.entry.code}`,
+            columnLabel: item.entry.name,
+            amount: amt,
+            debtDelta: new Decimal(0),
+            confirmedStatus: item.entry.confirmedStatus,
+            tags: ['investment', 'dca', 'dca_surplus_pct'],
+            notes: `当月净结余 ¥${toMoney2(monthNetSurplus)} × ${effPct.toDecimalPlaces(1).toString()}%${guardedNote}`,
+          });
+          monthEvents.push(committed);
+          if (runningCash.lt(minIntraday)) {
+            minIntraday = runningCash;
+            minIntradayDate = committed.date;
+          }
+        }
+      }
+
+      // Pass B: Excess Cash Sweep % investments (percentage of month-end cash above emergency reserve!)
+      const excessItems = pendingPercentInvestments.filter((x) => x.mode === 'excess_cash_pct');
+      if (excessItems.length > 0) {
+        const excessBase = Decimal.max(new Decimal(0), runningCash.minus(reserveAmount));
+        const totalPct = excessItems.reduce((s, x) => s.plus(x.pct), new Decimal(0));
+        const scale = totalPct.gt(100) ? new Decimal(100).div(totalPct) : new Decimal(1);
+        for (const item of excessItems) {
+          const effPct = item.pct.mul(scale);
+          let amt = excessBase
+            .mul(effPct)
+            .div(100)
+            .toDecimalPlaces(2, Decimal.ROUND_DOWN);
+          const cap = isNonEmptyDecimal(item.payload.monthlyCap)
+            ? D(item.payload.monthlyCap)
+            : null;
+          if (cap && cap.gt(0) && amt.gt(cap)) amt = cap.toDecimalPlaces(2, Decimal.ROUND_DOWN);
+          const minT = isNonEmptyDecimal(item.payload.monthlyMinThreshold)
+            ? D(item.payload.monthlyMinThreshold)
+            : null;
+
+          // Always respect remaining cash above reserve so multiple sweeps never dip below reserve
+          const maxAvail = Decimal.max(new Decimal(0), runningCash.minus(reserveAmount))
+            .toDecimalPlaces(2, Decimal.ROUND_DOWN);
+          if (amt.gt(maxAvail)) amt = maxAvail;
+
+          if (amt.lte(0) || (minT && minT.gt(0) && amt.lt(minT))) {
+            if (excessBase.lte(0)) item.tracker.pausedCount += 1;
+            continue;
+          }
+
+          const pctLabel = item.pct.toDecimalPlaces(2).toString();
+          const committed = commitEvent(periodIndex, monthKey, {
+            date: monthEnd,
+            priority: 92,
+            order: ++orderCounter,
+            entryId: item.entry.id,
+            entryCode: item.entry.code,
+            title: `${item.entry.name}（超备用金 ${pctLabel}% 归集）`,
+            flowType: 'outflow',
+            columnKey: `out_${item.entry.code}`,
+            columnLabel: item.entry.name,
+            amount: amt,
+            debtDelta: new Decimal(0),
+            confirmedStatus: item.entry.confirmedStatus,
+            tags: ['investment', 'dca', 'dca_excess_cash_pct'],
+            notes: `超备用金闲钱 ¥${toMoney2(excessBase)} × ${effPct.toDecimalPlaces(1).toString()}%`,
+          });
+          monthEvents.push(committed);
+          if (runningCash.lt(minIntraday)) {
+            minIntraday = runningCash;
+            minIntradayDate = committed.date;
+          }
+        }
+      }
     }
 
     // 4b. Add this month's actually executed DCA contributions & check targets
@@ -2685,6 +2841,12 @@ export function calculateCashflow(
       entryCode: tr.entry.code,
       name: tr.entry.name,
       assetCategory: tr.assetCategory,
+      contributionMode: tr.payload.contributionMode ?? 'fixed',
+      surplusPct: tr.payload.surplusPct ?? null,
+      avgMonthlyContribution:
+        horizonMonths > 0
+          ? toExactStr(tr.totalContributed.div(horizonMonths).toDecimalPlaces(2))
+          : '0',
       frequency: tr.payload.frequency,
       contributionAmount: toExactStr(D(tr.payload.amount)),
       initialPrincipal: toExactStr(tr.initialPrincipal),
@@ -3549,6 +3711,10 @@ export function runEntrySensitivityAnalysis(
       return { entryOverrides: [{ entryId: target.id, payloadPatch: { principal: val } }] };
     }
     if (target.kind === 'investment') {
+      const p = target.payload as InvestmentPayload;
+      if (p.contributionMode === 'surplus_pct' || p.contributionMode === 'excess_cash_pct') {
+        return { entryOverrides: [{ entryId: target.id, payloadPatch: { surplusPct: val } }] };
+      }
       return { entryOverrides: [{ entryId: target.id, payloadPatch: { amount: val } }] };
     }
     return { entryOverrides: [{ entryId: target.id, payloadPatch: { amount: val } }] };
@@ -3582,8 +3748,13 @@ export function runEntrySensitivityAnalysis(
     isInflow = true;
   } else if (target.kind === 'investment') {
     const p = target.payload as InvestmentPayload;
-    currentNum = D(p.amount ?? '0');
-    unit = p.frequency === 'yearly' ? '元/年' : '元/月';
+    if (p.contributionMode === 'surplus_pct' || p.contributionMode === 'excess_cash_pct') {
+      currentNum = D(p.surplusPct ?? '50');
+      unit = '%';
+    } else {
+      currentNum = D(p.amount ?? '0');
+      unit = p.frequency === 'yearly' ? '元/年' : '元/月';
+    }
   } else {
     const p = target.payload as ReservePayload;
     currentNum = D(p.amount ?? '0');
@@ -3593,6 +3764,11 @@ export function runEntrySensitivityAnalysis(
   let scanValues: string[];
   if (values && values.length > 0) {
     scanValues = values;
+  } else if (unit === '%') {
+    const pts = new Set(['0', '10', '20', '30', '50', '70', '100', currentNum.toDecimalPlaces(0).toFixed(0)]);
+    scanValues = Array.from(pts)
+      .filter((v) => Number(v) >= 0 && Number(v) <= 100)
+      .sort((a, b) => Number(a) - Number(b));
   } else if (currentNum.lte(0)) {
     scanValues = ['0', '1000', '3000', '5000', '10000', '20000', '50000'];
   } else {
@@ -3967,7 +4143,11 @@ function extractProbabilityFactor(entry: Entry): ProbabilityFactor | null {
   } else if (entry.kind === 'investment') {
     const p = entry.payload as InvestmentPayload;
     direction = 'outflow';
-    occursAmount = isNonEmptyDecimal(p.amount) ? String(p.amount) : '0';
+    if (p.contributionMode === 'surplus_pct' || p.contributionMode === 'excess_cash_pct') {
+      occursAmount = isNonEmptyDecimal(p.surplusPct) ? String(p.surplusPct) : '0';
+    } else {
+      occursAmount = isNonEmptyDecimal(p.amount) ? String(p.amount) : '0';
+    }
   }
 
   if (D(occursAmount).eq(D(altAmount))) return null;
@@ -4019,7 +4199,12 @@ function applyFactorDecision(entry: Entry, factor: ProbabilityFactor, occurs: bo
       p.amount = chosen;
     }
   } else if (clone.kind === 'investment') {
-    (clone.payload as InvestmentPayload).amount = chosen;
+    const p = clone.payload as InvestmentPayload;
+    if (p.contributionMode === 'surplus_pct' || p.contributionMode === 'excess_cash_pct') {
+      p.surplusPct = chosen;
+    } else {
+      p.amount = chosen;
+    }
   }
   return clone;
 }
@@ -4396,7 +4581,60 @@ export function computeEntryPreviewSeries(
   entry: Entry,
   ledger: Ledger,
   prePeriod: PrePeriod,
+  allEntries?: Entry[],
 ): EntryPreviewPoint[] {
+  const activeClone: Entry = {
+    ...structuredClone(entry),
+    isActive: true,
+    probability: 100,
+  };
+  if (activeClone.kind === 'investment') {
+    const ip = activeClone.payload as InvestmentPayload;
+    if (
+      (ip.contributionMode === 'surplus_pct' || ip.contributionMode === 'excess_cash_pct') &&
+      allEntries &&
+      allEntries.length > 0
+    ) {
+      const merged = allEntries.some((e) => e.id === activeClone.id)
+        ? allEntries.map((e) => (e.id === activeClone.id ? activeClone : e))
+        : [...allEntries, activeClone];
+      const fullCalc = calculateCashflow(ledger, prePeriod, merged);
+      const rates = computeInvestmentRates(ip.returnRate, ip.returnRatePeriod);
+      let runningBal = D(ip.initialPrincipal);
+      return fullCalc.monthlyViews.slice(1).map((mv) => {
+        const periodRate =
+          ip.returnStages && ip.returnStages.length > 0
+            ? resolveStageMonthlyRate(ip.returnStages, mv.periodIndex)
+            : rates.monthlyRate;
+        runningBal = Decimal.max(0, runningBal.mul(new Decimal(1).plus(periodRate)));
+        const monthContrib = fullCalc.events
+          .filter(
+            (ev) =>
+              ev.periodIndex === mv.periodIndex &&
+              ev.entryId === activeClone.id &&
+              ev.tags.includes('investment'),
+          )
+          .reduce((s, ev) => s.plus(D(ev.amount)), new Decimal(0));
+        const monthWithdraw = fullCalc.events
+          .filter(
+            (ev) =>
+              ev.periodIndex === mv.periodIndex &&
+              ev.entryId === activeClone.id &&
+              ev.flowType === 'own_inflow',
+          )
+          .reduce((s, ev) => s.plus(D(ev.amount)), new Decimal(0));
+        runningBal = Decimal.max(0, runningBal.plus(monthContrib).minus(monthWithdraw));
+        return {
+          periodIndex: mv.periodIndex,
+          monthKey: mv.monthKey,
+          amount: toExactStr(monthContrib.gt(0) ? monthContrib : monthWithdraw),
+          portfolioValue: toExactStr(runningBal),
+        };
+      });
+    }
+    // Preview shows the fixed entry's full planned schedule without getting blocked by startingCash=0
+    ip.pauseWhenBelowReserve = false;
+  }
   const miniLedger: Ledger = {
     ...ledger,
     startingCash: '0',
@@ -4406,15 +4644,6 @@ export function computeEntryPreviewSeries(
     ...prePeriod,
     actualSpent: '0',
   };
-  const activeClone: Entry = {
-    ...structuredClone(entry),
-    isActive: true,
-    probability: 100,
-  };
-  if (activeClone.kind === 'investment') {
-    // Preview shows the entry's full planned schedule without getting blocked by startingCash=0
-    (activeClone.payload as InvestmentPayload).pauseWhenBelowReserve = false;
-  }
   const calc = calculateCashflow(miniLedger, miniPre, [activeClone]);
   return calc.monthlyViews.slice(1).map((mv) => {
     const inflow = D(mv.ownInflowTotal).plus(D(mv.financingInflowTotal));

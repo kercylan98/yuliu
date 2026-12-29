@@ -3150,6 +3150,71 @@ const EXACT_PHRASES: Record<string, Quad> = {
   ],
   '定位风险日': ['定位風險日', 'Jump to Risk Date', 'リスク日へ移動', '리스크 날짜로 이동'],
   '假设支出后': ['假設支出後', 'After What-If', '仮支出後', '가정 지출 후'],
+  // === Dynamic Surplus-Percentage & Excess-Cash Sweep Investing ===
+  '投入方式': ['投入方式', 'Contribution Mode', '積立方式', '투자 방식'],
+  '月余比例': ['月餘比例', '% of Surplus', '月余剰の割合', '월 잉여 비율'],
+  '超备用金归集': ['超備用金歸集', 'Excess Cash Sweep', '予備費超過スイープ', '비상금 초과 자동이체'],
+  '投入月余比例 (%)': ['投入月餘比例 (%)', 'Monthly Surplus (%)', '月余剰の積立率 (%)', '월 잉여 투자 비율 (%)'],
+  '归集闲钱比例 (%)': ['歸集閒錢比例 (%)', 'Excess Cash Sweep (%)', '超過現金の積立率 (%)', '초과 현금 이체 비율 (%)'],
+  '结算周期': ['結算週期', 'Settlement Cycle', '精算サイクル', '정산 주기'],
+  '每月末结算': ['每月末結算', 'Every Month-End', '毎月末に自動精算', '매월 말 자동 정산'],
+  '每年指定月末': ['每年指定月末', 'Yearly Month-End', '毎年指定月末に精算', '매년 지정 월말 정산'],
+  '扣款时机': ['扣款時機', 'Execution Timing', '実行タイミング', '실행 시점'],
+  '月末自动结算': ['月末自動結算', 'Auto at Month-End', '月末に自動精算', '월말 자동 정산'],
+  '单月投入上限 (选填)': ['單月投入上限 (選填)', 'Monthly Cap (Opt.)', '月間上限 (任意)', '월 투자 상한 (선택)'],
+  '起投门槛 (选填)': ['起投門檻 (選填)', 'Min Threshold (Opt.)', '最低投資額 (任意)', '최소 투자 기준 (선택)'],
+  '不限': ['不限', 'No cap', '上限なし', '제한 없음'],
+  '如 500': ['如 500', 'e.g. 500', '例：500', '예: 500'],
+  '如 50': ['如 50', 'e.g. 50', '例：50', '예: 50'],
+  '含上下限': ['含上下限', 'Cap / Min set', '上限/下限あり', '상·하한 설정'],
+  '超备': ['超備', 'Sweep', '超過', '초과'],
+  '单月上限': ['單月上限', 'Monthly Cap', '月上限', '월 상한'],
+  '每月末按净结余结算': ['每月末按淨結餘結算', 'Auto month-end (% of net surplus)', '毎月末・純余剰から自動積立', '매월 말 순잉여 비율 자동 투자'],
+  '每月末超备用金归集': ['每月末超備用金歸集', 'Auto month-end (excess cash sweep)', '毎月末・予備費超過分を自動帰集', '매월 말 비상금 초과분 자동 이체'],
+  '月末净结余动态投': ['月末淨結餘動態投', 'Month-end surplus %', '月末純余剰の割合積立', '월말 순잉여 비율 투자'],
+  '月末超备用金归集': ['月末超備用金歸集', 'Month-end excess sweep', '月末超過現金スイープ', '월말 비상금 초과 이체'],
+  '进阶规划（单月上限 / 起投门槛 / 多阶段收益 / 提取）': [
+    '進階規劃（單月上限 / 起投門檻 / 多階段收益 / 提取）',
+    'Advanced (Cap / Min / Return Stages / Drawdown)',
+    '詳細設定（上限 / 最低額 / 段階利回り / 取崩）',
+    '고급 설정 (상한 / 최소액 / 구간 수익률 / 인출)',
+  ],
+  '进阶规划（单月上限 / 起投门槛 / 多阶段收益 / 提取 · 可选）': [
+    '進階規劃（單月上限 / 起投門檻 / 多階段收益 / 提取 · 可選）',
+    'Advanced (Cap / Min / Return Stages / Drawdown · Opt.)',
+    '詳細設定（上限 / 最低額 / 段階利回り / 取崩・任意）',
+    '고급 설정 (상한 / 최소액 / 구간 수익률 / 인출 · 선택)',
+  ],
+  '扣款后若跌破备用金，自动缩减至守住备用金的额度': [
+    '扣款後若跌破備用金，自動縮減至守住備用金的額度',
+    'Auto-trim contribution if needed to keep emergency reserve intact',
+    '予備費を下回る場合、予備費を守る額まで自動減額',
+    '비상금이 깨지지 않도록 필요 시 투자액을 자동 축소',
+  ],
+  '月末自动结算：按当月净结余（自有进账 − 全部支出/分期/固定定投/超支核销）的对应比例投入；结余 ≤ 0 自动投 ¥0': [
+    '月末自動結算：按當月淨結餘（自有進帳 − 全部支出/分期/固定定投/超支核銷）的對應比例投入；結餘 ≤ 0 自動投 ¥0',
+    'Settled at month-end: invests a % of real net surplus (own income minus all bills, debt, fixed DCA & daily overspend); invests 0 if surplus ≤ 0.',
+    '月末に自動精算：当月の純余剰（自己収入 − 全支出・返済・固定積立・超過精算）の指定割合を積立。余剰 ≤ 0 なら 0 円。',
+    '월말 자동 정산: 당월 순잉여(자체 수입 − 모든 지출·할부·고정적립·초과지출)의 지정 비율만큼 투자하며, 잉여 ≤ 0이면 0원 투자.',
+  ],
+  '月末自动归集：账面余额超出应急备用金的闲钱，按比例自动扫入投资账户，始终守住备用金': [
+    '月末自動歸集：帳面餘額超出應急備用金的閒錢，按比例自動掃入投資帳戶，始終守住備用金',
+    'Month-end cash sweep: automatically invests a % of cash above your emergency reserve while always keeping your reserve intact.',
+    '月末自動スイープ：緊急予備費を上回る余剰現金の指定割合を自動で投資口座へ移し、予備費は常に維持します。',
+    '월말 자동 이체: 비상금을 초과하는 여유 현금의 지정 비율을 자동으로 투자 계좌로 옮기며 비상금은 항상 지킵니다.',
+  ],
+  '月末自动按当月真实净结余比例投入；花超或结余 ≤ 0 自动少投/停投，不破底线': [
+    '月末自動按當月真實淨結餘比例投入；花超或結餘 ≤ 0 自動少投/停投，不破底線',
+    'Auto-invests a % of real monthly surplus at month-end; trims or skips when tight.',
+    '月末の純余剰に応じて自動積立。超過や赤字月は自動で減額・停止します。',
+    '매월 말 실제 순잉여 비율로 자동 투자하며, 과소비·적자 월에는 자동 축소/중단합니다.',
+  ],
+  '月末自动把账面超出应急备用金的闲钱按比例扫入投资账户': [
+    '月末自動把帳面超出應急備用金的閒錢按比例掃入投資帳戶',
+    'Auto-sweeps a % of month-end cash above your emergency reserve into this investment.',
+    '月末に予備費を超えた余剰現金の指定割合を自動で投資口座へ移します。',
+    '매월 말 비상금을 초과한 여유 현금의 지정 비율을 자동으로 투자 계좌에 적립합니다.',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -3394,6 +3459,105 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     return out[idx];
   }
   // "1 年" / "20 年" / "5年"
+  if ((m = trimmed.match(/^(.+?)[（(]月余\s*([\d.]+)%\s*投入[）)]$/))) {
+    const [, base, pct] = m;
+    const b = translateText(base.trim(), lang);
+    const out: Quad = [
+      `${b}（月餘 ${pct}% 投入）`,
+      `${b} (${pct}% Surplus)`,
+      `${b}（月余剰 ${pct}%）`,
+      `${b} (월 잉여 ${pct}%)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)[（(]超备用金\s*([\d.]+)%\s*归集[）)]$/))) {
+    const [, base, pct] = m;
+    const b = translateText(base.trim(), lang);
+    const out: Quad = [
+      `${b}（超備用金 ${pct}% 歸集）`,
+      `${b} (${pct}% Sweep)`,
+      `${b}（超過 ${pct}% スイープ）`,
+      `${b} (초과 ${pct}% 이체)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当月净结余\s*([^×]+)\s*×\s*([\d.]+)%(?:\s*·\s*备用金保底缩减)?$/))) {
+    const [, base, pct] = m;
+    const trimmedGuard = trimmed.includes('备用金保底缩减');
+    const out: Quad = [
+      `當月淨結餘 ${base.trim()} × ${pct}%${trimmedGuard ? ' · 備用金保底縮減' : ''}`,
+      `Net surplus ${base.trim()} × ${pct}%${trimmedGuard ? ' · trimmed for reserve' : ''}`,
+      `当月純余剰 ${base.trim()} × ${pct}%${trimmedGuard ? '・予備費保護減額' : ''}`,
+      `당월 순잉여 ${base.trim()} × ${pct}%${trimmedGuard ? ' · 비상금 보호 축소' : ''}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^超备用金闲钱\s*([^×]+)\s*×\s*([\d.]+)%$/))) {
+    const [, base, pct] = m;
+    const out: Quad = [
+      `超備用金閒錢 ${base.trim()} × ${pct}%`,
+      `Excess above reserve ${base.trim()} × ${pct}%`,
+      `予備費超過現金 ${base.trim()} × ${pct}%`,
+      `비상금 초과 현금 ${base.trim()} × ${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月末按净结余\s*([\d.]+)%\s*投入$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `月末按淨結餘 ${pct}% 投入`,
+      `Month-end ${pct}% of net surplus`,
+      `月末純余剰の ${pct}% を積立`,
+      `월말 순잉여 ${pct}% 투자`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月末按超备用金\s*([\d.]+)%\s*归集$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `月末按超備用金 ${pct}% 歸集`,
+      `Month-end ${pct}% excess sweep`,
+      `月末予備費超過の ${pct}% を帰集`,
+      `월말 비상금 초과 ${pct}% 이체`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月余\s*([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`月餘 ${pct}%`, `${pct}% Surplus`, `月余剰 ${pct}%`, `월 잉여 ${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^超备\s*([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`超備 ${pct}%`, `${pct}% Sweep`, `超過 ${pct}%`, `초과 ${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^超备用金\s*([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`超備用金 ${pct}%`, `${pct}% Excess`, `超過 ${pct}%`, `비상금 초과 ${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月均\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`月均 ${amt}`, `Avg ${amt}/mo`, `月平均 ${amt}`, `월평균 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^上限\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`上限 ${amt}`, `Cap ${amt}`, `上限 ${amt}`, `상한 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^同口径多笔比例合计\s*(\d+)%，月末将按比例自动封顶至\s*100%$/))) {
+    const [, sum] = m;
+    const out: Quad = [
+      `同口徑多筆比例合計 ${sum}%，月末將按比例自動封頂至 100%`,
+      `Combined total is ${sum}% — month-end allocations will scale proportionally to 100%`,
+      `同方式の合計が ${sum}% のため、月末に自動で合計 100% へ按分調整されます`,
+      `동일 방식 합계가 ${sum}%이므로 월말에 비례하여 100%로 자동 조정됩니다`,
+    ];
+    return out[idx];
+  }
+
   if ((m = trimmed.match(/^(\d+)\s*年$/))) {
     const [, y] = m;
     const out: Quad = [`${y} 年`, `${y}Y`, `${y}年`, `${y}년`];
@@ -5879,6 +6043,105 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     const out: Quad = [`前${n}年`, `First ${n}y`, `最初の${n}年`, `첫 ${n}년`];
     return out[idx];
   }
+  if ((m = trimmed.match(/^(.+?)[（(]月余\s*([\d.]+)%\s*投入[）)]$/))) {
+    const [, base, pct] = m;
+    const b = translateText(base.trim(), lang);
+    const out: Quad = [
+      `${b}（月餘 ${pct}% 投入）`,
+      `${b} (${pct}% Surplus)`,
+      `${b}（月余剰 ${pct}%）`,
+      `${b} (월 잉여 ${pct}%)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(.+?)[（(]超备用金\s*([\d.]+)%\s*归集[）)]$/))) {
+    const [, base, pct] = m;
+    const b = translateText(base.trim(), lang);
+    const out: Quad = [
+      `${b}（超備用金 ${pct}% 歸集）`,
+      `${b} (${pct}% Sweep)`,
+      `${b}（超過 ${pct}% スイープ）`,
+      `${b} (초과 ${pct}% 이체)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当月净结余\s*([^×]+)\s*×\s*([\d.]+)%(?:\s*·\s*备用金保底缩减)?$/))) {
+    const [, base, pct] = m;
+    const trimmedGuard = trimmed.includes('备用金保底缩减');
+    const out: Quad = [
+      `當月淨結餘 ${base.trim()} × ${pct}%${trimmedGuard ? ' · 備用金保底縮減' : ''}`,
+      `Net surplus ${base.trim()} × ${pct}%${trimmedGuard ? ' · trimmed for reserve' : ''}`,
+      `当月純余剰 ${base.trim()} × ${pct}%${trimmedGuard ? '・予備費保護減額' : ''}`,
+      `당월 순잉여 ${base.trim()} × ${pct}%${trimmedGuard ? ' · 비상금 보호 축소' : ''}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^超备用金闲钱\s*([^×]+)\s*×\s*([\d.]+)%$/))) {
+    const [, base, pct] = m;
+    const out: Quad = [
+      `超備用金閒錢 ${base.trim()} × ${pct}%`,
+      `Excess above reserve ${base.trim()} × ${pct}%`,
+      `予備費超過現金 ${base.trim()} × ${pct}%`,
+      `비상금 초과 현금 ${base.trim()} × ${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月末按净结余\s*([\d.]+)%\s*投入$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `月末按淨結餘 ${pct}% 投入`,
+      `Month-end ${pct}% of net surplus`,
+      `月末純余剰の ${pct}% を積立`,
+      `월말 순잉여 ${pct}% 투자`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月末按超备用金\s*([\d.]+)%\s*归集$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `月末按超備用金 ${pct}% 歸集`,
+      `Month-end ${pct}% excess sweep`,
+      `月末予備費超過の ${pct}% を帰集`,
+      `월말 비상금 초과 ${pct}% 이체`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月余\s*([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`月餘 ${pct}%`, `${pct}% Surplus`, `月余剰 ${pct}%`, `월 잉여 ${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^超备\s*([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`超備 ${pct}%`, `${pct}% Sweep`, `超過 ${pct}%`, `초과 ${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^超备用金\s*([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`超備用金 ${pct}%`, `${pct}% Excess`, `超過 ${pct}%`, `비상금 초과 ${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月均\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`月均 ${amt}`, `Avg ${amt}/mo`, `月平均 ${amt}`, `월평균 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^上限\s+([^\u4e00-\u9fff]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`上限 ${amt}`, `Cap ${amt}`, `上限 ${amt}`, `상한 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^同口径多笔比例合计\s*(\d+)%，月末将按比例自动封顶至\s*100%$/))) {
+    const [, sum] = m;
+    const out: Quad = [
+      `同口徑多筆比例合計 ${sum}%，月末將按比例自動封頂至 100%`,
+      `Combined total is ${sum}% — month-end allocations will scale proportionally to 100%`,
+      `同方式の合計が ${sum}% のため、月末に自動で合計 100% へ按分調整されます`,
+      `동일 방식 합계가 ${sum}%이므로 월말에 비례하여 100%로 자동 조정됩니다`,
+    ];
+    return out[idx];
+  }
+
   if ((m = trimmed.match(/^(\d+)\s*年$/))) {
     const [, n] = m;
     const out: Quad = [`${n}年`, `${n}y`, `${n}年`, `${n}년`];

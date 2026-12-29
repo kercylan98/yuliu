@@ -425,10 +425,25 @@ export interface FinancingPayload {
 
 export type InvestmentAssetCategory = 'general' | 'pension' | 'provident_fund';
 
+export type InvestmentContributionMode = 'fixed' | 'surplus_pct' | 'excess_cash_pct';
+
 export interface InvestmentPayload {
   /** Asset category so pension/social security & housing fund natively integrate into the ledger & chart */
   assetCategory?: InvestmentAssetCategory;
-  /** Contribution per cycle (monthly or yearly) */
+  /**
+   * Contribution sizing mode (defaults to 'fixed'):
+   * - 'fixed': exact amount per cycle (optionally stepped via contributionStages)
+   * - 'surplus_pct': percentage of that month's own net surplus (settled at month-end after all bills & daily overspend)
+   * - 'excess_cash_pct': percentage of month-end cash above emergency reserve (Cash Sweep)
+   */
+  contributionMode?: InvestmentContributionMode;
+  /** Percentage string '0'..'100' when contributionMode is 'surplus_pct' or 'excess_cash_pct' */
+  surplusPct?: string | null;
+  /** Optional monthly maximum cap (¥) when investing by percentage */
+  monthlyCap?: string | null;
+  /** Optional minimum calculated amount (¥) to trigger investment in a given month */
+  monthlyMinThreshold?: string | null;
+  /** Contribution per cycle (monthly or yearly) when contributionMode === 'fixed' */
   amount: string | null;
   /** Contribution cadence: every month or once per year */
   frequency: 'monthly' | 'yearly';
@@ -713,6 +728,9 @@ export interface InvestmentPlanSummary {
   entryCode: string;
   name: string;
   assetCategory?: InvestmentAssetCategory;
+  contributionMode?: InvestmentContributionMode;
+  surplusPct?: string | null;
+  avgMonthlyContribution?: string;
   frequency: 'monthly' | 'yearly';
   contributionAmount: string;
   initialPrincipal: string;
