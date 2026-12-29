@@ -82,8 +82,8 @@ export function MiniSparkline({
   }
   const minY = Math.min(...allVals);
   const maxY = Math.max(...allVals, killVal + 1000, reserve + 1000);
-  const breachesKill = minY < killVal - 0.01;
-  const yDomainMin = breachesKill ? Math.floor(minY * 1.12) : Math.min(0, Math.floor(killVal));
+  const hasCashGap = minY < -0.01;
+  const yDomainMin = hasCashGap ? Math.floor(minY * 1.12) : 0;
   const yDomainMax = Math.ceil(maxY * 1.08);
   const ySpan = Math.max(1, yDomainMax - yDomainMin);
   const linesClose = reserve > 0 && Math.abs(reserve - killVal) / ySpan < 0.18;
@@ -167,9 +167,11 @@ export function MiniSparkline({
                     <span className="text-zinc-400">距斩杀线</span>
                     <span
                       className={`font-semibold ${
-                        vsKill < 0
+                        row.closing < 0
                           ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-teal-700 dark:text-teal-400'
+                          : vsKill < 0
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-teal-700 dark:text-teal-400'
                       }`}
                     >
                       {`${vsKill >= 0 ? '+' : ''}${fmtMoney(vsKill)}`}
@@ -213,12 +215,12 @@ export function MiniSparkline({
               ifOverflow="extendDomain"
             />
           )}
-          {breachesKill && (
+          {hasCashGap && (
             <ReferenceArea
               y1={yDomainMin}
-              y2={killVal}
+              y2={0}
               fill={roseStroke}
-              fillOpacity={isDark ? 0.15 : 0.11}
+              fillOpacity={isDark ? 0.16 : 0.12}
               ifOverflow="extendDomain"
             />
           )}
@@ -239,21 +241,23 @@ export function MiniSparkline({
               }}
             />
           )}
-          <ReferenceLine
-            y={killVal}
-            stroke={roseStroke}
-            strokeOpacity={0.9}
-            strokeDasharray={breachesKill ? undefined : '5 3'}
-            strokeWidth={breachesKill ? 1.4 : 1.15}
-            label={{
-              value: `斩杀线 ${fmtMoney(killVal)}`,
-              position: 'insideBottomRight',
-              dy: linesClose && !reserveHigher ? -18 : -3,
-              fill: roseStroke,
-              fontSize: 9.5,
-              fontWeight: 700,
-            }}
-          />
+          {(killVal > 0 || hasCashGap) && (
+            <ReferenceLine
+              y={killVal}
+              stroke={roseStroke}
+              strokeOpacity={0.9}
+              strokeDasharray={hasCashGap ? undefined : '5 3'}
+              strokeWidth={hasCashGap ? 1.4 : 1.15}
+              label={{
+                value: killVal > 0 ? `斩杀线 ${fmtMoney(killVal)}` : `断流线 ${fmtMoney(0)}`,
+                position: 'insideBottomRight',
+                dy: linesClose && !reserveHigher ? -18 : -3,
+                fill: roseStroke,
+                fontSize: 9.5,
+                fontWeight: 700,
+              }}
+            />
+          )}
           {stressBandSeries && stressBandSeries.length > 0 && (
             <Area
               type="monotone"

@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import {
   toChartNumber,
+  type ChartMilestone,
   type MonteCarloPoint,
   type MonthlyView,
   type ProbabilityBranch,
@@ -35,6 +36,7 @@ interface BalanceCurveChartProps {
   whatIfLabel?: string;
   pensionOverlayValues?: number[] | null;
   stressBandSeries?: MonteCarloPoint[] | null;
+  extraMilestones?: ChartMilestone[];
   killLineFloor?: string;
   height?: number | string;
   onSelectPeriod?: (mv: MonthlyView) => void;
@@ -81,11 +83,12 @@ export function BalanceCurveChart({
   whatIfLabel = '假设方案余额',
   pensionOverlayValues = null,
   stressBandSeries = null,
+  extraMilestones = [],
   killLineFloor = '0',
   height = 350,
   onSelectPeriod,
 }: BalanceCurveChartProps) {
-  const { resolvedTheme } = usePreferences();
+  const { resolvedTheme, tr } = usePreferences();
   const isDark = resolvedTheme === 'dark';
 
   const hasBranches = Boolean(probabilityReport?.hasBranches);
@@ -165,39 +168,39 @@ export function BalanceCurveChart({
     };
   });
 
-  const minPoint = !hasBranches ? data.find((d) => d.isGlobalMin) : null;
-  const tpPoints = !hasBranches ? data.filter((d) => d.isTurningPoint) : [];
+  const minPoint = data.find((d) => d.isGlobalMin) ?? null;
+  const tpPoints = data.filter((d) => d.isTurningPoint);
   const dataPeriodSet = new Map(data.map((d) => [d.idx, d.shortLabel]));
-  const rawMilestones = (summary.milestones ?? []).filter(
-    (m) => m.kind !== 'min_cash' && dataPeriodSet.has(m.periodIndex),
-  );
+  const combinedMilestones: ChartMilestone[] = [];
+  const seenMsKeys = new Set<string>();
+  for (const ms of [...(summary.milestones ?? []), ...extraMilestones]) {
+    if (ms.kind === 'min_cash' || !dataPeriodSet.has(ms.periodIndex)) continue;
+    const dedupeKey = `${ms.periodIndex}-${ms.kind}`;
+    if (seenMsKeys.has(dedupeKey)) continue;
+    seenMsKeys.add(dedupeKey);
+    combinedMilestones.push(ms);
+  }
+  combinedMilestones.sort((a, b) => a.periodIndex - b.periodIndex);
+
   const totalSpan = Math.max(1, data.length);
-  const positionedMilestones = rawMilestones.map((ms, idx) => {
-    const prevMs = idx > 0 ? rawMilestones[idx - 1] : null;
-    const nextMs = idx + 1 < rawMilestones.length ? rawMilestones[idx + 1] : null;
+  const positionedMilestones = combinedMilestones.map((ms, idx) => {
+    const prevMs = idx > 0 ? combinedMilestones[idx - 1] : null;
+    const prevPrevMs = idx > 1 ? combinedMilestones[idx - 2] : null;
     const closeToPrev =
-      prevMs !== null && Math.abs(ms.periodIndex - prevMs.periodIndex) / totalSpan < 0.14;
-    const closeToNext =
-      nextMs !== null && Math.abs(nextMs.periodIndex - ms.periodIndex) / totalSpan < 0.14;
-    const pos: 'insideTopLeft' | 'insideTopRight' =
-      closeToPrev && !closeToNext
-        ? 'insideTopRight'
-        : closeToNext && !closeToPrev
-          ? 'insideTopLeft'
-          : ms.periodIndex / totalSpan > 0.72
-            ? 'insideTopLeft'
-            : 'insideTopRight';
-    const dy = closeToPrev ? 16 : 0;
-    const shortText =
-      ms.kind === 'investment_goal'
-        ? '定投达标'
-        : ms.title.length > 6
-          ? `${ms.title.slice(0, 6)}…`
-          : ms.title;
+      prevMs !== null && Math.abs(ms.periodIndex - prevMs.periodIndex) / totalSpan < 0.16;
+    const closeToPrev2 =
+      prevPrevMs !== null && Math.abs(ms.periodIndex - prevPrevMs.periodIndex) / totalSpan < 0.24;
+    // Anchor label to the LEFT of the vertical guide near the right edge so it NEVER clips outside SVG!
+    const placeLeft = ms.periodIndex / totalSpan > 0.7;
+    const dy = closeToPrev && closeToPrev2 ? 30 : closeToPrev ? 15 : 0;
+    const rawLabel = ms.kind === 'investment_goal' ? '定投达标' : ms.title;
+    const localized = tr(rawLabel);
+    const maxChars = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(localized) ? 10 : 16;
+    const shortText = localized.length > maxChars ? `${localized.slice(0, maxChars)}…` : localized;
     return {
       ms,
       xLabel: dataPeriodSet.get(ms.periodIndex)!,
-      pos,
+      placeLeft,
       dy,
       shortText,
     };
@@ -226,13 +229,13 @@ export function BalanceCurveChart({
   }
   const dataMinY = Math.min(...allYValues);
   const dataMaxY = Math.max(...allYValues, reserveVal);
-  const hasKillBreachInChart = dataMinY < killVal - 0.01;
-  const yDomainMin = hasKillBreachInChart
-    ? Math.floor(dataMinY * 1.12)
-    : Math.min(0, Math.floor(killVal));
+  const hasCashGapInChart = dataMinY < -0.01;
+  const showKillLineLabel = killVal > 0 || hasCashGapInChart;
+  const yDomainMin = hasCashGapInChart ? Math.floor(dataMinY * 1.12) : 0;
   const yDomainMax = Math.ceil(Math.max(dataMaxY * 1.06, reserveVal + 1000, killVal + 1000));
   const ySpan = Math.max(1, yDomainMax - yDomainMin);
-  const reserveAndKillClose = reserveVal > 0 && Math.abs(reserveVal - killVal) / ySpan < 0.14;
+  const reserveAndKillClose =
+    showKillLineLabel && reserveVal > 0 && Math.abs(reserveVal - killVal) / ySpan < 0.14;
   const reserveIsHigher = reserveVal >= killVal;
   const minPointNearBottom = minPoint
     ? (minPoint.closing - yDomainMin) / ySpan < 0.35
@@ -471,14 +474,17 @@ export function BalanceCurveChart({
             }}
           />
 
-          {positionedMilestones.map(({ ms, xLabel, pos, dy, shortText }) => {
+          {positionedMilestones.map(({ ms, xLabel, placeLeft, dy, shortText }) => {
             const msColor =
               ms.kind === 'investment_goal'
-                ? '#a78bfa'
-                : ms.kind === 'withdrawal_start'
-                  ? '#38bdf8'
+                ? violetColor
+                : ms.kind === 'withdrawal_start' ||
+                    ms.kind === 'retirement_safe' ||
+                    ms.kind === 'retirement_target' ||
+                    ms.kind === 'pension_claim'
+                  ? skyColor
                   : ms.kind === 'loan_settled'
-                    ? '#f59e0b'
+                    ? amberColor
                     : pineColor;
             return (
               <ReferenceLine
@@ -488,13 +494,21 @@ export function BalanceCurveChart({
                 strokeOpacity={0.55}
                 strokeDasharray="3 3"
                 strokeWidth={1.2}
-                label={{
-                  value: shortText,
-                  position: pos,
-                  dy,
-                  fill: msColor,
-                  fontSize: 10,
-                  fontWeight: 600,
+                label={(props: { viewBox?: { x?: number; y?: number } }) => {
+                  const bx = props?.viewBox?.x ?? 0;
+                  const by = props?.viewBox?.y ?? 0;
+                  return (
+                    <text
+                      x={placeLeft ? bx - 5 : bx + 5}
+                      y={by + 12 + dy}
+                      textAnchor={placeLeft ? 'end' : 'start'}
+                      fill={msColor}
+                      fontSize={10}
+                      fontWeight={600}
+                    >
+                      {shortText}
+                    </text>
+                  );
                 }}
               />
             );
@@ -511,12 +525,12 @@ export function BalanceCurveChart({
             />
           )}
 
-          {hasKillBreachInChart && (
+          {hasCashGapInChart && (
             <ReferenceArea
               y1={yDomainMin}
-              y2={killVal}
+              y2={0}
               fill={roseColor}
-              fillOpacity={isDark ? 0.14 : 0.11}
+              fillOpacity={isDark ? 0.16 : 0.12}
               ifOverflow="extendDomain"
             />
           )}
@@ -539,22 +553,24 @@ export function BalanceCurveChart({
             />
           )}
 
-          {/* Always-Visible Hard Cash Kill-Line (cleanly stacked on right edge, never collides with Reserve or Min dot) */}
-          <ReferenceLine
-            y={killVal}
-            stroke={roseColor}
-            strokeOpacity={0.85}
-            strokeDasharray={hasKillBreachInChart ? undefined : '6 3'}
-            strokeWidth={hasKillBreachInChart ? 1.5 : 1.2}
-            label={{
-              value: `斩杀线 ${fmtMoney(killVal)}`,
-              position: 'insideBottomRight',
-              dy: reserveAndKillClose && !reserveIsHigher ? -22 : -4,
-              fill: roseColor,
-              fontSize: 10,
-              fontWeight: 700,
-            }}
-          />
+          {/* Permanently display the calculated Monthly Survival Kill-Line (turns solid red when a real cash gap occurs) */}
+          {showKillLineLabel && (
+            <ReferenceLine
+              y={killVal}
+              stroke={roseColor}
+              strokeOpacity={0.85}
+              strokeDasharray={hasCashGapInChart ? undefined : '6 3'}
+              strokeWidth={hasCashGapInChart ? 1.5 : 1.2}
+              label={{
+                value: killVal > 0 ? `斩杀线 ${fmtMoney(killVal)}` : `断流线 ${fmtMoney(0)}`,
+                position: 'insideBottomRight',
+                dy: reserveAndKillClose && !reserveIsHigher ? -22 : -4,
+                fill: roseColor,
+                fontSize: 10,
+                fontWeight: 700,
+              }}
+            />
+          )}
 
           {/* Direct children of ComposedChart (no React Fragments — Recharts inspects direct children by type) */}
           {hasBranches && (
@@ -731,26 +747,18 @@ export function BalanceCurveChart({
             />
           )}
 
-          {!hasBranches &&
-            tpPoints.map((tp, idx) => (
-              <ReferenceDot
-                key={`tp-${tp.idx}`}
-                x={tp.shortLabel}
-                y={tp.closing}
-                r={4.5}
-                fill={pineColor}
-                stroke={isDark ? '#141418' : '#FFFFFF'}
-                strokeWidth={1.5}
-                label={{
-                  value: `${tp.idx}月释放`,
-                  position: idx % 2 === 0 ? 'bottom' : 'top',
-                  offset: 10,
-                  fill: pineColor,
-                  fontSize: 10,
-                  fontWeight: 600,
-                }}
-              />
-            ))}
+          {/* Highlight turning-point inflection dots on BOTH single-path AND branch charts */}
+          {tpPoints.slice(0, 6).map((tp) => (
+            <ReferenceDot
+              key={`tp-${tp.idx}`}
+              x={tp.shortLabel}
+              y={hasBranches ? tp.expectedClosing : tp.closing}
+              r={4.5}
+              fill={pineColor}
+              stroke={isDark ? '#141418' : '#FFFFFF'}
+              strokeWidth={1.5}
+            />
+          ))}
           {pinnedPoint && (
             <ReferenceLine
               x={pinnedPoint.shortLabel}

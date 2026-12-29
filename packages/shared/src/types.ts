@@ -741,7 +741,10 @@ export interface ChartMilestone {
     | 'investment_goal'
     | 'withdrawal_start'
     | 'loan_settled'
-    | 'turning_point';
+    | 'turning_point'
+    | 'retirement_safe'
+    | 'retirement_target'
+    | 'pension_claim';
   title: string;
   subtitle: string;
   amount?: string;

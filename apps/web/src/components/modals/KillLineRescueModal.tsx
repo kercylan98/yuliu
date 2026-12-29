@@ -588,7 +588,7 @@ export function KillLineRescueModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="font-semibold text-zinc-800 dark:text-zinc-100">
-                      斩杀线口径（默认按日实扣后跌破 ¥0 断流）
+                      斩杀线口径（按账本月生存支出自动测算，出现资金断层即触发报警）
                     </div>
                     <div className="mt-0.5 text-[11px] text-zinc-400 tabular-nums">
                       {`当前口径：${diagnosis.killLineFormula} = ${fmtMoney(diagnosis.hardKillLine)} · 断薪参考 1 月生存费 ${fmtMoney(diagnosis.monthlySurvivalOutflow)}（可扛约 ${diagnosis.survivalRunwayDays} 天）`}
@@ -599,24 +599,24 @@ export function KillLineRescueModal({
                   {(
                     [
                       {
-                        id: 'zero' as const,
-                        label: '硬断流线（默认）',
-                        val: fmtMoney('0'),
-                      },
-                      {
                         id: 'auto_survival' as const,
-                        label: '断薪1月生存垫',
+                        label: '月生存斩杀线（默认）',
                         val: fmtMoney(diagnosis.monthlySurvivalOutflow),
                       },
                       {
                         id: 'auto_full_rigid' as const,
-                        label: '断薪1月全刚性',
+                        label: '全刚性严格压测',
                         val: fmtMoney(diagnosis.avgMonthlyRigidOutflow),
                       },
                       {
                         id: 'custom' as const,
                         label: '自定义硬底线',
                         val: fmtMoney(pool.customKillLineFloor || '0'),
+                      },
+                      {
+                        id: 'zero' as const,
+                        label: '仅看归零线',
+                        val: fmtMoney('0'),
                       },
                     ] as const
                   ).map((opt) => {

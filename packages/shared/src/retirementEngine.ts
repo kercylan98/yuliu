@@ -418,6 +418,9 @@ export function computeLedgerGlobalSnapshot(
     annualVolatilityPct: 14,
   });
 
+  // Use exact day-level zero-income simulation runway from stress engine (avoids bogus "0天" when ledger starts near payday with small startingCash)
+  const effectiveRunwayDays = Math.max(stress.runwayDaysLean, runwayDays);
+
   const retireInput = seedRetirementInputFromLedger(ledger, prePeriod, entries);
   const retirement = evaluateRetirementPlan(retireInput);
   const hasPensionEntries = entries.some(
@@ -436,7 +439,7 @@ export function computeLedgerGlobalSnapshot(
   return {
     killLineAmount: autoKill.killLineAmount,
     hitsKillLine,
-    runwayDays,
+    runwayDays: effectiveRunwayDays,
     grade: stress.grade,
     healthScore: stress.score,
     stressSeries: stress.monteCarlo.series,

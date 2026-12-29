@@ -28,6 +28,7 @@ import {
   deflateByInflation,
   resolveEntryBranchMode,
   toChartNumber,
+  type ChartMilestone,
   type DailyExpenseItem,
   type Entry,
   type EntryBranchMode,
@@ -434,9 +435,9 @@ export function OverviewView({
     () => computeAutoKillLine(entries, monthlyViews, ledger.liquidityPool),
     [entries, monthlyViews, ledger.liquidityPool],
   );
-  const hardKillFloor = D(autoKill.killLineAmount);
+  const killBreachFloor = D(autoKill.breachFloor);
   const hitsKillLine =
-    D(summary.globalMinBalance).lt(hardKillFloor.minus('0.005')) ||
+    D(summary.globalMinBalance).lt(killBreachFloor.minus('0.005')) ||
     summary.firstNegativeDate !== null;
   const nextTp = summary.turningPoints[0] ?? null;
 
@@ -543,6 +544,58 @@ export function OverviewView({
 
   const safePct = probabilityReport.safeProbabilityPct;
   const earliestRetireAge = globalSnapshot.retirement.reversePlan.earliestSafeRetireAge;
+
+  // Build Retirement & Pension milestones falling inside the active ledger horizon so they plot directly on the main chart!
+  const retirementChartMilestones = useMemo<ChartMilestone[]>(() => {
+    const out: ChartMilestone[] = [];
+    const rIn = globalSnapshot.retirement.input;
+    const curAge = rIn.currentAge;
+    const maxP = monthlyViews.length - 1;
+    const addAgeMs = (
+      age: number | null,
+      kind: 'retirement_safe' | 'retirement_target' | 'pension_claim',
+      title: string,
+      subtitle: string,
+    ) => {
+      if (age === null || age <= curAge) return;
+      const pIdx = Math.round((age - curAge) * 12);
+      if (pIdx < 1 || pIdx > maxP) return;
+      const mv = monthlyViews[pIdx];
+      if (!mv) return;
+      out.push({
+        id: `ms-${kind}-${pIdx}`,
+        periodIndex: pIdx,
+        monthKey: mv.monthKey,
+        date: mv.startDate,
+        kind,
+        title,
+        subtitle,
+      });
+    };
+    addAgeMs(
+      earliestRetireAge,
+      'retirement_safe',
+      `可停工 ${earliestRetireAge}岁`,
+      `预计 ${earliestRetireAge}岁起资产与养老金可维持至 90 岁`,
+    );
+    if (rIn.retireAge !== earliestRetireAge) {
+      addAgeMs(
+        rIn.retireAge,
+        'retirement_target',
+        `计划退休 ${rIn.retireAge}岁`,
+        `预设退休年龄（可月领 ${fmtRetireAmt(globalSnapshot.retirement.atRetire.sustainableMonthlyToday)}）`,
+      );
+    }
+    addAgeMs(
+      rIn.pensionStartAge,
+      'pension_claim',
+      `领养老金 ${rIn.pensionStartAge}岁`,
+      `预计开始领取养老金 ${fmtRetireAmt(globalSnapshot.retirement.pension.estimatedMonthlyToday)}/月`,
+    );
+    return out;
+  }, [globalSnapshot.retirement, earliestRetireAge, monthlyViews, fmtRetireAmt]);
+
+  const showKillLegend = D(autoKill.killLineAmount).gt(0) || summary.firstNegativeDate !== null;
 
   return (
     <div className="space-y-5">
@@ -701,12 +754,12 @@ export function OverviewView({
               <div className="flex items-center gap-2">
                 <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   {highlightedBranch
-                    ? '选中方案最低可花'
+                    ? '选中方案最紧日可花'
                     : isDecisionOnly
-                      ? '保守方案最低可花'
+                      ? '保守方案最紧日可花'
                       : hasBranches
-                        ? '期望最低可花余额'
-                        : t('minSpendable')}
+                        ? '最紧日还可花（加权）'
+                        : '最紧日还可花'}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
@@ -752,33 +805,37 @@ export function OverviewView({
                 />
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                {hasBranches ? (
-                  <>
+              <div className="mt-2 space-y-1 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>
+                    最紧日{' '}
+                    <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
+                      {summary.globalMinDate}
+                    </strong>
+                  </span>
+                  <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                  {D(summary.reserveAmount).gt(0) ? (
+                    <span>{`当日账面 ${fmtMoney(summary.globalMinBalance)} − 备用金 ${fmtMoney(summary.reserveAmount)}`}</span>
+                  ) : (
+                    <span>{`当日账面最低 ${fmtMoney(summary.globalMinBalance)}（未设备用金）`}</span>
+                  )}
+                </div>
+                {hasBranches && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                     <span className="inline-flex items-center gap-1">
-                      <span>{isDecisionOnly ? '保守方案' : '悲观'}</span>
+                      <span>{isDecisionOnly ? '保守方案' : '悲观分支'}</span>
                       <strong className="font-semibold text-rose-600 dark:text-rose-400">
                         {fmtMoney(probabilityReport.pessimisticMinAvailableBuffer)}
                       </strong>
                     </span>
                     <span className="text-zinc-300 dark:text-zinc-700">·</span>
                     <span className="inline-flex items-center gap-1">
-                      <span>{isDecisionOnly ? '最优方案' : '乐观'}</span>
+                      <span>{isDecisionOnly ? '最优方案' : '乐观分支'}</span>
                       <strong className="font-semibold text-teal-700 dark:text-teal-400">
                         {fmtMoney(probabilityReport.optimisticMinAvailableBuffer)}
                       </strong>
                     </span>
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      最低日 <strong className="font-semibold text-zinc-700 dark:text-zinc-200">{summary.globalMinDate}</strong>
-                    </span>
-                    <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                    <span>{`账面 ${fmtMoney(summary.globalMinBalance)}`}</span>
-                    <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                    <span>{`备用金 ${fmtMoney(summary.reserveAmount)}`}</span>
-                  </>
+                  </div>
                 )}
               </div>
             </button>
@@ -1043,10 +1100,10 @@ export function OverviewView({
                     <span>含自有缓冲</span>
                   </span>
                 )}
-                {chartDim === 'balance' && (
+                {chartDim === 'balance' && showKillLegend && (
                   <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
                     <span className="h-[2px] w-3 bg-rose-500" />
-                    <span>斩杀线</span>
+                    <span>{D(autoKill.killLineAmount).gt(0) ? '斩杀线' : '断流线'}</span>
                   </span>
                 )}
                 {chartDim === 'networth' && (
@@ -1317,6 +1374,7 @@ export function OverviewView({
                       whatIfLabel={inlineWhatIf ? `假设花 ${fmtMoney(inlineWhatIf.amount)}` : undefined}
                       pensionOverlayValues={chartPensionOverlayValues}
                       stressBandSeries={chartStressSeries}
+                      extraMilestones={retirementChartMilestones}
                       killLineFloor={autoKill.killLineAmount}
                       height="100%"
                       onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}

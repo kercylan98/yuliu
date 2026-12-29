@@ -173,8 +173,10 @@ export type RescueTargetLevel = 'kill_line' | 'reserve' | 'zero';
 
 export interface AutoKillLineResult {
   mode: KillLineMode;
-  /** Resolved personal Kill-Line amount (never hardcoded 0 unless ledger has 0 expenses or mode === 'zero') */
+  /** Resolved personal Kill-Line display amount (auto-calculated monthly survival cost by default; never 0 unless ledger has 0 outflows or mode === 'zero') */
   killLineAmount: string;
+  /** Threshold that triggers an active Kill-Line breach alarm (¥0 cash-gap in default auto_survival/zero; killLineAmount in strict auto_full_rigid/custom) */
+  breachFloor: string;
   /** 1-month basic survival cost (rent + living + commute; falls back to 0.5x rigid if none) */
   monthlySurvivalOutflow: string;
   /** 1-month full rigid obligations (survival + all installments & financing payments, excl. optional DCA) */
@@ -223,25 +225,26 @@ export function computeAutoKillLine(
     basicSurvival = avgRigidOutflow.mul('0.5');
   }
 
-  // 3. Resolve mode: default to 'zero' (hard cashflow break ¥0) because all monthly rent/living/debt
-  // bills are already deducted chronologically in day-level cashflow (avoids double-counting current-month survival).
-  // Opt-in 'auto_survival' / 'auto_full_rigid' provide strict "sudden 1-month income loss" stress lines.
+  // 3. Resolve mode: default to 'auto_survival' so the Kill-Line ALWAYS reflects the ledger's
+  // true monthly survival cost (rent + living + commute, e.g. ¥3,600), NEVER a confusing ¥0!
+  // Meanwhile, breach triggering in default 'auto_survival' checks actual monthly cash gaps (< ¥0)
+  // so already-paid monthly bills are NEVER double-counted into false red alarms.
   const mode: KillLineMode =
     pool?.killLineMode ??
     (pool?.customKillLineFloor && D(pool.customKillLineFloor).gt(0)
       ? 'custom'
-      : 'zero');
+      : 'auto_survival');
 
   let killVal: Decimal;
   let formulaLabel: string;
   if (mode === 'auto_full_rigid') {
     killVal = avgRigidOutflow;
-    formulaLabel = '断薪 1 个月全刚性垫（生存+全部月供）';
+    formulaLabel = '月全刚性支出（生存+全部月供，严格压测）';
   } else if (mode === 'auto_survival') {
     killVal = basicSurvival;
     formulaLabel = hasExplicitSurvival
-      ? '断薪 1 个月基本生存垫（房租+生活费）'
-      : '断薪半个月刚性垫（压测口径）';
+      ? '月基本生存支出（房租+生活费，断层触发）'
+      : '月半刚性生存支出（断层触发）';
   } else if (mode === 'custom') {
     killVal = Decimal.max(0, D(pool?.customKillLineFloor || '0'));
     formulaLabel = '自定义硬底线';
@@ -250,9 +253,13 @@ export function computeAutoKillLine(
     formulaLabel = '现金归零硬断流线（当月必付已按日扣除）';
   }
 
+  const breachFloorVal =
+    mode === 'auto_survival' || mode === 'zero' ? new Decimal(0) : killVal;
+
   return {
     mode,
     killLineAmount: toMoney2(killVal),
+    breachFloor: toMoney2(breachFloorVal),
     monthlySurvivalOutflow: toMoney2(basicSurvival),
     avgMonthlyRigidOutflow: toMoney2(avgRigidOutflow),
     formulaLabel,
@@ -649,6 +656,7 @@ export function analyzeKillLineAndRescue(
   const baseCalc = options.baseCalc ?? calculateCashflow(ledger, prePeriod, entries);
   const autoKill = computeAutoKillLine(entries, baseCalc.monthlyViews, pool);
   const hardKillLine = D(autoKill.killLineAmount);
+  const breachFloor = D(autoKill.breachFloor);
   const avgRigidOutflow = D(autoKill.avgMonthlyRigidOutflow);
   const firstMonthKey = prePeriod.endDate.slice(0, 7);
   const now = ledger.updatedAt || new Date().toISOString();
@@ -664,20 +672,20 @@ export function analyzeKillLineAndRescue(
     ? Math.max(0, Math.round(D(ledger.startingCash).div(avgRigidOutflow.div(30)).toNumber()))
     : 999;
 
-  const baseKillStats = computeKillBreachStats(baseCalc, hardKillLine);
+  const baseKillStats = computeKillBreachStats(baseCalc, breachFloor);
   const absMinCash = D(baseCalc.summary.absoluteMinBalance);
   const minCash = D(baseCalc.summary.globalMinBalance);
   const effectiveMinCash = minCash;
   const effectiveMinCashDate = baseCalc.summary.globalMinDate;
   const minAvail = D(baseCalc.summary.globalMinAvailableBuffer);
   const baseExtraCa = D(baseCalc.summary.checkpoints.month1CashAdvance);
-  const cashHeadroom = effectiveMinCash.minus(hardKillLine);
+  const cashHeadroom = effectiveMinCash.minus(breachFloor);
   const breachesZero =
     baseCalc.summary.firstNegativeDate !== null || absMinCash.lt('-0.005');
   const breachesKillLine = cashHeadroom.lt('-0.005') || breachesZero;
   const breachesReserve = minAvail.lt('-0.005');
   const maxCashDeficit = Decimal.max(
-    Decimal.max(0, hardKillLine.minus(effectiveMinCash)),
+    Decimal.max(0, breachFloor.minus(effectiveMinCash)),
     Decimal.max(0, absMinCash.neg()),
   );
   const maxReserveShortfall = Decimal.max(0, minAvail.neg());
@@ -856,7 +864,7 @@ export function analyzeKillLineAndRescue(
   const bufMinAvail = D(calcAfterBuffer.summary.globalMinAvailableBuffer);
   const bufExtraCa = D(calcAfterBuffer.summary.checkpoints.month1CashAdvance);
   const residualKillDeficit = Decimal.max(
-    Decimal.max(0, hardKillLine.minus(bufMinCash)),
+    Decimal.max(0, breachFloor.minus(bufMinCash)),
     Decimal.max(0, bufAbsMinCash.neg()),
   );
   const residualReserveShortfall = Decimal.max(0, bufMinAvail.neg());
@@ -908,9 +916,9 @@ export function analyzeKillLineAndRescue(
     if (targetLevel === 'reserve') {
       return D(c.summary.globalMinAvailableBuffer).gte('-0.005');
     }
-    // targetLevel === 'kill_line': check from reserveCheckFrom / drawdown onward so pre-drawdown starting cash never causes an impossible requirement
+    // targetLevel === 'kill_line': check against active breachFloor (cash-gap ¥0 in auto_survival, or strict custom/rigid floor)
     const checkFloor = D(c.summary.globalMinBalance);
-    return checkFloor.gte(hardKillLine.minus('0.005'));
+    return checkFloor.gte(breachFloor.minus('0.005'));
   };
 
   const makeIdealProbeEntry = (principal: Decimal, periods: number, apr: Decimal): Entry => ({
@@ -1092,7 +1100,7 @@ export function analyzeKillLineAndRescue(
   let realEval: RealFinancingEvaluation;
 
   if (activeRealOffers.length === 0) {
-    const bufKill = computeKillBreachStats(calcAfterBuffer, hardKillLine);
+    const bufKill = computeKillBreachStats(calcAfterBuffer, breachFloor);
     realEval = {
       activeOfferCount: 0,
       verdict: 'no_offers',
@@ -1180,14 +1188,14 @@ export function analyzeKillLineAndRescue(
 
     const combinedEntries = [...entriesAfterBuffer, ...realSyntheticEntries];
     const calcAfterReal = calculateCashflow(ledger, prePeriod, combinedEntries);
-    const realStats = computeKillBreachStats(calcAfterReal, hardKillLine);
+    const realStats = computeKillBreachStats(calcAfterReal, breachFloor);
     const realMinCash = D(calcAfterReal.summary.globalMinBalance);
     const realAbsMinCash = D(calcAfterReal.summary.absoluteMinBalance);
     const realMinAvail = D(calcAfterReal.summary.globalMinAvailableBuffer);
     const realExtraCa = D(calcAfterReal.summary.checkpoints.month1CashAdvance);
     const addedCa = Decimal.max(0, realExtraCa.minus(bufExtraCa));
     const realKillDef = Decimal.max(
-      Decimal.max(0, hardKillLine.minus(realMinCash)),
+      Decimal.max(0, breachFloor.minus(realMinCash)),
       Decimal.max(0, realAbsMinCash.neg()),
     ).plus(addedCa);
     const realResShort = Decimal.max(0, realMinAvail.neg()).plus(addedCa);
@@ -1198,12 +1206,12 @@ export function analyzeKillLineAndRescue(
       realAbsMinCash.lt('-0.005');
     const stillBreachesRes = realResShort.gt('0.005');
 
-    // Detect secondary repayment backlash: original breach date is now safe, yet a later date drops below kill-line!
+    // Detect secondary repayment backlash: original breach date is now safe, yet a later date drops below breachFloor!
     let backlashDate: string | null = null;
     if (stillBreachesKill && baseKillStats.firstBreachDate && realStats.firstBreachDate) {
       const origBalNow = balanceAsOf(calcAfterReal, ledger.startingCash, baseKillStats.firstBreachDate);
       if (
-        origBalNow.gte(hardKillLine.minus('0.005')) &&
+        origBalNow.gte(breachFloor.minus('0.005')) &&
         realStats.firstBreachDate > baseKillStats.firstBreachDate
       ) {
         backlashDate = realStats.firstBreachDate;

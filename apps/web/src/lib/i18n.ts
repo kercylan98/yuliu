@@ -2866,6 +2866,33 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '한계선 기준 (기본: 당월 필수지출 차감 후 ¥0 미만)',
   ],
   '硬断流线（默认）': ['硬斷流線（預設）', 'Hard Cash-Out (Default)', '残高ゼロ線（既定）', '현금 고갈선 (기본)'],
+  '月生存斩杀线（默认）': ['月生存斬殺線（預設）', 'Monthly Survival (Default)', '月間生存限界線（既定）', '월 생존 킬라인 (기본)'],
+  '全刚性严格压测': ['全剛性嚴格壓測', 'Full Rigid Stress', '全固定・厳格テスト', '전고정 엄격 스트레스'],
+  '仅看归零线': ['僅看歸零線', 'Zero Cash Only', '残高ゼロ線のみ', '현금 0원만 보기'],
+  '斩杀线口径（按账本月生存支出自动测算，出现资金断层即触发报警）': [
+    '斬殺線口徑（按帳本月生存支出自動測算，出現資金斷層即觸發報警）',
+    'Kill-Line Basis (auto-computed monthly survival cost; alerts on real cashflow gaps)',
+    '限界線の基準（月間生存支出を自動算出・資金ショート発生時に警告）',
+    '킬라인 기준 (월 생존지출 자동 계산 · 실제 자금 공백 발생 시 경고)',
+  ],
+  '月基本生存支出（房租+生活费，断层触发）': [
+    '月基本生存支出（房租+生活費，斷層觸發）',
+    'Monthly Survival Cost (Rent + Living, cash-gap trigger)',
+    '月間基本生存支出（家賃＋生活費、ショート警告）',
+    '월 기본 생존지출 (주거+생활비, 자금공백 경고)',
+  ],
+  '月半刚性生存支出（断层触发）': [
+    '月半剛性生存支出（斷層觸發）',
+    'Half-Rigid Monthly Survival (cash-gap trigger)',
+    '月間準固定生存支出（ショート警告）',
+    '월 준고정 생존지출 (자금공백 경고)',
+  ],
+  '月全刚性支出（生存+全部月供，严格压测）': [
+    '月全剛性支出（生存+全部月供，嚴格壓測）',
+    'Full Rigid Monthly Outflow (Survival + Debt, strict)',
+    '月間全固定支出（生活費＋全返済、厳格）',
+    '월 전체 고정지출 (생존+전액 상환, 엄격)',
+  ],
   '断薪1月生存垫': ['斷薪1月生存墊', '1-Mo Survival Stress', '無収入1ヶ月生存線', '무수입 1개월 생존선'],
   '断薪1月全刚性': ['斷薪1月全剛性', '1-Mo Full Rigid Stress', '無収入1ヶ月全固定', '무수입 1개월 전고정'],
   '自定义硬底线': ['自訂硬底線', 'Custom Hard Floor', 'カスタム限界線', '사용자 지정 하한선'],
@@ -2893,6 +2920,27 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '無収入1ヶ月全固定費（生活費＋全返済）',
     '무수입 1개월 전고정 지출 (생활비+전 상환)',
   ],
+  '最紧日还可花': ['最緊日還可花', 'Lowest Free Cash', '最逼迫時の余剰', '최저 가용 현금'],
+  '最紧日还可花（加权）': [
+    '最緊日還可花（加權）',
+    'Lowest Free Cash (Weighted)',
+    '最逼迫時の余剰（加重）',
+    '최저 가용 현금 (가중)',
+  ],
+  '选中方案最紧日可花': [
+    '選中方案最緊日可花',
+    'Selected Branch Lowest Free',
+    '選択案の最逼迫余剰',
+    '선택 시나리오 최저 가용',
+  ],
+  '保守方案最紧日可花': [
+    '保守方案最緊日可花',
+    'Conservative Lowest Free',
+    '保守案の最逼迫余剰',
+    '보수 시나리오 최저 가용',
+  ],
+  '最紧日': ['最緊日', 'Tightest Day', '最逼迫日', '최저일'],
+  '断流线': ['斷流線', 'Cash-Out Floor', '残高ゼロ線', '고갈선'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -3628,6 +3676,18 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     return out[idx];
   }
 
+  // "2028-07 起所有分期月供归零（本月释放 +¥3200.00/月）"
+  if ((m = trimmed.match(/^([\d-]+)\s*起所有分期月供归零[（(]本月释放\s*\+([^）)]+)\/月[）)]$/))) {
+    const [, ym, amt] = m;
+    const out: Quad = [
+      `${ym} 起所有分期月供歸零（本月釋放 +${amt}/月）`,
+      `All installment payments drop to 0 from ${ym} (+${amt}/mo freed)`,
+      `${ym} より全分割返済が完了（月 +${amt} 解放）`,
+      `${ym}부터 모든 할부 종료 (월 +${amt} 여력 확보)`,
+    ];
+    return out[idx];
+  }
+
   // "2028-07 起所有分期月供归零"
   if ((m = trimmed.match(/^([\d-]+)\s*起所有分期月供归零$/))) {
     const [, ym] = m;
@@ -3832,8 +3892,23 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     const out: Quad = [`結清支出 ${m[1]}`, `Payoff ${m[1]}`, `完済支出 ${m[1]}`, `완납 지출 ${m[1]}`];
     return out[idx];
   }
-  if ((m = trimmed.match(/^市值突破目标\s+(.+)$/))) {
-    const out: Quad = [`市值突破目標 ${m[1]}`, `Value passes goal ${m[1]}`, `評価額が目標 ${m[1]} を突破`, `평가액 목표 ${m[1]} 돌파`];
+  if ((m = trimmed.match(/^市值突破目标\s+([^·]+)$/))) {
+    const out: Quad = [`市值突破目標 ${m[1].trim()}`, `Value passes goal ${m[1].trim()}`, `評価額が目標 ${m[1].trim()} を突破`, `평가액 목표 ${m[1].trim()} 돌파`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^·]+?)结束，月释放\s*\+([^·/]+)\/月$/))) {
+    const [, rawItems, amt] = m;
+    const sep = lang === 'en-US' || lang === 'ko-KR' ? ', ' : '、';
+    const items = rawItems
+      .split('、')
+      .map((part) => translateText(part.trim(), lang))
+      .join(sep);
+    const out: Quad = [
+      `${items}結束，月釋放 +${amt}/月`,
+      `${items} ends, freeing +${amt}/mo`,
+      `${items}終了、毎月 +${amt} 解放`,
+      `${items} 종료, 매월 +${amt} 여력 확보`,
+    ];
     return out[idx];
   }
   if ((m = trimmed.match(/^(.+?)达标$/))) {
@@ -5206,6 +5281,57 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `無収入参考：1ヶ月生存費 ${amt}（約${days}日耐性）`,
       `무수입 참고: 1개월 생존비 ${amt} (약 ${days}일 버팀)`,
     ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最紧日\s+([\d-]+)$/))) {
+    const [, dt] = m;
+    const out: Quad = [`最緊日 ${dt}`, `Tightest ${dt}`, `最逼迫 ${dt}`, `최저일 ${dt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当日账面\s+([^−-]+)\s*[−-]\s*备用金\s+([^·]+)$/))) {
+    const [, cash, res] = m;
+    const out: Quad = [
+      `當日帳面 ${cash.trim()} − 備用金 ${res.trim()}`,
+      `Cash ${cash.trim()} − Reserve ${res.trim()}`,
+      `残高 ${cash.trim()} − 予備費 ${res.trim()}`,
+      `잔액 ${cash.trim()} − 비상금 ${res.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当日账面最低\s+([^（(]+)[（(]未设备用金[）)]$/))) {
+    const [, cash] = m;
+    const out: Quad = [
+      `當日帳面最低 ${cash.trim()}（未設備用金）`,
+      `Lowest cash ${cash.trim()} (no reserve set)`,
+      `最低残高 ${cash.trim()}（予備費未設定）`,
+      `최저 잔액 ${cash.trim()} (비상금 미설정)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^断流线\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`斷流線 ${amt}`, `Cash-Out ${amt}`, `残高ゼロ ${amt}`, `고갈선 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可停工\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [`可停工 ${age}歲`, `Stop-Work ${age}`, `退職可能 ${age}歳`, `은퇴 가능 ${age}세`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^计划退休\s*(\d+)\s*岁$/))) {
+    const [, age] = m;
+    const out: Quad = [`計畫退休 ${age}歲`, `Retire @ ${age}`, `退職予定 ${age}歳`, `은퇴 계획 ${age}세`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^释放\s*\+([^·/]+)\/月$/))) {
+    const [, amt] = m;
+    const out: Quad = [`釋放 +${amt}/月`, `Relief +${amt}/mo`, `解放 +${amt}/月`, `여력 +${amt}/월`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^·]+?)还清$/))) {
+    const [, name] = m;
+    const inner = translateText(name.trim(), lang);
+    const out: Quad = [`${inner}還清`, `${inner} Paid`, `${inner}完済`, `${inner} 완납`];
     return out[idx];
   }
   if ((m = trimmed.match(/^明细\s*(\d+)\s*笔$/))) {

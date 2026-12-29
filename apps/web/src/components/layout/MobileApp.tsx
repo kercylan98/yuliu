@@ -508,7 +508,7 @@ export function MobileApp({
     [entries, monthlyViews, ledger.liquidityPool],
   );
   const mobileHitsKillLine =
-    D(summary.globalMinBalance).lt(D(mobileAutoKill.killLineAmount).minus('0.005')) ||
+    D(summary.globalMinBalance).lt(D(mobileAutoKill.breachFloor).minus('0.005')) ||
     summary.firstNegativeDate !== null;
   const firstMonthKey = prePeriod.endDate.slice(0, 7);
 
@@ -1143,11 +1143,11 @@ export function MobileApp({
             {/* Generous Dark Fintech Hero Card */}
             <div className="rounded-3xl bg-zinc-900 p-5 text-white shadow-lg dark:ring-1 dark:ring-zinc-800">
               <div className="flex items-center justify-between text-sm text-zinc-400">
-                <span>{probabilityReport.hasBranches ? '期望最低可花余额' : '最低可花余额'}</span>
+                <span>{probabilityReport.hasBranches ? '最紧日还可花（加权）' : '最紧日还可花'}</span>
                 <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-zinc-200 tabular-nums">
                   {probabilityReport.hasBranches
-                    ? `达标概率 ${probabilityReport.safeProbabilityPct}%`
-                    : summary.globalMinDate}
+                    ? `达标 ${probabilityReport.safeProbabilityPct}% · ${summary.globalMinDate}`
+                    : `最紧日 ${summary.globalMinDate}`}
                 </span>
               </div>
 
@@ -1161,10 +1161,17 @@ export function MobileApp({
                 />
               </div>
 
-              <div className="mt-1.5 text-xs text-zinc-400 tabular-nums">
-                {probabilityReport.hasBranches
-                  ? `悲观 ${fmtMoney(probabilityReport.pessimisticMinAvailableBuffer)} · 乐观 ${fmtMoney(probabilityReport.optimisticMinAvailableBuffer)}`
-                  : `账面最低 ${fmtMoney(summary.globalMinBalance)} · 备用金 ${fmtMoney(summary.reserveAmount)}`}
+              <div className="mt-1.5 space-y-0.5 text-xs text-zinc-400 tabular-nums">
+                <div>
+                  {D(summary.reserveAmount).gt(0)
+                    ? `当日账面 ${fmtMoney(summary.globalMinBalance)} − 备用金 ${fmtMoney(summary.reserveAmount)}`
+                    : `当日账面最低 ${fmtMoney(summary.globalMinBalance)}（未设备用金）`}
+                </div>
+                {probabilityReport.hasBranches && (
+                  <div>
+                    {`悲观分支 ${fmtMoney(probabilityReport.pessimisticMinAvailableBuffer)} · 乐观分支 ${fmtMoney(probabilityReport.optimisticMinAvailableBuffer)}`}
+                  </div>
+                )}
               </div>
 
               <div className="mt-5 grid grid-cols-3 gap-3 border-t border-zinc-800 pt-4 tabular-nums">

@@ -2512,16 +2512,19 @@ export function calculateCashflow(
       const currAmt = currItem ? currItem.amount : new Decimal(0);
       if (prevItem.amount.gt(currAmt)) {
         const delta = prevItem.amount.minus(currAmt);
-        released = released.plus(delta);
-        endedItems.push({
-          code,
-          name: prevItem.name,
-          amount: toExactStr(delta),
-        });
+        // Ignore sub-yuan rounding jitter (e.g. 0.004 from equal_principal / division) so bogus ¥0.00 turning points never appear
+        if (delta.gte('1')) {
+          released = released.plus(delta);
+          endedItems.push({
+            code,
+            name: prevItem.name,
+            amount: toExactStr(delta),
+          });
+        }
       }
     }
 
-    if (released.gt(0)) {
+    if (released.gte('1')) {
       cumulativeReleased = cumulativeReleased.plus(released);
       const mv = monthlyViews[m];
       turningPoints.push({
@@ -2702,6 +2705,7 @@ export function calculateCashflow(
   }
 
   // Last liability cleared
+  let debtFreePeriodIndex: number | null = null;
   const activeLiabilityStates = activeEntries
     .filter((e) => e.kind === 'liability')
     .map((e) => ({ entry: e, state: liabilityStateMap.get(e.id) }))
@@ -2715,6 +2719,8 @@ export function calculateCashflow(
       const debtFreePeriod = Math.min(horizonMonths, maxLastPaid + 1);
       const mvFree = monthlyViews[debtFreePeriod];
       if (mvFree && debtFreePeriod <= horizonMonths) {
+        debtFreePeriodIndex = debtFreePeriod;
+        const matchingTp = turningPoints.find((t) => t.periodIndex === debtFreePeriod);
         milestones.push({
           id: 'ms-debt-free',
           periodIndex: debtFreePeriod,
@@ -2722,11 +2728,40 @@ export function calculateCashflow(
           date: mvFree.startDate,
           kind: 'debt_free',
           title: '分期全清',
-          subtitle: `${mvFree.monthKey} 起所有分期月供归零`,
-          amount: mvFree.closingBalance,
+          subtitle: matchingTp
+            ? `${mvFree.monthKey} 起所有分期月供归零（本月释放 +¥${toMoney2(matchingTp.releasedAmount)}/月）`
+            : `${mvFree.monthKey} 起所有分期月供归零`,
+          amount: matchingTp ? matchingTp.releasedAmount : mvFree.closingBalance,
         });
       }
     }
+  }
+
+  // Individual installment / rigid-outflow turning-point releases (so every curve inflection is visually explained!)
+  const significantTps = turningPoints
+    .filter((tp) => tp.periodIndex !== debtFreePeriodIndex && D(tp.releasedAmount).gte('10'))
+    .sort((a, b) => D(b.releasedAmount).comparedTo(D(a.releasedAmount)))
+    .slice(0, 5)
+    .sort((a, b) => a.periodIndex - b.periodIndex);
+
+  for (const tp of significantTps) {
+    const mvTp = monthlyViews[tp.periodIndex];
+    if (!mvTp) continue;
+    const itemNames = tp.endedItems.map((i) => i.name).filter(Boolean);
+    const shortTitle =
+      itemNames.length === 1
+        ? `${itemNames[0]}还清`
+        : `释放 +¥${Math.round(D(tp.releasedAmount).toNumber()).toLocaleString()}/月`;
+    milestones.push({
+      id: `ms-tp-${tp.periodIndex}`,
+      periodIndex: tp.periodIndex,
+      monthKey: tp.monthKey,
+      date: mvTp.startDate,
+      kind: 'turning_point',
+      title: shortTitle,
+      subtitle: `${itemNames.join('、') || '刚性支出'}结束，月释放 +¥${toMoney2(tp.releasedAmount)}/月`,
+      amount: tp.releasedAmount,
+    });
   }
 
   // Financing early settlements
