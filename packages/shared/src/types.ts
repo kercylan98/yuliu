@@ -149,6 +149,25 @@ export interface RetirementProfileConfig {
   overridePreRetireReturnPct?: string | null;
 }
 
+export type DailyExpenseCategory =
+  | 'food'
+  | 'transport'
+  | 'shopping'
+  | 'entertainment'
+  | 'medical'
+  | 'other';
+
+export interface DailyExpenseItem {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Positive decimal string */
+  amount: string;
+  category: DailyExpenseCategory;
+  note: string;
+  createdAt: string;
+}
+
 export interface Ledger {
   id: string;
   userId: string;
@@ -162,6 +181,10 @@ export interface Ledger {
   unexpectedBuffer?: UnexpectedBufferConfig;
   liquidityPool?: LiquidityPoolConfig;
   retirementProfile?: RetirementProfileConfig;
+  /** Lightweight daily spending logs reconciled against the monthly living budget pool */
+  dailyExpenses?: DailyExpenseItem[];
+  /** Optional explicit monthly discretionary spending budget override (otherwise auto-linked to living/commute recurring entries) */
+  dailyBudgetMonthlyOverride?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -271,6 +294,12 @@ export interface IncomePayload {
   growthStages?: RateStage[];
   /** Unified multi-stage schedule supporting fixed amount steps, pauses, and % growth/decline */
   amountStages?: AmountStage[];
+  /** Optional monthly fluctuation ±% (e.g. '10' = ±10% monthly variance in stress/volatility band) */
+  fluctuationPct?: string | null;
+  /** Optional explicit monthly lower bound (overrides -fluctuationPct when set) */
+  fluctuationMin?: string | null;
+  /** Optional explicit monthly upper bound (overrides +fluctuationPct when set) */
+  fluctuationMax?: string | null;
   /** Informational monthly accrual (e.g. housing fund 510/mo), not counted unless withdrawal scheduled */
   monthlyAccrual?: string | null;
   /** Optional scheduled withdrawal dates/months for accrual items */
@@ -315,6 +344,12 @@ export interface RecurringPayload {
   /** Optional automatic annual inflation adjustment when no custom stages are configured */
   adjustWithInflation?: boolean;
   inflationRateAnnual?: string;
+  /** Optional monthly fluctuation ±% (e.g. '15' = ±15% monthly living spend variance) */
+  fluctuationPct?: string | null;
+  /** Optional explicit monthly lower bound */
+  fluctuationMin?: string | null;
+  /** Optional explicit monthly upper bound */
+  fluctuationMax?: string | null;
 }
 
 export interface OneoffPayload {

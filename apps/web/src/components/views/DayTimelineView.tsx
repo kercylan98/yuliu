@@ -1,13 +1,24 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, Wallet } from 'lucide-react';
 import {
   D,
   getDayView,
   type CashEvent,
+  type DailyExpenseCategory,
+  type DailyExpenseItem,
   type FullRunResponse,
 } from '@yuliu/shared';
-import { FLOW_TYPE_META, fmtDelta, fmtMoney } from '../../lib/format.js';
+import {
+  DAILY_EXPENSE_CATEGORY_LABEL,
+  DAILY_EXPENSE_CATEGORY_OPTIONS,
+  FLOW_TYPE_META,
+  fmtDelta,
+  fmtMoney,
+  getLocalTodayIso,
+  resolveDefaultCalendarDate,
+} from '../../lib/format.js';
 import { AssumedBadge } from '../common/Badges.js';
+import { parseQuickDailyExpense } from '../common/DailyBudgetBar.js';
 import { DatePicker } from '../common/DatePicker.js';
 import { Money } from '../common/Money.js';
 import { Select } from '../common/Select.js';
@@ -15,15 +26,32 @@ import { Select } from '../common/Select.js';
 interface DayTimelineViewProps {
   runData: FullRunResponse;
   selectedDate: string;
+  dailyExpenses?: DailyExpenseItem[];
+  readOnly?: boolean;
   onSelectDate: (date: string) => void;
+  onAddDailyExpense?: (item: Omit<DailyExpenseItem, 'id' | 'createdAt'>) => void;
+  onDeleteDailyExpense?: (id: string) => void;
 }
 
 export function DayTimelineView({
   runData,
   selectedDate,
+  dailyExpenses = [],
+  readOnly = false,
   onSelectDate,
+  onAddDailyExpense,
+  onDeleteDailyExpense,
 }: DayTimelineViewProps) {
   const { run, events, monthlyViews, columns } = runData;
+  const todayIso = getLocalTodayIso();
+  const clampedToday = useMemo(
+    () => resolveDefaultCalendarDate(monthlyViews, selectedDate),
+    [monthlyViews, selectedDate],
+  );
+
+  const [daySpendInput, setDaySpendInput] = useState('');
+  const [daySpendCat, setDaySpendCat] = useState<DailyExpenseCategory>('food');
+  const [dayCatTouched, setDayCatTouched] = useState(false);
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, CashEvent[]>();
@@ -34,6 +62,31 @@ export function DayTimelineView({
     }
     return map;
   }, [events]);
+
+  const dailyByDate = useMemo(() => {
+    const map = new Map<string, DailyExpenseItem[]>();
+    for (const item of dailyExpenses) {
+      const list = map.get(item.date) ?? [];
+      list.push(item);
+      map.set(item.date, list);
+    }
+    return map;
+  }, [dailyExpenses]);
+
+  const selectedDayDailyItems = useMemo(
+    () => dailyByDate.get(selectedDate) ?? [],
+    [dailyByDate, selectedDate],
+  );
+
+  const selectedDayDailyTotal = useMemo(
+    () => selectedDayDailyItems.reduce((s, it) => s.plus(D(it.amount)), D(0)),
+    [selectedDayDailyItems],
+  );
+
+  const parsedDaySpend = useMemo(
+    () => parseQuickDailyExpense(daySpendInput, daySpendCat, dayCatTouched),
+    [daySpendInput, daySpendCat, dayCatTouched],
+  );
 
   const eventDates = useMemo(
     () => Array.from(eventsByDate.keys()).sort(),
@@ -46,6 +99,16 @@ export function DayTimelineView({
     );
     return mv?.monthKey ?? monthlyViews[1]?.monthKey ?? monthlyViews[0]?.monthKey ?? 'PRE';
   });
+
+  // Keep month strip synced whenever selectedDate jumps externally (e.g. clicking Today or jumping from chart)
+  useEffect(() => {
+    const mv = monthlyViews.find(
+      (m) => selectedDate >= m.startDate && selectedDate <= m.endDate,
+    );
+    if (mv && mv.monthKey !== selectedMonth) {
+      setSelectedMonth(mv.monthKey);
+    }
+  }, [selectedDate, monthlyViews, selectedMonth]);
 
   const activePeriod =
     monthlyViews.find((m) => m.monthKey === selectedMonth) ?? monthlyViews[1] ?? monthlyViews[0];
@@ -140,6 +203,24 @@ export function DayTimelineView({
             <button
               type="button"
               onClick={() => {
+                onSelectDate(clampedToday);
+                const mv = monthlyViews.find(
+                  (m) => clampedToday >= m.startDate && clampedToday <= m.endDate,
+                );
+                if (mv) setSelectedMonth(mv.monthKey);
+              }}
+              className={`btn-press rounded-lg px-2.5 py-1.5 font-medium ${
+                selectedDate === clampedToday
+                  ? 'bg-teal-600 text-white'
+                  : 'bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25'
+              }`}
+            >
+              回到今天
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 const d = run.summary.globalMinDate;
                 onSelectDate(d);
                 const mv = monthlyViews.find((m) => d >= m.startDate && d <= m.endDate);
@@ -171,7 +252,9 @@ export function DayTimelineView({
         <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1.5">
           {daysInPeriod.map((d) => {
             const evs = eventsByDate.get(d) ?? [];
+            const dayLogs = dailyByDate.get(d) ?? [];
             const isSelected = d === selectedDate;
+            const isToday = d === todayIso;
             const hasPayday = evs.some((e) => e.tags.includes('payday'));
             const hasFinancing = evs.some((e) => e.flowType === 'financing_inflow');
             const hasOneoff = evs.some((e) => e.tags.includes('oneoff'));
@@ -183,16 +266,29 @@ export function DayTimelineView({
                 key={d}
                 type="button"
                 onClick={() => onSelectDate(d)}
-                className={`btn-press flex w-[50px] shrink-0 flex-col items-center rounded-xl px-2 py-2 text-xs ${
+                className={`btn-press relative flex w-[50px] shrink-0 flex-col items-center rounded-xl px-2 py-2 text-xs ${
                   isSelected
                     ? 'bg-zinc-900 text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-900'
-                    : isGlobalMin
-                      ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100/70 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30 dark:hover:bg-rose-500/25'
-                      : evs.length > 0
-                        ? 'bg-zinc-100/75 text-zinc-800 hover:bg-zinc-200/75 dark:bg-zinc-800/80 dark:text-zinc-200 dark:hover:bg-zinc-700/80'
-                        : 'text-zinc-400 hover:bg-zinc-100/60 hover:text-zinc-700 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-200'
+                    : isToday
+                      ? 'bg-teal-50 text-teal-900 ring-1 ring-inset ring-teal-400/75 hover:bg-teal-100/75 dark:bg-teal-500/15 dark:text-teal-200 dark:ring-teal-400/45'
+                      : isGlobalMin
+                        ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100/70 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30 dark:hover:bg-rose-500/25'
+                        : evs.length > 0 || dayLogs.length > 0
+                          ? 'bg-zinc-100/75 text-zinc-800 hover:bg-zinc-200/75 dark:bg-zinc-800/80 dark:text-zinc-200 dark:hover:bg-zinc-700/80'
+                          : 'text-zinc-400 hover:bg-zinc-100/60 hover:text-zinc-700 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-200'
                 }`}
               >
+                {isToday && (
+                  <span
+                    className={`absolute top-1 right-1 rounded px-1 text-[8px] leading-tight font-bold ${
+                      isSelected
+                        ? 'bg-teal-400 text-zinc-950'
+                        : 'bg-teal-600 text-white dark:bg-teal-400 dark:text-zinc-950'
+                    }`}
+                  >
+                    今
+                  </span>
+                )}
                 <span className="text-[10px] opacity-60">{`${Number(d.slice(5, 7))}月`}</span>
                 <span className="mt-0.5 text-sm font-semibold tabular-nums">{d.slice(8)}</span>
                 <div className="mt-1 flex h-2 items-center gap-0.5">
@@ -200,6 +296,7 @@ export function DayTimelineView({
                   {hasFinancing && <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />}
                   {hasRepay && <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />}
                   {hasOneoff && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
+                  {dayLogs.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />}
                 </div>
               </button>
             );
@@ -211,7 +308,14 @@ export function DayTimelineView({
         <section className="surface-card rounded-2xl p-5 lg:col-span-8">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
             <div>
-              <div className="text-xs text-zinc-400">{monthlyViews[dayView.periodIndex]?.label}</div>
+              <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                <span>{monthlyViews[dayView.periodIndex]?.label}</span>
+                {dayView.date === todayIso && (
+                  <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
+                    今天
+                  </span>
+                )}
+              </div>
               <h3 className="mt-0.5 text-xl font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
                 {dayView.date}
               </h3>
@@ -276,6 +380,114 @@ export function DayTimelineView({
               })
             )}
           </div>
+
+          {/* Selected Date's Daily Spending Logs + Quick-Log Inline Form */}
+          {(selectedDayDailyItems.length > 0 || (!readOnly && onAddDailyExpense)) && (
+            <div className="mt-4 space-y-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800/80">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-200">
+                  <Wallet className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                  <span>当日日常花销</span>
+                </span>
+                <span className="text-[11px] text-zinc-400 tabular-nums">
+                  {selectedDayDailyItems.length > 0
+                    ? `共 ${selectedDayDailyItems.length} 笔 · 合计 -${fmtMoney(selectedDayDailyTotal.toFixed(2))}（归入月度生活费预算）`
+                    : '归入当月生活费预算池，预算内不重复扣款'}
+                </span>
+              </div>
+
+              {selectedDayDailyItems.length > 0 && (
+                <div className="divide-y divide-zinc-100 rounded-xl bg-zinc-50/80 px-3 dark:divide-zinc-800/80 dark:bg-zinc-900/60">
+                  {selectedDayDailyItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 py-2 text-xs tabular-nums"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                          {DAILY_EXPENSE_CATEGORY_LABEL[item.category]}
+                        </span>
+                        <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">
+                          {item.note || DAILY_EXPENSE_CATEGORY_LABEL[item.category]}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                          {`-${fmtMoney(item.amount)}`}
+                        </span>
+                        {!readOnly && onDeleteDailyExpense && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteDailyExpense(item.id)}
+                            title="删除"
+                            className="btn-icon rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {!readOnly && onAddDailyExpense && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!parsedDaySpend) return;
+                    onAddDailyExpense({
+                      date: selectedDate,
+                      amount: parsedDaySpend.amount,
+                      category: parsedDaySpend.category,
+                      note: parsedDaySpend.note || DAILY_EXPENSE_CATEGORY_LABEL[parsedDaySpend.category],
+                    });
+                    setDaySpendInput('');
+                    setDayCatTouched(false);
+                  }}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={daySpendInput}
+                    onChange={(e) => setDaySpendInput(e.target.value)}
+                    placeholder="记当日花销，如：午饭 38"
+                    className="h-8 min-w-[160px] flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                  />
+                  <div className="flex flex-wrap items-center gap-1">
+                    {DAILY_EXPENSE_CATEGORY_OPTIONS.map((opt) => {
+                      const active = (parsedDaySpend?.category ?? daySpendCat) === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => {
+                            setDaySpendCat(opt.value);
+                            setDayCatTouched(true);
+                          }}
+                          className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                            active
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'bg-zinc-100 text-zinc-500 hover:text-zinc-800 dark:bg-zinc-800 dark:text-zinc-400'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!parsedDaySpend}
+                    className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>记当日花销</span>
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
         </section>
 
         <section className="surface-card rounded-2xl p-4 lg:col-span-4">

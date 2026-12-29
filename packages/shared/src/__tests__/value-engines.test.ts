@@ -7,6 +7,7 @@ import {
   calculateCashflow,
   calculateProbabilityBranches,
   computeAutoKillLine,
+  computeMonthlyDailyBudgetSummary,
   createSeedBundle,
   evaluateCheckInImpact,
   evaluateDecisionSandbox,
@@ -545,5 +546,130 @@ describe('Killer Value Engines (Decisions, Monte Carlo Stress, Quick Parse, CSV 
     expect(comboReport.realEval.earlySettlementRoute).not.toBeNull();
     expect(D(comboReport.realEval.earlySettlementRoute!.interestSaved).gt(0)).toBe(true);
     expect(comboReport.overlaySeries.length).toBe(seed.ledger.horizonMonths + 1);
+  });
+
+  it('reconciles daily expenses inside the monthly living budget pool with zero double-counting and spills exact overspend into future cashflow', () => {
+    const seed = createSeedBundle('seed-daily-budget', 'u1');
+    const cleanLedger = {
+      ...seed.ledger,
+      cashAdvanceConfig: { ...seed.ledger.cashAdvanceConfig, enabled: false },
+    };
+    const baseCalc = calculateCashflow(cleanLedger, seed.prePeriod, seed.entries);
+
+    // Seed has monthly living expense = 1400 in 2027-01 (Period 1: 2027-01-05 .. 2027-01-31).
+    // 1. Logging 500 of daily spending inside 2027-01 MUST NOT reduce cashflow at all!
+    const withinBudgetLedger = {
+      ...cleanLedger,
+      dailyExpenses: [
+        {
+          id: 'd1',
+          date: '2027-01-10',
+          amount: '120',
+          category: 'food' as const,
+          note: '聚餐',
+          createdAt: '2027-01-10T12:00:00Z',
+        },
+        {
+          id: 'd2',
+          date: '2027-01-15',
+          amount: '380',
+          category: 'shopping' as const,
+          note: '日用品',
+          createdAt: '2027-01-15T12:00:00Z',
+        },
+      ],
+    };
+    const summaryWithin = computeMonthlyDailyBudgetSummary(
+      withinBudgetLedger,
+      seed.entries,
+      '2027-01',
+      '2027-01-15',
+    );
+    expect(summaryWithin.budgetMonthly).toBe('1400.00');
+    expect(summaryWithin.spentThisMonth).toBe('500.00');
+    expect(summaryWithin.remaining).toBe('900.00');
+    expect(summaryWithin.overspend).toBe('0.00');
+    expect(summaryWithin.todaySpent).toBe('380.00');
+
+    const calcWithin = calculateCashflow(withinBudgetLedger, seed.prePeriod, seed.entries);
+    expect(calcWithin.identityCheck.passed).toBe(true);
+    expect(calcWithin.summary.globalMinAvailableBuffer).toBe(
+      baseCalc.summary.globalMinAvailableBuffer,
+    );
+    expect(calcWithin.summary.finalBalance).toBe(baseCalc.summary.finalBalance);
+    expect(calcWithin.events.some((e) => e.entryCode === 'daily_overspend')).toBe(false);
+
+    // 2. Logging 2000 total in 2027-01 exceeds the 1400 living budget by EXACTLY 600 -> emits ONE 600 overspend event!
+    const overBudgetLedger = {
+      ...cleanLedger,
+      dailyExpenses: [
+        ...withinBudgetLedger.dailyExpenses,
+        {
+          id: 'd3',
+          date: '2027-01-20',
+          amount: '1500',
+          category: 'entertainment' as const,
+          note: '周末聚会超支',
+          createdAt: '2027-01-20T18:00:00Z',
+        },
+      ],
+    };
+    const summaryOver = computeMonthlyDailyBudgetSummary(
+      overBudgetLedger,
+      seed.entries,
+      '2027-01',
+      '2027-01-20',
+    );
+    expect(summaryOver.spentThisMonth).toBe('2000.00');
+    expect(summaryOver.overspend).toBe('600.00');
+
+    const calcOver = calculateCashflow(overBudgetLedger, seed.prePeriod, seed.entries);
+    expect(calcOver.identityCheck.passed).toBe(true);
+    const overspendEvents = calcOver.events.filter((e) => e.entryCode === 'daily_overspend');
+    expect(overspendEvents).toHaveLength(1);
+    expect(D(overspendEvents[0].signedCashDelta).toNumber()).toBeCloseTo(-600, 2);
+    expect(
+      D(baseCalc.summary.finalBalance).minus(D(calcOver.summary.finalBalance)).toNumber(),
+    ).toBeCloseTo(600, 2);
+    expect(
+      D(baseCalc.summary.globalMinAvailableBuffer)
+        .minus(D(calcOver.summary.globalMinAvailableBuffer))
+        .toNumber(),
+    ).toBeCloseTo(600, 2);
+  });
+
+  it('propagates income and recurring expense fluctuation bounds directly into Monte Carlo cash volatility bands even with zero investments', () => {
+    const seed = createSeedBundle('seed-fluct', 'u1');
+    const noInvestEntries = seed.entries.filter((e) => e.kind !== 'investment');
+
+    // Baseline with 0 fluctuation and 0 investments has flat cash band (p90Cash === p10Cash)
+    const flatReport = runMonteCarloAndStressTest(seed.ledger, seed.prePeriod, noInvestEntries, {
+      simulations: 300,
+    });
+    expect(flatReport.monteCarlo.hasInvestments).toBe(false);
+    expect(flatReport.monteCarlo.hasCashFluctuation).toBe(false);
+    const flatEnd = flatReport.monteCarlo.series[flatReport.monteCarlo.series.length - 1];
+    expect(D(flatEnd.p90Cash ?? '0').minus(D(flatEnd.p10Cash ?? '0')).abs().toNumber()).toBeCloseTo(0, 1);
+
+    // Add ±15% monthly fluctuation on salary -> hasCashFluctuation = true and p90Cash > p50Cash > p10Cash
+    const fluctEntries = noInvestEntries.map((e) =>
+      e.kind === 'income'
+        ? {
+            ...e,
+            payload: {
+              ...(e.payload as unknown as Record<string, unknown>),
+              fluctuationPct: '15',
+            } as unknown as typeof e.payload,
+          }
+        : e,
+    );
+    const fluctReport = runMonteCarloAndStressTest(seed.ledger, seed.prePeriod, fluctEntries, {
+      simulations: 300,
+    });
+    expect(fluctReport.monteCarlo.hasCashFluctuation).toBe(true);
+    const fluctEnd = fluctReport.monteCarlo.series[fluctReport.monteCarlo.series.length - 1];
+    expect(D(fluctEnd.p90Cash ?? '0').gt(D(fluctEnd.p50Cash ?? '0'))).toBe(true);
+    expect(D(fluctEnd.p50Cash ?? '0').gt(D(fluctEnd.p10Cash ?? '0'))).toBe(true);
+    expect(D(fluctEnd.p90Cash ?? '0').minus(D(fluctEnd.p10Cash ?? '0')).gt(1000)).toBe(true);
   });
 });

@@ -634,6 +634,10 @@ export interface MonteCarloPoint {
   p90NetWorth: number;
   bandOuter: [number, number]; // [p10, p90]
   bandInner: [number, number]; // [p25, p75]
+  p10Cash: number;
+  p50Cash: number;
+  p90Cash: number;
+  cashBandOuter: [number, number];
 }
 
 export interface EmergencyShockTier {
@@ -661,6 +665,7 @@ export interface StressCheckupReport {
   }>;
   monteCarlo: {
     hasInvestments: boolean;
+    hasCashFluctuation?: boolean;
     simulations: number;
     annualVolatilityPct: number;
     goalAmount: string | null;
@@ -844,40 +849,105 @@ export function runMonteCarloAndStressTest(
     }
   }
 
+  // Compute per-month cashflow fluctuation bounds from active income & recurring entries!
+  let monthlyCashHalfRange = 0;
+  for (const e of baseEntries) {
+    if (!e.isActive) continue;
+    if (e.kind === 'income') {
+      const p = e.payload as IncomePayload;
+      if (p.frequency === 'once') continue;
+      const baseAmt = D(p.amount || '0').toNumber();
+      if (baseAmt <= 0) continue;
+      const freqFactor = p.frequency === 'yearly' ? 1 / 12 : p.frequency === 'quarterly' ? 1 / 3 : 1;
+      const pct = Number(p.fluctuationPct || '0');
+      const hasMinMax =
+        (p.fluctuationMin !== null && p.fluctuationMin !== undefined && p.fluctuationMin !== '') ||
+        (p.fluctuationMax !== null && p.fluctuationMax !== undefined && p.fluctuationMax !== '');
+      if (hasMinMax) {
+        const lo = p.fluctuationMin ? Number(p.fluctuationMin) : baseAmt;
+        const hi = p.fluctuationMax ? Number(p.fluctuationMax) : baseAmt;
+        const half = Math.abs(hi - lo) / 2;
+        monthlyCashHalfRange += half * freqFactor;
+      } else if (pct > 0) {
+        monthlyCashHalfRange += baseAmt * (Math.min(80, pct) / 100) * freqFactor;
+      }
+    } else if (e.kind === 'recurring') {
+      const p = e.payload as RecurringPayload;
+      const baseAmt = getEffectiveRecurringAmount(p).toNumber();
+      if (baseAmt <= 0) continue;
+      const freqFactor = p.frequency === 'yearly' ? 1 / 12 : p.frequency === 'quarterly' ? 1 / 3 : 1;
+      const pct = Number(p.fluctuationPct || '0');
+      const hasMinMax =
+        (p.fluctuationMin !== null && p.fluctuationMin !== undefined && p.fluctuationMin !== '') ||
+        (p.fluctuationMax !== null && p.fluctuationMax !== undefined && p.fluctuationMax !== '');
+      if (hasMinMax) {
+        const lo = p.fluctuationMin ? Number(p.fluctuationMin) : baseAmt;
+        const hi = p.fluctuationMax ? Number(p.fluctuationMax) : baseAmt;
+        const half = Math.abs(hi - lo) / 2;
+        monthlyCashHalfRange += half * freqFactor;
+      } else if (pct > 0) {
+        monthlyCashHalfRange += baseAmt * (Math.min(80, pct) / 100) * freqFactor;
+      }
+    }
+  }
+  const hasCashFluctuation = monthlyCashHalfRange > 1;
+  // Treat user's ±fluctuation range as ~90% monthly envelope (sigma ≈ halfRange / 1.645)
+  const monthlyCashSigma = monthlyCashHalfRange / 1.645;
+
   const initInvBalance = baseInvArr[0] ?? 0;
-  // Store net worth matrix [period][simIdx]
+  // Store net worth & cash matrices [period][simIdx]
   const nwByPeriod: number[][] = Array.from({ length: periods }, () => new Array<number>(simulations));
+  const cashByPeriod: number[][] = Array.from({ length: periods }, () => new Array<number>(simulations));
   let goalHits = 0;
 
-  if (hasInvestments) {
+  if (hasInvestments || hasCashFluctuation) {
     const rand = mulberry32(20261225);
     for (let s = 0; s < simulations; s++) {
       let port = initInvBalance;
+      let cumCashDelta = 0;
       let hitGoal = goalNum !== null && port >= goalNum;
+      cashByPeriod[0][s] = baseCashArr[0];
       nwByPeriod[0][s] = baseCashArr[0] + port - baseDebtArr[0];
       for (let m = 1; m < periods; m++) {
-        const z = boxMullerNormal(rand);
-        const growth = Math.exp(drift + volStep * z);
-        port = Math.max(0, port * growth + invNetFlowByPeriod[m]);
-        if (goalNum !== null && port >= goalNum) hitGoal = true;
-        nwByPeriod[m][s] = baseCashArr[m] + port - baseDebtArr[m];
+        if (hasInvestments) {
+          const z = boxMullerNormal(rand);
+          const growth = Math.exp(drift + volStep * z);
+          port = Math.max(0, port * growth + invNetFlowByPeriod[m]);
+          if (goalNum !== null && port >= goalNum) hitGoal = true;
+        }
+        if (hasCashFluctuation) {
+          const zc = boxMullerNormal(rand);
+          const stepDelta = Math.max(
+            -monthlyCashHalfRange * 1.15,
+            Math.min(monthlyCashHalfRange * 1.15, monthlyCashSigma * zc),
+          );
+          cumCashDelta += stepDelta;
+        }
+        const simCash = baseCashArr[m] + cumCashDelta;
+        cashByPeriod[m][s] = simCash;
+        nwByPeriod[m][s] = simCash + port - baseDebtArr[m];
       }
       if (hitGoal) goalHits += 1;
     }
   } else {
     for (let m = 0; m < periods; m++) {
       const nw = baseCashArr[m] - baseDebtArr[m];
+      cashByPeriod[m].fill(baseCashArr[m]);
       nwByPeriod[m].fill(nw);
     }
   }
 
   const mcSeries: MonteCarloPoint[] = baseCalc.monthlyViews.map((mv, m) => {
     const arr = [...nwByPeriod[m]].sort((a, b) => a - b);
+    const cArr = [...cashByPeriod[m]].sort((a, b) => a - b);
     const p10 = Math.round(percentile(arr, 0.1) * 100) / 100;
     const p25 = Math.round(percentile(arr, 0.25) * 100) / 100;
     const p50 = Math.round(percentile(arr, 0.5) * 100) / 100;
     const p75 = Math.round(percentile(arr, 0.75) * 100) / 100;
     const p90 = Math.round(percentile(arr, 0.9) * 100) / 100;
+    const cp10 = Math.round(percentile(cArr, 0.1) * 100) / 100;
+    const cp50 = Math.round(percentile(cArr, 0.5) * 100) / 100;
+    const cp90 = Math.round(percentile(cArr, 0.9) * 100) / 100;
     return {
       periodIndex: mv.periodIndex,
       monthKey: mv.monthKey,
@@ -889,6 +959,10 @@ export function runMonteCarloAndStressTest(
       p90NetWorth: p90,
       bandOuter: [p10, p90],
       bandInner: [p25, p75],
+      p10Cash: cp10,
+      p50Cash: cp50,
+      p90Cash: cp90,
+      cashBandOuter: [cp10, cp90],
     };
   });
 
@@ -941,6 +1015,7 @@ export function runMonteCarloAndStressTest(
     weakestMonths,
     monteCarlo: {
       hasInvestments,
+      hasCashFluctuation,
       simulations,
       annualVolatilityPct,
       goalAmount: goalAmountStr,

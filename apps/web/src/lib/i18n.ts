@@ -2659,6 +2659,111 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '定投 / 养老': ['定投 / 養老', 'DCA / Pension', '積立・年金', '적립·연금'],
   '固定月供': ['固定月供', 'Fixed Payment', '固定返済額', '고정 월납'],
   '费率计息': ['費率計息', 'Rate Quoted', '料率計算', '요율 계산'],
+  '0% 免息': ['0% 免息', '0% APR', '無利息 0%', '무이자 0%'],
+  '转为 APR 计息': ['轉為 APR 計息', 'Convert to APR', 'APR計算へ変換', 'APR로 전환'],
+  '计息依据：0% 免息分摊': [
+    '計息依據：0% 免息分攤',
+    'Basis: 0% Interest-Free Split',
+    '算出根拠：無利息 0% 均等割',
+    '산출 기준: 0% 무이자 분할',
+  ],
+  '月度波动范围（选填）': [
+    '月度波動範圍（選填）',
+    'Monthly Fluctuation Range (Opt.)',
+    '月次変動幅（任意）',
+    '월별 변동 범위 (선택)',
+  ],
+  '固定无波动': ['固定無波動', 'Fixed (0%)', '固定（変動なし）', '고정 (변동 없음)'],
+  '或自定义最低额': ['或自訂最低額', 'Or Custom Min', 'または下限額', '또는 최소 금액'],
+  '自定义最高额': ['自訂最高額', 'Custom Max', '上限額', '최대 금액'],
+  '最低': ['最低', 'Min', '下限', '최소'],
+  '最高': ['最高', 'Max', '上限', '최대'],
+  '工资绩效/提成或浮动开支可设区间，自动接入主图「抗压」波动模拟': [
+    '薪資績效/抽成或浮動開支可設區間，自動接入主圖「抗壓」波動模擬',
+    'Set a range for variable pay or spending — feeds directly into the chart’s Stress volatility band.',
+    '歩合給や変動費の幅を設定すると、メイングラフの「耐性」変動帯に自動反映されます。',
+    '성과급·변동 지출 범위를 설정하면 메인 차트의 스트레스 변동성 대역에 자동 반영됩니다.',
+  ],
+  '本月日常预算': ['本月日常預算', 'Monthly Daily Budget', '今月の日常予算', '이번 달 일상 예산'],
+  '未设生活费预算 · 记账直接计入流水': [
+    '未設生活費預算 · 記帳直接計入流水',
+    'No living budget set — logs deduct directly from cashflow',
+    '生活費予算なし・記録はそのまま収支に反映',
+    '생활비 예산 미설정 · 기록 즉시 현금흐름에 반영',
+  ],
+  '自定义本月日常预算上限': [
+    '自訂本月日常預算上限',
+    'Customize monthly daily budget cap',
+    '今月の日常予算上限をカスタマイズ',
+    '이번 달 일상 예산 한도 설정',
+  ],
+  '恢复按账本生活费': [
+    '恢復按帳本生活費',
+    'Reset to Ledger Living Budget',
+    '帳簿の生活費予算に戻す',
+    '장부 생활비 예산으로 복원',
+  ],
+  '记一笔花销，如：午饭 38 或 25': [
+    '記一筆花銷，如：午飯 38 或 25',
+    'Quick log, e.g. Lunch 18 or 25',
+    'クイック記録（例：ランチ 1200）',
+    '간편 기록 (예: 점심 12000)',
+  ],
+  '消费日期': ['消費日期', 'Spend Date', '支出日', '지출 날짜'],
+  '记消费': ['記消費', 'Log Spend', '支出を記録', '지출 기록'],
+  '预算内不重复扣减未来余额；超出预算时自动计入现金流曲线': [
+    '預算內不重複扣減未來餘額；超出預算時自動計入現金流曲線',
+    'In-budget logs never double-count; overspend spills automatically into your forecast curve.',
+    '予算内なら二重計上せず、超過分のみ将来の残高グラフへ自動反映されます。',
+    '예산 내 지출은 중복 차감되지 않으며, 초과분만 미래 잔액 곡선에 자동 반영됩니다.',
+  ],
+  '餐饮': ['餐飲', 'Dining', '食費', '식비'],
+  '交通': ['交通', 'Transit', '交通', '교통'],
+  '购物': ['購物', 'Shopping', '買物', '쇼핑'],
+  '娱乐': ['娛樂', 'Leisure', '娯楽', '여가'],
+  '医疗': ['醫療', 'Medical', '医療', '의료'],
+  '其他': ['其他', 'Other', 'その他', '기타'],
+  '回到今天': ['回到今天', 'Today', '今日へ戻る', '오늘로'],
+  '今天': ['今天', 'Today', '今日', '오늘'],
+  '今': ['今', 'T', '今', '오늘'],
+  '当日日常花销': ['當日日常花銷', 'Daily Spending Logs', '当日の日常支出', '당일 일상 지출'],
+  '归入当月生活费预算池，预算内不重复扣款': [
+    '歸入當月生活費預算池，預算內不重複扣款',
+    'Reconciles against monthly living budget — zero double-counting.',
+    '今月の生活費予算に集計（予算内は二重計上なし）',
+    '이번 달 생활비 예산에 합산 (예산 내 중복 차감 없음)',
+  ],
+  '归入本月生活费预算': [
+    '歸入本月生活費預算',
+    'Counts toward monthly living budget',
+    '今月の生活費予算に集計',
+    '이번 달 생활비 예산에 합산',
+  ],
+  '当日无固定收支变动': [
+    '當日無固定收支變動',
+    'No scheduled cashflow events on this date',
+    'この日の固定収支イベントはありません',
+    '이 날짜에 예정된 고정 현금흐름이 없습니다',
+  ],
+  '记当日花销，如：午饭 38': [
+    '記當日花銷，如：午飯 38',
+    'Log spend for this day, e.g. Lunch 18',
+    'この日の支出を記録（例：ランチ 1200）',
+    '이날 지출 기록 (예: 점심 12000)',
+  ],
+  '记当日花销': ['記當日花銷', 'Add Spend', '支出追加', '지출 추가'],
+  '选择日期': ['選擇日期', 'Pick Date', '日付を選択', '날짜 선택'],
+  '抗压 · 含浮动': ['抗壓 · 含浮動', 'Stress · Var.', '耐性・変動込', '압력 · 변동'],
+  '抗压·浮动': ['抗壓·浮動', 'Stress·Var', '耐性·変動', '압력·변동'],
+  '直接在主图叠加 500 次蒙特卡洛 P10–P90 随机波动区间（含收入/支出月度波动与投资波动）': [
+    '直接在主圖疊加 500 次蒙特卡洛 P10–P90 隨機波動區間（含收入/支出月度波動與投資波動）',
+    'Overlays a 500-run Monte Carlo P10–P90 band (including income/expense & market volatility).',
+    'メイングラフに500回モンテカルロP10–P90変動帯（収入・支出および投資変動）を重ねます。',
+    '메인 차트에 500회 몬테카를로 P10–P90 변동성 구간(수입·지출 및 투자 변동 포함)을 표시합니다.',
+  ],
+  '已计入曲线': ['已計入曲線', 'Applied to Curve', 'グラフ反映済', '곡선 반영됨'],
+  '日常消费核销': ['日常消費核銷', 'Daily Overspend', '日常支出超過', '일상 지출 초과'],
+  '日常消费超支': ['日常消費超支', 'Daily Overspend', '日常支出超過', '일상 지출 초과'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -4810,6 +4915,225 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `Day ${day} · ${amt}/mo`,
       `毎月${day}日 ${amt}`,
       `매월 ${day}일 ${amt}`,
+    ];
+    return out[idx];
+  }
+  // Monthly fluctuation, daily budget pool, and transparent financing rate basis patterns
+  if ((m = trimmed.match(/^浮动\s+±([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`浮動 ±${pct}%`, `Var ±${pct}%`, `変動 ±${pct}%`, `변동 ±${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^浮动\s+([^·]+)$/))) {
+    const [, range] = m;
+    const out: Quad = [`浮動 ${range}`, `Range ${range}`, `変動 ${range}`, `변동 ${range}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^预计波动区间\s+([^·]+)$/))) {
+    const [, range] = m;
+    const out: Quad = [
+      `預計波動區間 ${range}`,
+      `Est. range ${range}`,
+      `想定変動幅 ${range}`,
+      `예상 변동 범위 ${range}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^自动联动主图「抗压」带$/))) {
+    const out: Quad = [
+      '自動聯動主圖「抗壓」帶',
+      'Auto-linked to Stress band',
+      '「耐性」帯へ自動連動',
+      '「압력」 변동대 자동 연동',
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^今日已花\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`今日已花 ${amt}`, `Today ${amt}`, `本日 ${amt}`, `오늘 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已花\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`已花 ${amt}`, `Spent ${amt}`, `支出 ${amt}`, `지출 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^还剩\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`還剩 ${amt}`, `Left ${amt}`, `残り ${amt}`, `잔액 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^日均还能花\s+([^·]+)\/天$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `日均還能花 ${amt}/天`,
+      `${amt}/day left`,
+      `1日あたり ${amt}`,
+      `일평균 ${amt}/일 가능`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已超支\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`已超支 ${amt}`, `Over by ${amt}`, `${amt} 超過`, `${amt} 초과`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^明细\s*(\d+)\s*笔$/))) {
+    const [, n] = m;
+    const out: Quad = [`明細 ${n}筆`, `${n} log(s)`, `履歴 ${n}件`, `내역 ${n}건`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^剩余\s*(\d+)\s*天$/))) {
+    const [, n] = m;
+    const out: Quad = [`剩餘 ${n} 天`, `${n}d left`, `残り ${n}日`, `${n}일 남음`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^合计\s*(-[^·（(]+)[（(]归入月度生活费预算[）)]$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `合計 ${amt}（歸入月度生活費預算）`,
+      `Total ${amt} (in monthly living pool)`,
+      `合計 ${amt}（今月の生活費予算に集計）`,
+      `합계 ${amt} (월 생활비 예산 합산)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^费率折算\s+APR\s+~([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `費率折算 APR ~${pct}%`,
+      `Eff. APR ~${pct}%`,
+      `実質APR 約${pct}%`,
+      `환산 APR ~${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^费率折算约\s+([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `費率折算約 ${pct}%`,
+      `Rate ~${pct}% APR`,
+      `実質約 ${pct}%`,
+      `요율 환산 ~${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^覆写折算约\s+([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `覆寫折算約 ${pct}%`,
+      `Override ~${pct}% APR`,
+      `上書換算 約${pct}%`,
+      `고정납 환산 ~${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^固定月供\s*\(~([\d.]+)%\)$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `固定月供 (~${pct}%)`,
+      `Fixed Pmt (~${pct}% APR)`,
+      `固定返済 (約${pct}%)`,
+      `고정 월납 (~${pct}%)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^计息依据：每元费率\s+([\d.]+)$/))) {
+    const [, r] = m;
+    const out: Quad = [
+      `計息依據：每元費率 ${r}`,
+      `Basis: Per-unit rate ${r}`,
+      `根拠：単価料率 ${r}`,
+      `기준: 단위 요율 ${r}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^折算实际年化\s+([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `折算實際年化 ${pct}%`,
+      `Eff. IRR ${pct}% APR`,
+      `実質年率 ${pct}%`,
+      `실질 연율 ${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^折算年化约\s+([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `折算年化約 ${pct}%`,
+      `Eff. ~${pct}% APR`,
+      `実質年率 約${pct}%`,
+      `환산 연율 ~${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^计息依据：固定月供覆写$/))) {
+    const out: Quad = [
+      '計息依據：固定月供覆寫',
+      'Basis: Fixed Monthly Override',
+      '根拠：固定返済額の上書き',
+      '기준: 고정 월납 직접 입력',
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^计息依据：年化利率\s+([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `計息依據：年化利率 ${pct}%`,
+      `Basis: ${pct}% APR`,
+      `根拠：年率 ${pct}%`,
+      `기준: 연율 ${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^日常消费超支核销（已记\s+([^/]+)\s*\/\s*预算\s+([^）]+)）$/))) {
+    const [, spent, bud] = m;
+    const out: Quad = [
+      `日常消費超支核銷（已記 ${spent} / 預算 ${bud}）`,
+      `Daily Overspend Reconciliation (Spent ${spent} / Budget ${bud})`,
+      `日常支出の予算超過精算（支出 ${spent} / 予算 ${bud}）`,
+      `일상 지출 초과 정산 (지출 ${spent} / 예산 ${bud})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^日常消费超支核销（已记\s+([^）]+)）$/))) {
+    const [, spent] = m;
+    const out: Quad = [
+      `日常消費超支核銷（已記 ${spent}）`,
+      `Daily Overspend Reconciliation (${spent})`,
+      `日常支出の超過精算（${spent}）`,
+      `일상 지출 초과 정산 (${spent})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^日常随手记消费（共\s*(\d+)\s*笔）$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `日常隨手記消費（共 ${n} 筆）`,
+      `Daily Quick-Log Spend (${n} item(s))`,
+      `日常クイック支出（計 ${n}件）`,
+      `일상 간편 지출 (총 ${n}건)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^本月共记\s*(\d+)\s*笔日常消费$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `本月共記 ${n} 筆日常消費`,
+      `${n} daily expense(s) logged this month`,
+      `今月 ${n}件の日常支出を記録`,
+      `이번 달 일상 지출 ${n}건 기록`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^过渡期实记\s*(\d+)\s*笔消费，超出过渡预算\s+([^·]+)$/))) {
+    const [, n, ov] = m;
+    const out: Quad = [
+      `過渡期實記 ${n} 筆消費，超出過渡預算 ${ov}`,
+      `${n} pre-period spend(s) logged, ${ov} over pre-period budget`,
+      `移行期に ${n}件記録、移行予算を ${ov} 超過`,
+      `전환기 ${n}건 기록, 전환 예산 ${ov} 초과`,
     ];
     return out[idx];
   }

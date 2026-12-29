@@ -1,12 +1,71 @@
 import {
   D,
+  type DailyExpenseCategory,
   type EntryKind,
   type FlowType,
   type IncomePayload,
+  type MonthlyView,
   type OneoffPayload,
   type RecurringPayload,
 } from '@yuliu/shared';
 import type { LangMode } from './i18n.js';
+
+export const DAILY_EXPENSE_CATEGORY_OPTIONS: Array<{
+  value: DailyExpenseCategory;
+  label: string;
+}> = [
+  { value: 'food', label: '餐饮' },
+  { value: 'transport', label: '交通' },
+  { value: 'shopping', label: '购物' },
+  { value: 'entertainment', label: '娱乐' },
+  { value: 'medical', label: '医疗' },
+  { value: 'other', label: '其他' },
+];
+
+export const DAILY_EXPENSE_CATEGORY_LABEL: Record<DailyExpenseCategory, string> =
+  Object.fromEntries(DAILY_EXPENSE_CATEGORY_OPTIONS.map((o) => [o.value, o.label])) as Record<
+    DailyExpenseCategory,
+    string
+  >;
+
+export function getLocalTodayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function resolveDefaultCalendarDate(
+  monthlyViews: MonthlyView[],
+  fallbackDate: string,
+): string {
+  const today = getLocalTodayIso();
+  if (!monthlyViews || monthlyViews.length === 0) return today || fallbackDate;
+  const firstDate = monthlyViews[0].startDate;
+  const lastDate = monthlyViews[monthlyViews.length - 1].endDate;
+  if (today < firstDate) return firstDate;
+  if (today > lastDate) return lastDate;
+  return today;
+}
+
+export function formatFluctuationSummary(
+  fluctuationPct?: string | null,
+  fluctuationMin?: string | null,
+  fluctuationMax?: string | null,
+): string | null {
+  if (fluctuationMin && fluctuationMax) {
+    const lo = D(fluctuationMin);
+    const hi = D(fluctuationMax);
+    if (hi.gt(lo) && lo.gte(0)) {
+      return `浮动 ${fmtCompactMoney(lo.toFixed(2))}–${fmtCompactMoney(hi.toFixed(2))}`;
+    }
+  }
+  if (fluctuationPct) {
+    const pct = D(fluctuationPct);
+    if (pct.gt(0)) {
+      return `浮动 ±${pct.toString()}%`;
+    }
+  }
+  return null;
+}
 
 export const INCOME_SUBKIND_OPTIONS: Array<{
   value: IncomePayload['subKind'];

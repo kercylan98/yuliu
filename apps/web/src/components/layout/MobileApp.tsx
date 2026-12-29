@@ -19,9 +19,11 @@ import {
   ShieldCheck,
   Sparkles,
   Target,
+  Trash2,
   TrendingUp,
   Umbrella,
   User,
+  Wallet,
   Zap,
 } from 'lucide-react';
 import {
@@ -30,6 +32,7 @@ import {
   applyUnexpectedBufferToEntries,
   calculateCashflow,
   computeAutoKillLine,
+  computeFinancingEffectiveAprPct,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
   computeLedgerGlobalSnapshot,
@@ -41,6 +44,8 @@ import {
   getEffectiveRecurringAmount,
   resolveEntryBranchMode,
   resolveInvestmentCategory,
+  type DailyExpenseCategory,
+  type DailyExpenseItem,
   type Entry,
   type EntryKind,
   type FinancingPayload,
@@ -68,7 +73,17 @@ import type { CloudAuthController } from '../../hooks/useCloudAuth.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import type { ShareableLedgerBundle } from '../../lib/compress.js';
 import { formatPosterAmount } from '../../lib/fateCopy.js';
-import { FLOW_TYPE_META, fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
+import {
+  DAILY_EXPENSE_CATEGORY_LABEL,
+  DAILY_EXPENSE_CATEGORY_OPTIONS,
+  FLOW_TYPE_META,
+  fmtCompactMoney,
+  fmtDelta,
+  fmtMoney,
+  formatFluctuationSummary,
+  getLocalTodayIso,
+  resolveDefaultCalendarDate,
+} from '../../lib/format.js';
 import {
   buildSemanticLedgerGroups,
   computeLedgerMonthlyStructure,
@@ -84,6 +99,7 @@ import {
 } from '../charts/MultiDimCharts.js';
 import { ChangeDiffBanner, IdentityPill } from '../common/Badges.js';
 import { BrandMark } from '../common/BrandMark.js';
+import { DailyBudgetBar, parseQuickDailyExpense } from '../common/DailyBudgetBar.js';
 import { Money } from '../common/Money.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
@@ -148,6 +164,9 @@ interface MobileAppProps {
   onCloneEntry: (entry: Entry) => void;
   onDeleteEntry: (entry: Entry) => void;
   onOpenNewEntry: (kind: EntryKind) => void;
+  onAddDailyExpense?: (item: Omit<DailyExpenseItem, 'id' | 'createdAt'>) => void;
+  onDeleteDailyExpense?: (id: string) => void;
+  onSetDailyBudgetOverride?: (amount: string | null) => void;
   onSaveInlineWhatIf?: (
     entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
   ) => void;
@@ -212,15 +231,17 @@ function getEntrySubtitle(entry: Entry): string {
   if (entry.kind === 'income') {
     const p = entry.payload as IncomePayload;
     const st = formatAmountStagesSummary(p.amountStages, p.growthStages);
+    const fl = formatFluctuationSummary(p.fluctuationPct, p.fluctuationMin, p.fluctuationMax);
     if (p.frequency === 'once') return `${p.date ?? ''} 单次`;
     const f = p.frequency === 'yearly' ? `每年${p.payMonth ?? 12}月` : p.frequency === 'quarterly' ? '每季' : '每月';
-    return `${f} ${p.dayOfMonth ?? 5} 日入账${st ? ` · ${st}` : ''}`;
+    return `${f} ${p.dayOfMonth ?? 5} 日入账${fl ? ` · ${fl}` : ''}${st ? ` · ${st}` : ''}`;
   }
   if (entry.kind === 'recurring') {
     const p = entry.payload as RecurringPayload;
     const st = formatAmountStagesSummary(p.amountStages, p.growthStages);
+    const fl = formatFluctuationSummary(p.fluctuationPct, p.fluctuationMin, p.fluctuationMax);
     const f = p.frequency === 'yearly' ? `每年${p.chargeMonth ?? 1}月` : p.frequency === 'quarterly' ? '每季' : '每月';
-    return `${f} ${p.dayOfMonth ?? 5} 日扣款${st ? ` · ${st}` : p.adjustWithInflation ? ' · 通胀联动' : ''}`;
+    return `${f} ${p.dayOfMonth ?? 5} 日扣款${fl ? ` · ${fl}` : ''}${st ? ` · ${st}` : p.adjustWithInflation ? ' · 通胀联动' : ''}`;
   }
   if (entry.kind === 'liability') {
     const p = entry.payload as LiabilityPayload;
@@ -234,11 +255,14 @@ function getEntrySubtitle(entry: Entry): string {
   }
   if (entry.kind === 'financing') {
     const p = entry.payload as FinancingPayload;
+    const effApr = computeFinancingEffectiveAprPct(p);
     const rateTag = p.monthlyPaymentOverride
-      ? '固定月供'
+      ? `固定月供${effApr ? ` (~${effApr}%)` : ''}`
       : p.annualInterestRate !== null && p.annualInterestRate !== undefined
         ? `APR ${p.annualInterestRate}%`
-        : '费率计息';
+        : effApr && D(effApr).gt(0)
+          ? `费率折算 APR ~${effApr}%`
+          : '0% 免息';
     return `${rateTag} · 月供 ${fmtMoney(computeFinancingMonthlyPayment(p).toFixed(2))} · ${p.periods ?? 0} 期${p.plannedSettlementMonth ? ` · ${p.plannedSettlementMonth}结清` : ''}`;
   }
   if (entry.kind === 'investment') {
@@ -296,6 +320,9 @@ export function MobileApp({
   onCloneEntry,
   onDeleteEntry,
   onOpenNewEntry,
+  onAddDailyExpense,
+  onDeleteDailyExpense,
+  onSetDailyBudgetOverride,
   onSaveInlineWhatIf,
   onOpenQuickSpendCheck,
   onOpenKillLineRescue,
@@ -331,7 +358,21 @@ export function MobileApp({
     { active: editorSheetActive },
   );
   const [ledgerFilter, setLedgerFilter] = useState<'all' | Exclude<EntryKind, 'reserve'>>('all');
-  const [selectedTimelineDate, setSelectedTimelineDate] = useState<string | null>(null);
+  const todayIso = getLocalTodayIso();
+  const defaultMobileDate = useMemo(
+    () => resolveDefaultCalendarDate(runData.monthlyViews, ledger.startDate),
+    [runData.monthlyViews, ledger.startDate],
+  );
+  const [selectedTimelineDate, setSelectedTimelineDate] = useState<string | null>(defaultMobileDate);
+  const [mobileDaySpendInput, setMobileDaySpendInput] = useState('');
+  const [mobileDaySpendCat, setMobileDaySpendCat] = useState<DailyExpenseCategory>('food');
+  const [mobileDayCatTouched, setMobileDayCatTouched] = useState(false);
+
+  // Sync default calendar date to today whenever active ledger switches
+  useEffect(() => {
+    setSelectedTimelineDate(defaultMobileDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ledger.id]);
   const [drilldownPeriod, setDrilldownPeriod] = useState<number | null>(null);
   const [mobileChartMode, setMobileChartMode] = useState<'balance' | 'networth' | 'pension' | 'cashflow' | 'breakdown'>('balance');
   const [showMobileStressBand, setShowMobileStressBand] = useState(false);
@@ -597,7 +638,7 @@ export function MobileApp({
   }, [events]);
 
   const selectedDayView = useMemo(() => {
-    if (!selectedTimelineDate) return null;
+    const dt = selectedTimelineDate || defaultMobileDate;
     return getDayView(
       {
         paramsHash: run.paramsHash,
@@ -607,9 +648,19 @@ export function MobileApp({
         identityCheck: run.identityCheck,
         summary,
       },
-      selectedTimelineDate,
+      dt,
     );
-  }, [selectedTimelineDate, run, columns, events, monthlyViews, summary]);
+  }, [selectedTimelineDate, defaultMobileDate, run, columns, events, monthlyViews, summary]);
+
+  const activeMobileDate = selectedTimelineDate || defaultMobileDate;
+  const mobileSelectedDayLogs = useMemo(
+    () => (ledger.dailyExpenses ?? []).filter((it) => it.date === activeMobileDate),
+    [ledger.dailyExpenses, activeMobileDate],
+  );
+  const parsedMobileDaySpend = useMemo(
+    () => parseQuickDailyExpense(mobileDaySpendInput, mobileDaySpendCat, mobileDayCatTouched),
+    [mobileDaySpendInput, mobileDaySpendCat, mobileDayCatTouched],
+  );
 
   const tabTitle =
     tab === 'overview'
@@ -806,33 +857,227 @@ export function MobileApp({
 
             {overviewSubView === 'timeline' ? (
               <div className="space-y-3.5">
-                <div className="surface-card rounded-2xl p-4">
-                  <MiniSparkline
-                    monthlyViews={monthlyViews}
-                    reserveAmount={summary.reserveAmount}
-                    height={86}
-                  />
+                {/* Today-Anchored Selected Day Card + Quick-Log */}
+                <div className="surface-card rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
+                        {activeMobileDate}
+                      </span>
+                      {activeMobileDate === todayIso && (
+                        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
+                          今天
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTimelineDate(defaultMobileDate)}
+                        className={`btn-press rounded-lg px-2.5 py-1 text-xs font-medium ${
+                          activeMobileDate === defaultMobileDate
+                            ? 'bg-teal-600 text-white'
+                            : 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                        }`}
+                      >
+                        回到今天
+                      </button>
+                      <input
+                        type="date"
+                        value={activeMobileDate}
+                        onChange={(e) => e.target.value && setSelectedTimelineDate(e.target.value)}
+                        aria-label="选择日期"
+                        className="h-7 rounded-lg border border-zinc-200 bg-white px-2 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-950"
+                      />
+                    </div>
+                  </div>
+
+                  {selectedDayView && (
+                    <div className="grid grid-cols-3 gap-2 rounded-xl bg-zinc-50 p-3 text-xs tabular-nums dark:bg-zinc-900/70">
+                      <div>
+                        <div className="text-[11px] text-zinc-400">日初</div>
+                        <div className="mt-0.5 font-semibold text-zinc-700 dark:text-zinc-300">
+                          {fmtMoney(selectedDayView.openingBalance)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-zinc-400">日终余额</div>
+                        <div className="mt-0.5 font-bold text-zinc-900 dark:text-zinc-100">
+                          {fmtMoney(selectedDayView.closingBalance)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[11px] text-zinc-400">可花余额</div>
+                        <div
+                          className={`mt-0.5 font-bold ${
+                            D(selectedDayView.availableBuffer).lt(0)
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-teal-700 dark:text-teal-400'
+                          }`}
+                        >
+                          {fmtMoney(selectedDayView.availableBuffer)}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedDayView && selectedDayView.events.length > 0 ? (
+                    <div className="space-y-1.5 text-xs tabular-nums">
+                      {selectedDayView.events.map((ev) => {
+                        const fm = FLOW_TYPE_META[ev.flowType];
+                        return (
+                          <div
+                            key={ev.id}
+                            className="flex items-center justify-between rounded-xl bg-zinc-50/90 px-3 py-2 dark:bg-zinc-900/60"
+                          >
+                            <span className="truncate pr-2 font-medium text-zinc-800 dark:text-zinc-200">
+                              {ev.title}
+                            </span>
+                            <span className={`shrink-0 font-bold ${fm.textClass}`}>
+                              {fmtDelta(ev.signedCashDelta)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-zinc-400">当日无固定收支变动</div>
+                  )}
+
+                  {/* Selected Day's Daily Expenses + Quick-Log */}
+                  <div className="space-y-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-200">
+                        <Wallet className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                        <span>当日日常花销</span>
+                      </span>
+                      <span className="text-[11px] text-zinc-400 tabular-nums">
+                        {mobileSelectedDayLogs.length > 0
+                          ? `共 ${mobileSelectedDayLogs.length} 笔`
+                          : '归入本月生活费预算'}
+                      </span>
+                    </div>
+
+                    {mobileSelectedDayLogs.length > 0 && (
+                      <div className="space-y-1.5">
+                        {mobileSelectedDayLogs.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2 text-xs tabular-nums dark:bg-zinc-900/60"
+                          >
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                                {DAILY_EXPENSE_CATEGORY_LABEL[item.category]}
+                              </span>
+                              <span className="truncate font-medium">
+                                {item.note || DAILY_EXPENSE_CATEGORY_LABEL[item.category]}
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <span className="font-semibold">{`-${fmtMoney(item.amount)}`}</span>
+                              {!isReadOnly && onDeleteDailyExpense && (
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteDailyExpense(item.id)}
+                                  className="rounded p-1 text-zinc-400 hover:text-rose-600"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {!isReadOnly && onAddDailyExpense && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!parsedMobileDaySpend) return;
+                          onAddDailyExpense({
+                            date: activeMobileDate,
+                            amount: parsedMobileDaySpend.amount,
+                            category: parsedMobileDaySpend.category,
+                            note:
+                              parsedMobileDaySpend.note ||
+                              DAILY_EXPENSE_CATEGORY_LABEL[parsedMobileDaySpend.category],
+                          });
+                          setMobileDaySpendInput('');
+                          setMobileDayCatTouched(false);
+                        }}
+                        className="space-y-2"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={mobileDaySpendInput}
+                            onChange={(e) => setMobileDaySpendInput(e.target.value)}
+                            placeholder="记当日花销，如：午饭 38"
+                            className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!parsedMobileDaySpend}
+                            className="btn-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white disabled:opacity-40"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>记消费</span>
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {DAILY_EXPENSE_CATEGORY_OPTIONS.map((opt) => {
+                            const active =
+                              (parsedMobileDaySpend?.category ?? mobileDaySpendCat) === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => {
+                                  setMobileDaySpendCat(opt.value);
+                                  setMobileDayCatTouched(true);
+                                }}
+                                className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
+                                  active
+                                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                                    : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </form>
+                    )}
+                  </div>
                 </div>
 
                 {timelineGroups.length === 0 ? (
-                  <div className="surface-card rounded-2xl py-14 text-center text-sm text-zinc-400">
+                  <div className="surface-card rounded-2xl py-10 text-center text-sm text-zinc-400">
                     添加收支条目后，这里会按日期展示每日进出账流水
                   </div>
                 ) : (
                   <div className="space-y-2.5">
                     {timelineGroups.map(([date, dayEvs]) => {
                       const lastEv = dayEvs[dayEvs.length - 1];
-                      const isExpanded = selectedTimelineDate === date;
+                      const isExpanded = activeMobileDate === date;
+                      const isTodayRow = date === todayIso;
                       return (
                         <div key={date} className="surface-card overflow-hidden rounded-2xl">
                           <button
                             type="button"
-                            onClick={() => setSelectedTimelineDate(isExpanded ? null : date)}
-                            className="flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left tabular-nums"
+                            onClick={() => setSelectedTimelineDate(date)}
+                            className="flex min-h-[60px] w-full items-center justify-between gap-3 px-4 py-3 text-left tabular-nums"
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
-                                {date}
+                              <div className="flex items-center gap-1.5 text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                                <span>{date}</span>
+                                {isTodayRow && (
+                                  <span className="rounded bg-teal-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                    今
+                                  </span>
+                                )}
                               </div>
                               <div className="mt-0.5 truncate text-xs text-zinc-400">
                                 {dayEvs.map((e) => e.title).join(' · ')}
@@ -986,6 +1231,21 @@ export function MobileApp({
                 </button>
               )}
             </div>
+
+            {/* Daily Spending Budget Pool & 3-Sec Quick-Log (Mobile & Duo Left Screen!) */}
+            <DailyBudgetBar
+              compact
+              ledger={ledger}
+              entries={entries}
+              readOnly={isReadOnly}
+              onAddDailyExpense={onAddDailyExpense}
+              onDeleteDailyExpense={onDeleteDailyExpense}
+              onSetDailyBudgetOverride={onSetDailyBudgetOverride}
+              onJumpToDate={(d) => {
+                setSelectedTimelineDate(d);
+                setOverviewSubView('timeline');
+              }}
+            />
 
             {/* Compact Mobile Inline "What-If" Spend Overlay Bar */}
             <div className="surface-card rounded-2xl p-3 space-y-2.5">
@@ -1318,7 +1578,7 @@ export function MobileApp({
                       }`}
                     >
                       <Dice5 className="h-3.5 w-3.5" />
-                      <span>抗压</span>
+                      <span>{mobileGlobalSnapshot.hasCashFluctuation ? '抗压·浮动' : '抗压'}</span>
                     </button>
                   )}
                   <button

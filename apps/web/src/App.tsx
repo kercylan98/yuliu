@@ -18,6 +18,7 @@ import {
   calculateEarlySettlement,
   runEntrySensitivityAnalysis,
   runSensitivityAnalysis,
+  type DailyExpenseItem,
   type Entry,
   type EntryKind,
   type QuizLedgerBundle,
@@ -29,6 +30,7 @@ import { useLedgerWorkspace } from './hooks/useLedgerWorkspace.js';
 import { useMediaQuery } from './hooks/useMediaQuery.js';
 import { type CloudSyncSummary } from './lib/cloudSync.js';
 import { downloadMonthlyCsv, type ShareableLedgerBundle } from './lib/compress.js';
+import { resolveDefaultCalendarDate } from './lib/format.js';
 import { bundleToStoredLedger, computeLocalWorkspaceRun } from './lib/localStore.js';
 import { LANGUAGE_OPTIONS, usePreferences, type LangMode } from './lib/preferences.js';
 import { ChangeDiffBanner, IdentityPill } from './components/common/Badges.js';
@@ -296,11 +298,15 @@ export function App() {
   const activeRunData = previewWorkspace?.runData ?? ws.runData ?? null;
   const activeProbReport = previewWorkspace?.probabilityReport ?? ws.probabilityReport ?? null;
 
+  // Default calendar date to today (clamped cleanly to active ledger range) and reset on ledger switch
   useEffect(() => {
-    if (activeLedger && !selectedDate) {
-      setSelectedDate(activeLedger.startDate);
+    if (activeLedger && activeRunData) {
+      setSelectedDate(
+        resolveDefaultCalendarDate(activeRunData.monthlyViews, activeLedger.startDate),
+      );
     }
-  }, [activeLedger, selectedDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLedger?.id]);
 
   // Auto-open import/preview modal when a `#share=YL1:...` URL is opened
   useEffect(() => {
@@ -640,6 +646,30 @@ export function App() {
     }
   };
 
+  const handleAddDailyExpense = (
+    item: Omit<DailyExpenseItem, 'id' | 'createdAt'>,
+  ) => {
+    if (isPreviewMode) return;
+    const nextItem: DailyExpenseItem = {
+      ...item,
+      id: `daily-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      createdAt: new Date().toISOString(),
+    };
+    const nextList = [...(ledger.dailyExpenses ?? []), nextItem];
+    ws.updateLedger({ dailyExpenses: nextList });
+  };
+
+  const handleDeleteDailyExpense = (id: string) => {
+    if (isPreviewMode) return;
+    const nextList = (ledger.dailyExpenses ?? []).filter((d) => d.id !== id);
+    ws.updateLedger({ dailyExpenses: nextList });
+  };
+
+  const handleSetDailyBudgetOverride = (amount: string | null) => {
+    if (isPreviewMode) return;
+    ws.updateLedger({ dailyBudgetMonthlyOverride: amount });
+  };
+
   const handleSolidifyUnexpectedBuffer = (
     input: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
   ) => {
@@ -733,6 +763,9 @@ export function App() {
           onCloneEntry={(e) => !isPreviewMode && ws.cloneEntry(e.id)}
           onDeleteEntry={(e) => !isPreviewMode && ws.deleteEntry(e.id)}
           onOpenNewEntry={(kind) => !isPreviewMode && setNewEntryKind(kind)}
+          onAddDailyExpense={isPreviewMode ? undefined : handleAddDailyExpense}
+          onDeleteDailyExpense={isPreviewMode ? undefined : handleDeleteDailyExpense}
+          onSetDailyBudgetOverride={isPreviewMode ? undefined : handleSetDailyBudgetOverride}
           onSaveInlineWhatIf={isPreviewMode ? undefined : handleSolidifyUnexpectedBuffer}
           onOpenQuickSpendCheck={() => setShowQuickSpendCheck(true)}
           onOpenKillLineRescue={() => setShowKillLineRescue(true)}
@@ -1243,8 +1276,16 @@ export function App() {
                     probabilityReport={probabilityReport}
                     canvasMode={overviewCanvasMode}
                     onCanvasModeChange={setOverviewCanvasMode}
-                    selectedDate={selectedDate || ledger.startDate}
+                    selectedDate={
+                      selectedDate ||
+                      resolveDefaultCalendarDate(runData.monthlyViews, ledger.startDate)
+                    }
                     onSelectDate={setSelectedDate}
+                    onAddDailyExpense={isPreviewMode ? undefined : handleAddDailyExpense}
+                    onDeleteDailyExpense={isPreviewMode ? undefined : handleDeleteDailyExpense}
+                    onSetDailyBudgetOverride={
+                      isPreviewMode ? undefined : handleSetDailyBudgetOverride
+                    }
                     onExportCsv={() => downloadMonthlyCsv(ledger, runData)}
                     onExportExcel={() => void runExport('excel')}
                     onExportPdf={() => void runExport('pdf')}

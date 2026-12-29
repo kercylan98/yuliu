@@ -19,6 +19,7 @@ import {
   D,
   Decimal,
   addMonths,
+  computeFinancingEffectiveAprPct,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
   diffDays,
@@ -56,6 +57,7 @@ import {
   RECURRING_SUBKIND_OPTIONS,
   fmtCompactMoney,
   fmtMoney,
+  formatFluctuationSummary,
 } from '../../lib/format.js';
 import { DatePicker, MonthPicker } from '../common/DatePicker.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
@@ -74,6 +76,149 @@ import {
   OneoffMilestonesEditor,
   RECURRING_STAGE_PRESETS,
 } from './StageTimelineEditor.js';
+
+/** Compact monthly fluctuation range picker (feeds directly into Monte Carlo cash volatility bands!) */
+function FluctuationRangeControl({
+  baseAmount,
+  fluctuationPct,
+  fluctuationMin,
+  fluctuationMax,
+  disabled,
+  onChange,
+}: {
+  baseAmount?: string | null;
+  fluctuationPct?: string | null;
+  fluctuationMin?: string | null;
+  fluctuationMax?: string | null;
+  disabled?: boolean;
+  onChange: (patch: {
+    fluctuationPct: string | null;
+    fluctuationMin: string | null;
+    fluctuationMax: string | null;
+  }) => void;
+}) {
+  const hasExplicitRange = Boolean(
+    fluctuationMin && fluctuationMax && D(fluctuationMax).gt(D(fluctuationMin)),
+  );
+  const pctVal = !hasExplicitRange && fluctuationPct && D(fluctuationPct).gt(0) ? fluctuationPct : '';
+  const summaryLabel = formatFluctuationSummary(fluctuationPct, fluctuationMin, fluctuationMax);
+
+  const previewRange = (() => {
+    if (hasExplicitRange) {
+      return `${fmtMoney(fluctuationMin)} – ${fmtMoney(fluctuationMax)}`;
+    }
+    if (pctVal && baseAmount && D(baseAmount).gt(0)) {
+      const base = D(baseAmount);
+      const delta = base.mul(D(pctVal)).div(100);
+      const lo = Decimal.max(new Decimal(0), base.minus(delta));
+      const hi = base.plus(delta);
+      return `${fmtMoney(lo.toFixed(2))} – ${fmtMoney(hi.toFixed(2))}`;
+    }
+    return null;
+  })();
+
+  return (
+    <div className="space-y-2 rounded-xl border border-zinc-200/75 bg-white/80 p-3 dark:border-zinc-800 dark:bg-zinc-950/50">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="text-xs font-semibold text-zinc-700 sm:text-[11px] dark:text-zinc-200">
+          月度波动范围（选填）
+        </span>
+        <span
+          className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+            summaryLabel
+              ? 'bg-violet-50 text-violet-800 dark:bg-violet-500/20 dark:text-violet-300'
+              : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
+          }`}
+        >
+          {summaryLabel ?? '固定无波动'}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 tabular-nums">
+        {[
+          { val: '', label: '固定' },
+          { val: '5', label: '±5%' },
+          { val: '10', label: '±10%' },
+          { val: '15', label: '±15%' },
+          { val: '20', label: '±20%' },
+          { val: '30', label: '±30%' },
+        ].map((chip) => {
+          const active = !hasExplicitRange && pctVal === chip.val;
+          return (
+            <button
+              key={chip.label}
+              type="button"
+              disabled={disabled}
+              onClick={() =>
+                onChange({
+                  fluctuationPct: chip.val || null,
+                  fluctuationMin: null,
+                  fluctuationMax: null,
+                })
+              }
+              className={`btn-press rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                active
+                  ? 'bg-violet-600 text-white dark:bg-violet-500'
+                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+              }`}
+            >
+              {chip.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 pt-0.5">
+        <label className="block">
+          <span className="text-[10px] text-zinc-400">或自定义最低额</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="any"
+            disabled={disabled}
+            placeholder="最低"
+            value={fluctuationMin ?? ''}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              onChange({
+                fluctuationPct: v || fluctuationMax ? null : fluctuationPct ?? null,
+                fluctuationMin: v || null,
+                fluctuationMax: fluctuationMax ?? null,
+              });
+            }}
+            className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums focus:border-violet-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[10px] text-zinc-400">自定义最高额</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="any"
+            disabled={disabled}
+            placeholder="最高"
+            value={fluctuationMax ?? ''}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              onChange({
+                fluctuationPct: v || fluctuationMin ? null : fluctuationPct ?? null,
+                fluctuationMin: fluctuationMin ?? null,
+                fluctuationMax: v || null,
+              });
+            }}
+            className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs tabular-nums focus:border-violet-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+          />
+        </label>
+      </div>
+
+      <div className="text-[10px] leading-relaxed text-zinc-400 tabular-nums">
+        {previewRange
+          ? `预计波动区间 ${previewRange} · 自动联动主图「抗压」带`
+          : '工资绩效/提成或浮动开支可设区间，自动接入主图「抗压」波动模拟'}
+      </div>
+    </div>
+  );
+}
 
 /** Smoothly animates vertical height changes via ResizeObserver (zero first-frame flash) */
 function SmoothHeightPanel({ children }: { children: ReactNode }) {
@@ -800,6 +945,15 @@ export function EntryEditor({
                     </label>
                   </div>
 
+                  <FluctuationRangeControl
+                    baseAmount={p.amount}
+                    fluctuationPct={p.fluctuationPct}
+                    fluctuationMin={p.fluctuationMin}
+                    fluctuationMax={p.fluctuationMax}
+                    disabled={disabled}
+                    onChange={(patch) => patchPayload(patch)}
+                  />
+
                   <AdvancedPlanSection
                     title="进阶规划（分阶段调薪 / 断档 / 单月覆写）"
                     badge={
@@ -1204,6 +1358,15 @@ export function EntryEditor({
                 </label>
               </div>
 
+              <FluctuationRangeControl
+                baseAmount={p.amount}
+                fluctuationPct={p.fluctuationPct}
+                fluctuationMin={p.fluctuationMin}
+                fluctuationMax={p.fluctuationMax}
+                disabled={disabled}
+                onChange={(patch) => patchPayload(patch)}
+              />
+
               <AdvancedPlanSection
                 title="进阶规划（阶段调价 / 通胀联动 / 起止月）"
                 badge={
@@ -1437,6 +1600,17 @@ export function EntryEditor({
         {entry.kind === 'financing' && (() => {
           const p = payload as unknown as FinancingPayload;
           const computedMp = computeFinancingMonthlyPayment(p);
+          const hasOverride = Boolean(p.monthlyPaymentOverride && p.monthlyPaymentOverride.trim() !== '');
+          const hasPerYuan = Boolean(
+            !hasOverride &&
+              p.ratePerYuanNumerator &&
+              p.ratePerYuanDenominator &&
+              D(p.ratePerYuanDenominator).gt(0),
+          );
+          const perYuanRateStr = hasPerYuan
+            ? D(p.ratePerYuanNumerator!).div(D(p.ratePerYuanDenominator!)).toDecimalPlaces(6).toFixed(6)
+            : null;
+          const effAprPct = computeFinancingEffectiveAprPct(p);
           const totalRepayEst =
             p.periods && computedMp.gt(0)
               ? p.repaymentMethod === 'interest_only'
@@ -1496,7 +1670,13 @@ export function EntryEditor({
                     type="number"
                     inputMode="decimal"
                     step="0.1"
-                    placeholder="0 表示免息"
+                    placeholder={
+                      hasPerYuan && effAprPct
+                        ? `费率折算约 ${effAprPct}%`
+                        : hasOverride && effAprPct
+                          ? `覆写折算约 ${effAprPct}%`
+                          : '0 表示免息'
+                    }
                     disabled={disabled}
                     value={p.annualInterestRate ?? ''}
                     onChange={(e) =>
@@ -1528,7 +1708,7 @@ export function EntryEditor({
                 </div>
               </div>
 
-              <div className="rounded-lg bg-white px-3 py-2.5 tabular-nums ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-700">
+              <div className="rounded-lg bg-white px-3 py-2.5 tabular-nums ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:ring-zinc-700 space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="text-zinc-500">
                     {p.repaymentMethod === 'interest_only'
@@ -1542,11 +1722,38 @@ export function EntryEditor({
                   </span>
                 </div>
                 {totalInterestEst !== null && (
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-400">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-400">
                     <span>预计总利息参考</span>
                     <span>{fmtMoney(totalInterestEst.toFixed(2))}</span>
                   </div>
                 )}
+                <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-100 pt-1.5 text-[11px] dark:border-zinc-800">
+                  <span className="text-zinc-500">
+                    {hasOverride
+                      ? `计息依据：固定月供覆写${effAprPct ? ` · 折算年化约 ${effAprPct}%` : ''}`
+                      : hasPerYuan
+                        ? `计息依据：每元费率 ${perYuanRateStr}${effAprPct ? ` · 折算实际年化 ${effAprPct}%` : ''}`
+                        : D(p.annualInterestRate || '0').gt(0)
+                          ? `计息依据：年化利率 ${p.annualInterestRate}%`
+                          : '计息依据：0% 免息分摊'}
+                  </span>
+                  {hasPerYuan && effAprPct && !disabled && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchPayload({
+                          annualInterestRate: effAprPct,
+                          ratePerYuanNumerator: null,
+                          ratePerYuanDenominator: null,
+                          monthlyPaymentOverride: null,
+                        })
+                      }
+                      className="btn-press rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/20 dark:text-indigo-300"
+                    >
+                      转为 APR 计息
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
@@ -2394,6 +2601,9 @@ export function NewEntryModal({
   const [useCreditCard, setUseCreditCard] = useState(false);
 
   // Unified advanced planning state across all 6 types (collapsed by default for 3-second entry!)
+  const [fluctPct, setFluctPct] = useState<string | null>(null);
+  const [fluctMin, setFluctMin] = useState<string | null>(null);
+  const [fluctMax, setFluctMax] = useState<string | null>(null);
   const [incomeStages, setIncomeStages] = useState<AmountStage[]>([]);
   const [recurringStages, setRecurringStages] = useState<AmountStage[]>([]);
   const [recurringInf, setRecurringInf] = useState(false);
@@ -2446,6 +2656,9 @@ export function NewEntryModal({
         startMonth: optStartMonth || null,
         endMonth: optEndMonth || null,
         date,
+        ...(incomeFreq !== 'once' && fluctPct ? { fluctuationPct: fluctPct } : {}),
+        ...(incomeFreq !== 'once' && fluctMin ? { fluctuationMin: fluctMin } : {}),
+        ...(incomeFreq !== 'once' && fluctMax ? { fluctuationMax: fluctMax } : {}),
         ...(incomeFreq !== 'once' && incomeStages.length > 0
           ? { amountStages: incomeStages }
           : {}),
@@ -2469,6 +2682,9 @@ export function NewEntryModal({
         startMonth: optStartMonth || null,
         endMonth: optEndMonth || null,
         dayOfMonth: dayNum,
+        ...(fluctPct ? { fluctuationPct: fluctPct } : {}),
+        ...(fluctMin ? { fluctuationMin: fluctMin } : {}),
+        ...(fluctMax ? { fluctuationMax: fluctMax } : {}),
         ...(recurringStages.length > 0 ? { amountStages: recurringStages } : {}),
         ...(recurringStages.length === 0 && recurringInf
           ? { adjustWithInflation: true, inflationRateAnnual: '2.5' }
@@ -2804,6 +3020,18 @@ export function NewEntryModal({
                         </label>
                       </div>
 
+                      <FluctuationRangeControl
+                        baseAmount={amount}
+                        fluctuationPct={fluctPct}
+                        fluctuationMin={fluctMin}
+                        fluctuationMax={fluctMax}
+                        onChange={(patch) => {
+                          setFluctPct(patch.fluctuationPct);
+                          setFluctMin(patch.fluctuationMin);
+                          setFluctMax(patch.fluctuationMax);
+                        }}
+                      />
+
                       <AdvancedPlanSection
                         title="进阶规划（分阶段调薪 / 起止月 · 可选）"
                         badge={
@@ -2922,6 +3150,18 @@ export function NewEntryModal({
                       />
                     </label>
                   </div>
+
+                  <FluctuationRangeControl
+                    baseAmount={amount}
+                    fluctuationPct={fluctPct}
+                    fluctuationMin={fluctMin}
+                    fluctuationMax={fluctMax}
+                    onChange={(patch) => {
+                      setFluctPct(patch.fluctuationPct);
+                      setFluctMin(patch.fluctuationMin);
+                      setFluctMax(patch.fluctuationMax);
+                    }}
+                  />
 
                   <AdvancedPlanSection
                     title="进阶规划（阶段调价 / 通胀联动 / 起止月 · 可选）"

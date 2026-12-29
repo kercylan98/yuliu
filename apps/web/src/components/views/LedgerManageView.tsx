@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   D,
+  computeFinancingEffectiveAprPct,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
   formatAmountStagesSummary,
@@ -39,6 +40,7 @@ import {
   RECURRING_SUBKIND_LABEL,
   fmtCompactMoney,
   fmtMoney,
+  formatFluctuationSummary,
 } from '../../lib/format.js';
 import {
   buildSemanticLedgerGroups,
@@ -652,6 +654,11 @@ export function LedgerManageView({
                               {entry.kind === 'income' && (() => {
                                 const ip = entry.payload as IncomePayload;
                                 const stageStr = formatAmountStagesSummary(ip.amountStages, ip.growthStages);
+                                const fluctStr = formatFluctuationSummary(
+                                  ip.fluctuationPct,
+                                  ip.fluctuationMin,
+                                  ip.fluctuationMax,
+                                );
                                 if (ip.frequency === 'once') return `${ip.date ?? ''} 单次入账`;
                                 const freqStr =
                                   ip.frequency === 'yearly'
@@ -659,7 +666,7 @@ export function LedgerManageView({
                                     : ip.frequency === 'quarterly'
                                       ? `每季 ${ip.dayOfMonth ?? 5} 日`
                                       : `每月 ${ip.dayOfMonth ?? 5} 日`;
-                                return `${freqStr}入账${stageStr ? ` · 阶段：${stageStr}` : ''}`;
+                                return `${freqStr}入账${fluctStr ? ` · ${fluctStr}` : ''}${stageStr ? ` · 阶段：${stageStr}` : ''}`;
                               })()}
                               {entry.kind === 'liability' && (() => {
                                 const lp = entry.payload as LiabilityPayload;
@@ -673,13 +680,18 @@ export function LedgerManageView({
                               {entry.kind === 'recurring' && (() => {
                                 const rp = entry.payload as RecurringPayload;
                                 const stageStr = formatAmountStagesSummary(rp.amountStages, rp.growthStages);
+                                const fluctStr = formatFluctuationSummary(
+                                  rp.fluctuationPct,
+                                  rp.fluctuationMin,
+                                  rp.fluctuationMax,
+                                );
                                 const freqStr =
                                   rp.frequency === 'yearly'
                                     ? `每年 ${rp.chargeMonth ?? 1} 月 ${rp.dayOfMonth ?? 5} 日`
                                     : rp.frequency === 'quarterly'
                                       ? `每季 ${rp.dayOfMonth ?? 5} 日`
                                       : `每月 ${rp.dayOfMonth ?? 5} 日`;
-                                return `${freqStr}扣款${
+                                return `${freqStr}扣款${fluctStr ? ` · ${fluctStr}` : ''}${
                                   stageStr
                                     ? ` · 阶段：${stageStr}`
                                     : rp.adjustWithInflation
@@ -704,11 +716,14 @@ export function LedgerManageView({
                                     : fp.repaymentMethod === 'equal_principal'
                                       ? '等额本金'
                                       : '等额本息';
+                                const effApr = computeFinancingEffectiveAprPct(fp);
                                 const rateText = fp.monthlyPaymentOverride
-                                  ? '固定月供'
+                                  ? `固定月供${effApr ? ` (~${effApr}%)` : ''}`
                                   : fp.annualInterestRate !== null && fp.annualInterestRate !== undefined
                                     ? `APR ${fp.annualInterestRate}%`
-                                    : '费率计息';
+                                    : effApr && D(effApr).gt(0)
+                                      ? `费率折算 APR ~${effApr}%`
+                                      : '0% 免息';
                                 return `${fp.drawdownDate} 提款 · ${methodLabel} · ${rateText} · 每月 ${fp.paymentDayOfMonth ?? 5} 日还 ${fmtMoney(
                                   computeFinancingMonthlyPayment(fp).toFixed(2),
                                 )}${fp.plannedSettlementMonth ? ` · ${fp.plannedSettlementMonth} 结清` : ''}`;
@@ -876,7 +891,7 @@ export function LedgerManageView({
                                   value={fp.annualInterestRate ?? ''}
                                   prefix="APR"
                                   suffix="%"
-                                  placeholder="0"
+                                  placeholder={computeFinancingEffectiveAprPct(fp) ?? '0'}
                                   widthClass="w-11"
                                   disabled={disabled}
                                   onCommit={(v) =>

@@ -9,6 +9,7 @@ import type {
   ChangeSummary,
   ChartMilestone,
   CheckpointMetrics,
+  DailyExpenseItem,
   DayViewResponse,
   DecisionComparison,
   EarlySettlementQuote,
@@ -250,6 +251,28 @@ export function applyScenarioOverrides(
 }
 
 // ================= Financing Exact Helpers =================
+
+export function computeFinancingEffectiveAprPct(payload: FinancingPayload): string | null {
+  const principal = D(payload.principal);
+  const periods = payload.periods ?? 0;
+  if (principal.lte(0) || periods <= 0) return null;
+  const hasOverride = isNonEmptyDecimal(payload.monthlyPaymentOverride);
+  const hasPerYuan =
+    isNonEmptyDecimal(payload.ratePerYuanNumerator) &&
+    isNonEmptyDecimal(payload.ratePerYuanDenominator) &&
+    D(payload.ratePerYuanDenominator).gt(0);
+  if (hasOverride || hasPerYuan) {
+    const mp = computeFinancingMonthlyPayment(payload);
+    const zeroIntMp = principal.div(periods);
+    if (mp.lte(zeroIntMp.plus('0.005'))) return '0.00';
+    const monthlyIrr = solveMonthlyIrr(principal, mp, periods);
+    return monthlyIrr.mul(12).mul(100).toDecimalPlaces(2).toFixed(2);
+  }
+  if (isNonEmptyDecimal(payload.annualInterestRate)) {
+    return D(payload.annualInterestRate).toDecimalPlaces(2).toFixed(2);
+  }
+  return '0.00';
+}
 
 export function computeFinancingMonthlyPayment(payload: FinancingPayload): Decimal {
   const principal = D(payload.principal);
@@ -513,6 +536,110 @@ export function getEffectiveRecurringAmount(payload: RecurringPayload): Decimal 
  * Exact Decimal compound conversion between monthly and annualized return rates.
  * Input `returnRate` is a percentage string (e.g. '8' for 8% annual or '0.65' for 0.65% monthly).
  */
+export interface MonthlyDailyBudgetSummary {
+  monthKey: string;
+  budgetMonthly: string;
+  hasExplicitLivingBudget: boolean;
+  spentThisMonth: string;
+  remaining: string;
+  overspend: string;
+  usedPct: number;
+  daysInMonth: number;
+  daysRemaining: number;
+  dailyAllowance: string;
+  todaySpent: string;
+  monthItems: DailyExpenseItem[];
+}
+
+export function isLivingBudgetEntry(entry: Entry): boolean {
+  if (!entry.isActive || entry.kind !== 'recurring') return false;
+  const p = entry.payload as RecurringPayload;
+  if (p.subKind === 'living' || p.subKind === 'commute') return true;
+  if (p.subKind === 'other' && /生活|餐饮|吃饭|日常|通勤|杂费|groceries|dining|living/i.test(entry.name)) {
+    return true;
+  }
+  return false;
+}
+
+export function computeMonthlyDailyBudgetSummary(
+  ledger: Ledger,
+  entries: Entry[],
+  targetMonthKey: string,
+  referenceDate: string,
+): MonthlyDailyBudgetSummary {
+  const [yrStr, moStr] = targetMonthKey.split('-');
+  const yr = Number(yrStr) || 2026;
+  const mo = Number(moStr) || 1;
+  const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+
+  let daysRemaining = daysInMonth;
+  if (referenceDate.startsWith(targetMonthKey)) {
+    const refDay = Math.max(1, Math.min(daysInMonth, Number(referenceDate.slice(8, 10)) || 1));
+    daysRemaining = Math.max(1, daysInMonth - refDay + 1);
+  } else if (referenceDate > `${targetMonthKey}-${String(daysInMonth).padStart(2, '0')}`) {
+    daysRemaining = 1;
+  }
+
+  let budget = new Decimal(0);
+  let hasExplicitLivingBudget = false;
+  if (isNonEmptyDecimal(ledger.dailyBudgetMonthlyOverride) && D(ledger.dailyBudgetMonthlyOverride).gt(0)) {
+    budget = D(ledger.dailyBudgetMonthlyOverride);
+    hasExplicitLivingBudget = true;
+  } else {
+    for (const e of entries) {
+      if (!isLivingBudgetEntry(e)) continue;
+      const p = e.payload as RecurringPayload;
+      const amt = getEffectiveRecurringAmount(p);
+      const monthly =
+        p.frequency === 'yearly'
+          ? amt.div(12)
+          : p.frequency === 'quarterly'
+            ? amt.div(3)
+            : amt;
+      if (monthly.gt(0)) {
+        budget = budget.plus(monthly);
+        hasExplicitLivingBudget = true;
+      }
+    }
+  }
+
+  const allItems = ledger.dailyExpenses ?? [];
+  const monthItems = allItems
+    .filter((item) => item.date.startsWith(targetMonthKey) && D(item.amount).gt(0))
+    .sort((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(a.createdAt)));
+
+  const spent = monthItems.reduce((sum, it) => sum.plus(D(it.amount)), new Decimal(0));
+  const todaySpent = allItems
+    .filter((item) => item.date === referenceDate && D(item.amount).gt(0))
+    .reduce((sum, it) => sum.plus(D(it.amount)), new Decimal(0));
+
+  const remaining = budget.minus(spent);
+  const overspend = remaining.lt(0) ? remaining.abs() : new Decimal(0);
+  const usedPct = budget.gt(0)
+    ? Math.round(spent.div(budget).mul(100).toNumber())
+    : spent.gt(0)
+      ? 100
+      : 0;
+  const dailyAllowance = remaining.gt(0)
+    ? remaining.div(daysRemaining)
+    : new Decimal(0);
+
+  return {
+    monthKey: targetMonthKey,
+    budgetMonthly: toMoney2(budget),
+    hasExplicitLivingBudget,
+    spentThisMonth: toMoney2(spent),
+    remaining: toMoney2(remaining),
+    overspend: toMoney2(overspend),
+    usedPct,
+    daysInMonth,
+    daysRemaining,
+    dailyAllowance: toMoney2(dailyAllowance),
+    todaySpent: toMoney2(todaySpent),
+    monthItems,
+  };
+}
+
 export function resolveInvestmentCategory(
   name: string,
   payload?: Partial<InvestmentPayload> | null,
@@ -1155,6 +1282,37 @@ export function calculateCashflow(
             }
           }
         }
+      }
+    }
+
+    // Reconcile daily spending logs in pre-period against prePeriod.actualSpent (zero double-counting!)
+    const preDailyItems = (ledger.dailyExpenses ?? []).filter(
+      (it) => it.date >= prePeriod.startDate && it.date < prePeriod.endDate && D(it.amount).gt(0),
+    );
+    if (preDailyItems.length > 0) {
+      const preDailyTotal = preDailyItems.reduce((s, it) => s.plus(D(it.amount)), new Decimal(0));
+      const preOverspend = preDailyTotal.minus(preSpent);
+      if (preOverspend.gt(0)) {
+        const latestDate = preDailyItems.reduce(
+          (maxD, it) => (it.date > maxD ? it.date : maxD),
+          preDailyItems[0].date,
+        );
+        prePending.push({
+          date: latestDate,
+          priority: 52,
+          order: ++preOrder,
+          entryId: null,
+          entryCode: 'daily_overspend',
+          title: `日常消费超支核销（已记 ¥${toMoney2(preDailyTotal)}）`,
+          flowType: 'outflow',
+          columnKey: 'out_daily_overspend',
+          columnLabel: '日常消费超支',
+          amount: preOverspend,
+          debtDelta: new Decimal(0),
+          confirmedStatus: 'confirmed',
+          tags: ['daily_overspend', 'pre_period'],
+          notes: `过渡期实记 ${preDailyItems.length} 笔消费，超出过渡预算 ¥${toMoney2(preOverspend)}`,
+        });
       }
     }
 
@@ -1906,6 +2064,57 @@ export function calculateCashflow(
             }
           }
         }
+      }
+    }
+
+    // Reconcile logged daily expenses in this period against the monthly living budget pool (ONLY overspend deducts extra!)
+    const monthDailyItems = (ledger.dailyExpenses ?? []).filter(
+      (it) => it.date >= monthStart && it.date <= monthEnd && D(it.amount).gt(0),
+    );
+    if (monthDailyItems.length > 0) {
+      const monthDailyTotal = monthDailyItems.reduce((s, it) => s.plus(D(it.amount)), new Decimal(0));
+      let monthLivingBudget = new Decimal(0);
+      if (
+        isNonEmptyDecimal(ledger.dailyBudgetMonthlyOverride) &&
+        D(ledger.dailyBudgetMonthlyOverride).gt(0)
+      ) {
+        monthLivingBudget = D(ledger.dailyBudgetMonthlyOverride);
+      } else {
+        for (const e of activeEntries) {
+          if (!isLivingBudgetEntry(e)) continue;
+          const evsForLiving = pending.filter((pe) => pe.entryId === e.id && pe.flowType === 'outflow');
+          for (const pe of evsForLiving) {
+            monthLivingBudget = monthLivingBudget.plus(pe.amount);
+          }
+        }
+      }
+      const monthOverspend = monthDailyTotal.minus(monthLivingBudget);
+      if (monthOverspend.gt(0)) {
+        let latestDate = monthDailyItems.reduce(
+          (maxD, it) => (it.date > maxD ? it.date : maxD),
+          monthDailyItems[0].date,
+        );
+        if (latestDate < monthStart) latestDate = monthStart;
+        if (latestDate > monthEnd) latestDate = monthEnd;
+        pending.push({
+          date: latestDate,
+          priority: 52,
+          order: ++orderCounter,
+          entryId: null,
+          entryCode: 'daily_overspend',
+          title:
+            monthLivingBudget.gt(0)
+              ? `日常消费超支核销（已记 ¥${toMoney2(monthDailyTotal)} / 预算 ¥${toMoney2(monthLivingBudget)}）`
+              : `日常随手记消费（共 ${monthDailyItems.length} 笔）`,
+          flowType: 'outflow',
+          columnKey: 'out_daily_overspend',
+          columnLabel: '日常消费核销',
+          amount: monthOverspend,
+          debtDelta: new Decimal(0),
+          confirmedStatus: 'confirmed',
+          tags: ['daily_overspend'],
+          notes: `本月共记 ${monthDailyItems.length} 笔日常消费`,
+        });
       }
     }
 

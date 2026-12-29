@@ -139,13 +139,21 @@ export function BalanceCurveChart({
           : null,
       stressBandRange:
         stressBandSeries && stressBandSeries[i]
-          ? [
-              Math.min(stressBandSeries[i].p10NetWorth, stressBandSeries[i].p90NetWorth),
-              Math.max(stressBandSeries[i].p10NetWorth, stressBandSeries[i].p90NetWorth),
-            ]
+          ? (() => {
+              const s = stressBandSeries[i];
+              const lo = s.p10Cash !== undefined ? s.p10Cash : s.p10NetWorth;
+              const hi = s.p90Cash !== undefined ? s.p90Cash : s.p90NetWorth;
+              return [Math.min(lo, hi), Math.max(lo, hi)] as [number, number];
+            })()
           : null,
-      stressP10: stressBandSeries?.[i]?.p10NetWorth ?? null,
-      stressP90: stressBandSeries?.[i]?.p90NetWorth ?? null,
+      stressP10:
+        stressBandSeries?.[i] !== undefined
+          ? stressBandSeries[i].p10Cash ?? stressBandSeries[i].p10NetWorth
+          : null,
+      stressP90:
+        stressBandSeries?.[i] !== undefined
+          ? stressBandSeries[i].p90Cash ?? stressBandSeries[i].p90NetWorth
+          : null,
       ownInflow: toChartNumber(mv.ownInflowTotal),
       finInflow: toChartNumber(mv.financingInflowTotal),
       outflow: toChartNumber(mv.totalOutflow),

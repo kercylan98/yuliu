@@ -58,10 +58,12 @@ export function MiniSparkline({
       ? toChartNumber(whatIfOverlayViews[idx].closingBalance)
       : null,
     stressBand: stressBandSeries?.[idx]
-      ? ([
-          Math.min(stressBandSeries[idx].p10NetWorth, stressBandSeries[idx].p90NetWorth),
-          Math.max(stressBandSeries[idx].p10NetWorth, stressBandSeries[idx].p90NetWorth),
-        ] as [number, number])
+      ? (() => {
+          const s = stressBandSeries[idx];
+          const lo = s.p10Cash !== undefined ? s.p10Cash : s.p10NetWorth;
+          const hi = s.p90Cash !== undefined ? s.p90Cash : s.p90NetWorth;
+          return [Math.min(lo, hi), Math.max(lo, hi)] as [number, number];
+        })()
       : null,
     raw: mv,
   }));

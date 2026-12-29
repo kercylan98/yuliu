@@ -28,6 +28,7 @@ import {
   deflateByInflation,
   resolveEntryBranchMode,
   toChartNumber,
+  type DailyExpenseItem,
   type Entry,
   type EntryBranchMode,
   type EntryKind,
@@ -48,6 +49,7 @@ import {
   NetWorthWealthChart,
   PensionTrajectoryChart,
 } from '../charts/MultiDimCharts.js';
+import { DailyBudgetBar } from '../common/DailyBudgetBar.js';
 import { Money } from '../common/Money.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
@@ -76,6 +78,9 @@ interface OverviewViewProps {
   onCanvasModeChange?: (mode: OverviewCanvasMode) => void;
   selectedDate?: string;
   onSelectDate?: (date: string) => void;
+  onAddDailyExpense?: (item: Omit<DailyExpenseItem, 'id' | 'createdAt'>) => void;
+  onDeleteDailyExpense?: (id: string) => void;
+  onSetDailyBudgetOverride?: (amount: string | null) => void;
   onExportCsv?: () => void;
   onExportExcel?: () => void;
   onExportPdf?: () => void;
@@ -116,6 +121,9 @@ export function OverviewView({
   onCanvasModeChange,
   selectedDate,
   onSelectDate,
+  onAddDailyExpense,
+  onDeleteDailyExpense,
+  onSetDailyBudgetOverride,
   onExportCsv,
   onExportExcel,
   onExportPdf,
@@ -597,7 +605,11 @@ export function OverviewView({
           <DayTimelineView
             runData={runData}
             selectedDate={selectedDate || ledger.startDate}
+            dailyExpenses={ledger.dailyExpenses ?? []}
+            readOnly={readOnly}
             onSelectDate={(d) => onSelectDate?.(d)}
+            onAddDailyExpense={onAddDailyExpense}
+            onDeleteDailyExpense={onDeleteDailyExpense}
           />
         </Suspense>
       )}
@@ -627,6 +639,17 @@ export function OverviewView({
 
       {canvasMode === 'chart' && (
         <>
+      {/* Compact Daily Spending Budget-Pool Strip (Reconciled against monthly living budget — zero double-counting!) */}
+      <DailyBudgetBar
+        ledger={ledger}
+        entries={entries}
+        readOnly={readOnly}
+        onAddDailyExpense={onAddDailyExpense}
+        onDeleteDailyExpense={onDeleteDailyExpense}
+        onSetDailyBudgetOverride={onSetDailyBudgetOverride}
+        onJumpToDate={onJumpToDate}
+      />
+
       {/* Guided Quick-Start Banner when a brand-new user has 0 income/expense entries yet */}
       {activeNonReserveCount === 0 && !readOnly && (
         <section className="hero-ambient surface-card rounded-2xl p-6">
@@ -904,10 +927,10 @@ export function OverviewView({
                         ? 'bg-violet-100 text-violet-900 ring-1 ring-violet-300/80 dark:bg-violet-500/20 dark:text-violet-300 dark:ring-violet-500/40'
                         : 'bg-zinc-100/85 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:bg-zinc-800/85 dark:text-zinc-400 dark:hover:text-zinc-100'
                     }`}
-                    title="直接在主图叠加 500 次蒙特卡洛 P10–P90 随机波动区间"
+                    title="直接在主图叠加 500 次蒙特卡洛 P10–P90 随机波动区间（含收入/支出月度波动与投资波动）"
                   >
                     <Dice5 className="h-3 w-3" />
-                    <span>抗压</span>
+                    <span>{globalSnapshot.hasCashFluctuation ? '抗压 · 含浮动' : '抗压'}</span>
                   </button>
                 )}
 

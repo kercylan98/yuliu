@@ -368,6 +368,7 @@ export interface LedgerGlobalSnapshot {
   healthScore: number;
   stressSeries: MonteCarloPoint[];
   stressGoalSuccessRatePct: number | null;
+  hasCashFluctuation: boolean;
   hasPensionEntries: boolean;
   hasProvidentEntries: boolean;
   retirement: RetirementPlanReport;
@@ -440,6 +441,7 @@ export function computeLedgerGlobalSnapshot(
     healthScore: stress.score,
     stressSeries: stress.monteCarlo.series,
     stressGoalSuccessRatePct: stress.monteCarlo.goalSuccessRatePct,
+    hasCashFluctuation: Boolean(stress.monteCarlo.hasCashFluctuation),
     hasPensionEntries,
     hasProvidentEntries,
     retirement,
