@@ -582,25 +582,27 @@ input[type="range"].prob-slider:active::-webkit-slider-thumb {
   touch-action: pan-y;
 }
 
-.mobile-sheet-backdrop {
-  left: 0;
-  right: 0;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-}
+@layer components {
+  .mobile-sheet-backdrop {
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
 
-.mobile-sheet-panel {
-  box-sizing: border-box;
-  min-width: 0;
-  max-width: 100%;
-}
+  .mobile-sheet-panel {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
 
-.mobile-sheet-panel .sheet-scroll {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: hidden;
+  .mobile-sheet-panel .sheet-scroll {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
 }
 
 [data-sheet-handle] {
