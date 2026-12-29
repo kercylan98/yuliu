@@ -981,36 +981,39 @@ export function FateQuizModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {/* Compact 5-Language Switcher right inside Quiz so viral links work worldwide (compact button on <= 1280px / Duo right-pane to never crowd the close button!) */}
-            <div className="hidden items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 xl:inline-flex dark:bg-zinc-800/90">
-              {LANG_OPTIONS.map((opt) => (
+            {standalone && (
+              <>
+                <div className="hidden items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 xl:inline-flex dark:bg-zinc-800/90">
+                  {LANG_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updatePrefs({ lang: opt.id })}
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition ${
+                        lang === opt.id
+                          ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-50'
+                          : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      {opt.short}
+                    </button>
+                  ))}
+                </div>
                 <button
-                  key={opt.id}
                   type="button"
-                  onClick={() => updatePrefs({ lang: opt.id })}
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition ${
-                    lang === opt.id
-                      ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-50'
-                      : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100'
-                  }`}
+                  onClick={() => {
+                    const idx = LANG_OPTIONS.findIndex((o) => o.id === lang);
+                    const next = LANG_OPTIONS[(idx + 1) % LANG_OPTIONS.length];
+                    updatePrefs({ lang: next.id });
+                  }}
+                  className="btn-icon inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[11px] font-semibold text-zinc-600 xl:hidden dark:bg-zinc-800 dark:text-zinc-300"
+                  aria-label="Language"
                 >
-                  {opt.short}
+                  <Globe className="h-3 w-3" />
+                  <span>{LANG_OPTIONS.find((o) => o.id === lang)?.short ?? '简中'}</span>
                 </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const idx = LANG_OPTIONS.findIndex((o) => o.id === lang);
-                const next = LANG_OPTIONS[(idx + 1) % LANG_OPTIONS.length];
-                updatePrefs({ lang: next.id });
-              }}
-              className="btn-icon inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[11px] font-semibold text-zinc-600 xl:hidden dark:bg-zinc-800 dark:text-zinc-300"
-              aria-label="Language"
-            >
-              <Globe className="h-3 w-3" />
-              <span>{LANG_OPTIONS.find((o) => o.id === lang)?.short ?? '简中'}</span>
-            </button>
+              </>
+            )}
 
             <button
               type="button"

@@ -498,7 +498,7 @@ export function OnboardingEmptyView({
                         </span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                        完整体验决策沙盘、阶梯定投复利与概率分支
+                        含养老金曲线、公积金池、薪资波动、日常预算与抉择/概率分支
                       </p>
                     </div>
                   </div>

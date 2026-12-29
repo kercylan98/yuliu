@@ -295,7 +295,7 @@ export function DailyBudgetBar({
                 <button
                   type="button"
                   onClick={() => setShowList((v) => !v)}
-                  className="btn-press inline-flex items-center gap-0.5 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300"
+                  className="btn-press inline-flex items-center gap-0.5 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
                 >
                   <span>{`明细 ${summary.monthItems.length}笔`}</span>
                   <ChevronDown

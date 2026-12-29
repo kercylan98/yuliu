@@ -729,6 +729,7 @@ describe('Section 9: Seed Data & Exact Regression Assertions', () => {
   it('all 4 consumer life templates build cleanly and pass strict cashflow identity checks', () => {
     for (const tpl of LIFE_TEMPLATES) {
       const bundle = buildLifeTemplate(tpl.id, `tpl-${tpl.id}`);
+      expect(Boolean(bundle.ledger.birthDate), `Template ${tpl.id} should define birthDate`).toBe(true);
       const res = calculateCashflow(bundle.ledger, bundle.prePeriod, bundle.entries);
       expect(res.identityCheck.passed, `Template ${tpl.id} failed identity check`).toBe(true);
       expect(res.monthlyViews.length).toBe(tpl.horizonMonths + 1);
@@ -736,6 +737,9 @@ describe('Section 9: Seed Data & Exact Regression Assertions', () => {
         baseCalc: res,
       });
       expect(prob.branchCount).toBeGreaterThanOrEqual(1);
+      if (tpl.id === 'family_mortgage') {
+        expect(prob.hasChoiceBranches).toBe(true);
+      }
     }
   });
 });
