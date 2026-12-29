@@ -2784,6 +2784,30 @@ const EXACT_PHRASES: Record<string, Quad> = {
   ],
   '日常消费核销': ['日常消費核銷', 'Daily Overspend', '日常支出超過', '일상 지출 초과'],
   '日常消费超支': ['日常消費超支', 'Daily Overspend', '日常支出超過', '일상 지출 초과'],
+  '记一笔 / 支持 Ctrl+K 一句话快记与 CSV 导入': [
+    '記一筆 / 支援 Ctrl+K 一句話快記與 CSV 匯入',
+    'Add entry · Press Ctrl+K for quick NLP & CSV import',
+    '項目を追加（Ctrl+K で一言入力・CSV取込対応）',
+    '항목 추가 · Ctrl+K로 한줄 입력 및 CSV 가져오기 지원',
+  ],
+  '生成脱敏命运签与财务体检海报': [
+    '產生脫敏命運籤與財務體檢海報',
+    'Generate masked fate card & financial health poster',
+    '金額非表示の運命カード・財務診断ポスターを作成',
+    '금액 숨김 운명 카드 및 재무 건강 포스터 생성',
+  ],
+  '系统根据当前账本自动测算：达到该年龄后停工，资产与养老金可维持至 90 岁': [
+    '系統根據目前帳本自動測算：達到該年齡後停工，資產與養老金可維持至 90 歲',
+    'Auto-estimated from this ledger: stopping work at this age sustains assets & pension to age 90.',
+    '現在の帳簿から自動試算：この年齢で退職しても90歳まで資産と年金を維持できます。',
+    '현재 장부 기준 자동 시산: 이 나이에 은퇴해도 90세까지 자산과 연금을 유지할 수 있습니다.',
+  ],
+  '点击展开 500 次蒙特卡洛随机波动与黑天鹅体检': [
+    '點擊展開 500 次蒙地卡羅隨機波動與黑天鵝體檢',
+    'Open 500-run Monte Carlo volatility & black-swan stress checkup',
+    '500回モンテカルロ変動＆ブラックスワン耐性診断を開く',
+    '500회 몬테카를로 변동성 및 블랙스완 스트레스 진단 열기',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
