@@ -636,6 +636,97 @@ describe('Killer Value Engines (Decisions, Monte Carlo Stress, Quick Parse, CSV 
         .minus(D(calcOver.summary.globalMinAvailableBuffer))
         .toNumber(),
     ).toBeCloseTo(600, 2);
+
+    // 3. Cash + Credit Card split: budget = 1400, cash = 1000, card = 800 -> overspend = 400 shifts to NEXT month (2027-02), NOT 2027-01!
+    const cardOverLedger = {
+      ...cleanLedger,
+      dailyExpenses: [
+        {
+          id: 'c1',
+          date: '2027-01-10',
+          amount: '1000',
+          category: 'food' as const,
+          payMethod: 'cash' as const,
+          note: '现金吃饭',
+          createdAt: '2027-01-10T12:00:00Z',
+        },
+        {
+          id: 'c2',
+          date: '2027-01-18',
+          amount: '800',
+          category: 'shopping' as const,
+          payMethod: 'credit_card' as const,
+          note: '刷卡购物',
+          createdAt: '2027-01-18T15:00:00Z',
+        },
+      ],
+    };
+    const cardSummary = computeMonthlyDailyBudgetSummary(
+      cardOverLedger,
+      seed.entries,
+      '2027-01',
+      '2027-01-18',
+    );
+    expect(cardSummary.cashSpentThisMonth).toBe('1000.00');
+    expect(cardSummary.creditCardSpentThisMonth).toBe('800.00');
+    expect(cardSummary.cashOverspend).toBe('0.00');
+    expect(cardSummary.creditCardOverspend).toBe('400.00');
+
+    const calcCardOver = calculateCashflow(cardOverLedger, seed.prePeriod, seed.entries);
+    expect(calcCardOver.identityCheck.passed).toBe(true);
+    // Period 1 (2027-01) closing balance MUST stay identical to baseline!
+    expect(calcCardOver.monthlyViews[1].closingBalance).toBe(
+      baseCalc.monthlyViews[1].closingBalance,
+    );
+    // Period 2 (2027-02) closing balance drops by EXACTLY 400 via credit-card overspend repayment!
+    expect(
+      D(baseCalc.monthlyViews[2].closingBalance)
+        .minus(D(calcCardOver.monthlyViews[2].closingBalance))
+        .toNumber(),
+    ).toBeCloseTo(400, 2);
+    const cardRepayEvs = calcCardOver.events.filter(
+      (e) => e.entryCode === 'daily_card_overspend_repay',
+    );
+    expect(cardRepayEvs).toHaveLength(1);
+    expect(cardRepayEvs[0].monthKey).toBe('2027-02');
+    expect(D(cardRepayEvs[0].signedCashDelta).toNumber()).toBeCloseTo(-400, 2);
+
+    // 4. Mixed overspend: budget = 1400, cash = 1600, card = 200 -> 200 hits 2027-01, 200 hits 2027-02!
+    const mixedOverLedger = {
+      ...cleanLedger,
+      dailyExpenses: [
+        {
+          id: 'm1',
+          date: '2027-01-10',
+          amount: '1600',
+          category: 'food' as const,
+          payMethod: 'cash' as const,
+          note: '现金大聚餐',
+          createdAt: '2027-01-10T12:00:00Z',
+        },
+        {
+          id: 'm2',
+          date: '2027-01-18',
+          amount: '200',
+          category: 'transport' as const,
+          payMethod: 'credit_card' as const,
+          note: '刷卡打车',
+          createdAt: '2027-01-18T15:00:00Z',
+        },
+      ],
+    };
+    const calcMixed = calculateCashflow(mixedOverLedger, seed.prePeriod, seed.entries);
+    expect(calcMixed.identityCheck.passed).toBe(true);
+    expect(
+      D(baseCalc.monthlyViews[1].closingBalance)
+        .minus(D(calcMixed.monthlyViews[1].closingBalance))
+        .toNumber(),
+    ).toBeCloseTo(200, 2);
+    expect(
+      D(baseCalc.monthlyViews[2].closingBalance)
+        .minus(D(calcMixed.monthlyViews[2].closingBalance))
+        .toNumber(),
+    ).toBeCloseTo(400, 2);
   });
 
   it('propagates income and recurring expense fluctuation bounds directly into Monte Carlo cash volatility bands even with zero investments', () => {

@@ -2762,6 +2762,26 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '메인 차트에 500회 몬테카를로 P10–P90 변동성 구간(수입·지출 및 투자 변동 포함)을 표시합니다.',
   ],
   '已计入曲线': ['已計入曲線', 'Applied to Curve', 'グラフ反映済', '곡선 반영됨'],
+  '刷卡': ['刷卡', 'Card', 'カード', '카드'],
+  '计入下月还卡': ['計入下月還卡', 'Billed Next Mo', '翌月カード請求', '다음 달 카드결제'],
+  '记花销，如：午饭 38 或 聚餐 260 刷卡': [
+    '記花銷，如：午飯 38 或 聚餐 260 刷卡',
+    'Log spend, e.g. Lunch 18 or Dinner 80 card',
+    '記録（例：ランチ 1200 / 会食 5000 カード）',
+    '기록 (예: 점심 12000 / 회식 50000 카드)',
+  ],
+  '预算内不重复扣款；现金超支扣当月，刷卡超支自动计入下月还卡': [
+    '預算內不重複扣款；現金超支扣當月，刷卡超支自動計入下月還卡',
+    'In-budget logs never double-count; cash overspend deducts now, card overspend bills next month.',
+    '予算内は二重計上なし。現金超過は今月、カード超過は翌月返済へ自動計上。',
+    '예산 내 중복 차감 없음 · 현금 초과는 당월, 카드 초과는 다음 달 결제로 자동 반영됩니다.',
+  ],
+  '日常刷卡超支还款（过渡期）': [
+    '日常刷卡超支還款（過渡期）',
+    'Daily Card Overspend Repayment (Pre-Period)',
+    '日常カード超過返済（移行期）',
+    '일상 카드 초과 상환 (전환기)',
+  ],
   '日常消费核销': ['日常消費核銷', 'Daily Overspend', '日常支出超過', '일상 지출 초과'],
   '日常消费超支': ['日常消費超支', 'Daily Overspend', '日常支出超過', '일상 지출 초과'],
 };
@@ -4986,6 +5006,61 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
   if ((m = trimmed.match(/^已超支\s+([^·]+)$/))) {
     const [, amt] = m;
     const out: Quad = [`已超支 ${amt}`, `Over by ${amt}`, `${amt} 超過`, `${amt} 초과`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^含刷卡\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`含刷卡 ${amt}`, `Card ${amt}`, `カード ${amt}`, `카드 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当月\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`當月 ${amt}`, `Now ${amt}`, `今月 ${amt}`, `당월 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^下月还卡\s+([^·]+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [`下月還卡 ${amt}`, `Next-Mo Card ${amt}`, `翌月カード ${amt}`, `익월 카드 ${amt}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^日常刷卡超支还款（([\d-]+)）$/))) {
+    const [, mk] = m;
+    const out: Quad = [
+      `日常刷卡超支還款（${mk}）`,
+      `Daily Card Overspend Repayment (${mk})`,
+      `日常カード超過返済（${mk}）`,
+      `일상 카드 초과 상환 (${mk})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^过渡期现金消费超出过渡预算\s+([^·]+)$/))) {
+    const [, ov] = m;
+    const out: Quad = [
+      `過渡期現金消費超出過渡預算 ${ov}`,
+      `Pre-period cash spend exceeded budget by ${ov}`,
+      `移行期の現金支出が予算を ${ov} 超過`,
+      `전환기 현금 지출이 예산을 ${ov} 초과`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^过渡期日常刷卡共\s*(\d+)\s*笔，超预算部分于\s*([\d-]+)\s*还卡$/))) {
+    const [, n, mk] = m;
+    const out: Quad = [
+      `過渡期日常刷卡共 ${n} 筆，超預算部分於 ${mk} 還卡`,
+      `${n} pre-period card spend(s); overspend billed in ${mk}`,
+      `移行期カード支出 ${n}件の予算超過分を ${mk} に返済`,
+      `전환기 일상 카드 ${n}건 중 예산 초과분 ${mk} 결제`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([\d-]+)\s*日常刷卡共\s*(\d+)\s*笔，超预算部分于\s*([\d-]+)\s*还卡$/))) {
+    const [, srcMk, n, mk] = m;
+    const out: Quad = [
+      `${srcMk} 日常刷卡共 ${n} 筆，超預算部分於 ${mk} 還卡`,
+      `${srcMk}: ${n} card spend(s); overspend billed in ${mk}`,
+      `${srcMk} カード支出 ${n}件の予算超過分を ${mk} に返済`,
+      `${srcMk} 일상 카드 ${n}건 중 예산 초과분 ${mk} 결제`,
+    ];
     return out[idx];
   }
   if ((m = trimmed.match(/^明细\s*(\d+)\s*笔$/))) {

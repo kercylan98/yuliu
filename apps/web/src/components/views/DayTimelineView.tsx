@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2, Wallet } from 'lucide-react';
+import { Banknote, ChevronLeft, ChevronRight, CreditCard, Plus, Trash2, Wallet } from 'lucide-react';
 import {
   D,
   getDayView,
   type CashEvent,
   type DailyExpenseCategory,
   type DailyExpenseItem,
+  type DailyExpensePayMethod,
   type FullRunResponse,
 } from '@yuliu/shared';
 import {
@@ -52,6 +53,8 @@ export function DayTimelineView({
   const [daySpendInput, setDaySpendInput] = useState('');
   const [daySpendCat, setDaySpendCat] = useState<DailyExpenseCategory>('food');
   const [dayCatTouched, setDayCatTouched] = useState(false);
+  const [dayPayMethod, setDayPayMethod] = useState<DailyExpensePayMethod>('cash');
+  const [dayPayTouched, setDayPayTouched] = useState(false);
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, CashEvent[]>();
@@ -84,9 +87,17 @@ export function DayTimelineView({
   );
 
   const parsedDaySpend = useMemo(
-    () => parseQuickDailyExpense(daySpendInput, daySpendCat, dayCatTouched),
-    [daySpendInput, daySpendCat, dayCatTouched],
+    () =>
+      parseQuickDailyExpense(
+        daySpendInput,
+        daySpendCat,
+        dayCatTouched,
+        dayPayMethod,
+        dayPayTouched,
+      ),
+    [daySpendInput, daySpendCat, dayCatTouched, dayPayMethod, dayPayTouched],
   );
+  const effectiveDayPay = parsedDaySpend?.payMethod ?? dayPayMethod;
 
   const eventDates = useMemo(
     () => Array.from(eventsByDate.keys()).sort(),
@@ -407,6 +418,11 @@ export function DayTimelineView({
                         <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
                           {DAILY_EXPENSE_CATEGORY_LABEL[item.category]}
                         </span>
+                        {item.payMethod === 'credit_card' && (
+                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                            刷卡
+                          </span>
+                        )}
                         <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">
                           {item.note || DAILY_EXPENSE_CATEGORY_LABEL[item.category]}
                         </span>
@@ -440,10 +456,12 @@ export function DayTimelineView({
                       date: selectedDate,
                       amount: parsedDaySpend.amount,
                       category: parsedDaySpend.category,
+                      payMethod: parsedDaySpend.payMethod,
                       note: parsedDaySpend.note || DAILY_EXPENSE_CATEGORY_LABEL[parsedDaySpend.category],
                     });
                     setDaySpendInput('');
                     setDayCatTouched(false);
+                    setDayPayTouched(false);
                   }}
                   className="flex flex-wrap items-center gap-2"
                 >
@@ -475,6 +493,38 @@ export function DayTimelineView({
                         </button>
                       );
                     })}
+                  </div>
+                  <div className="inline-flex shrink-0 items-center rounded-lg bg-zinc-100 p-0.5 text-[11px] dark:bg-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDayPayMethod('cash');
+                        setDayPayTouched(true);
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                        effectiveDayPay === 'cash'
+                          ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
+                          : 'text-zinc-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      <Banknote className="h-3 w-3" />
+                      <span>现金</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDayPayMethod('credit_card');
+                        setDayPayTouched(true);
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                        effectiveDayPay === 'credit_card'
+                          ? 'bg-amber-500 text-white shadow-2xs'
+                          : 'text-zinc-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      <CreditCard className="h-3 w-3" />
+                      <span>刷卡</span>
+                    </button>
                   </div>
                   <button
                     type="submit"

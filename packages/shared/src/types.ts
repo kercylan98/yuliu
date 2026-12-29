@@ -157,6 +157,8 @@ export type DailyExpenseCategory =
   | 'medical'
   | 'other';
 
+export type DailyExpensePayMethod = 'cash' | 'credit_card';
+
 export interface DailyExpenseItem {
   id: string;
   /** YYYY-MM-DD */
@@ -164,6 +166,8 @@ export interface DailyExpenseItem {
   /** Positive decimal string */
   amount: string;
   category: DailyExpenseCategory;
+  /** Payment channel: cash/debit deducts in current month; credit_card overspend shifts to next month's bill */
+  payMethod?: DailyExpensePayMethod;
   note: string;
   createdAt: string;
 }

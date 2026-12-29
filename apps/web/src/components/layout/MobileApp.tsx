@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Banknote,
   BookOpen,
   CalendarDays,
   ChevronRight,
   Cloud,
   CloudOff,
+  CreditCard,
   Dice5,
   Eye,
   FileSpreadsheet,
@@ -46,6 +48,7 @@ import {
   resolveInvestmentCategory,
   type DailyExpenseCategory,
   type DailyExpenseItem,
+  type DailyExpensePayMethod,
   type Entry,
   type EntryKind,
   type FinancingPayload,
@@ -363,6 +366,8 @@ export function MobileApp({
   const [mobileDaySpendInput, setMobileDaySpendInput] = useState('');
   const [mobileDaySpendCat, setMobileDaySpendCat] = useState<DailyExpenseCategory>('food');
   const [mobileDayCatTouched, setMobileDayCatTouched] = useState(false);
+  const [mobileDayPayMethod, setMobileDayPayMethod] = useState<DailyExpensePayMethod>('cash');
+  const [mobileDayPayTouched, setMobileDayPayTouched] = useState(false);
 
   // Sync default calendar date to today whenever active ledger switches
   useEffect(() => {
@@ -654,9 +659,23 @@ export function MobileApp({
     [ledger.dailyExpenses, activeMobileDate],
   );
   const parsedMobileDaySpend = useMemo(
-    () => parseQuickDailyExpense(mobileDaySpendInput, mobileDaySpendCat, mobileDayCatTouched),
-    [mobileDaySpendInput, mobileDaySpendCat, mobileDayCatTouched],
+    () =>
+      parseQuickDailyExpense(
+        mobileDaySpendInput,
+        mobileDaySpendCat,
+        mobileDayCatTouched,
+        mobileDayPayMethod,
+        mobileDayPayTouched,
+      ),
+    [
+      mobileDaySpendInput,
+      mobileDaySpendCat,
+      mobileDayCatTouched,
+      mobileDayPayMethod,
+      mobileDayPayTouched,
+    ],
   );
+  const effectiveMobileDayPay = parsedMobileDaySpend?.payMethod ?? mobileDayPayMethod;
 
   const tabTitle =
     tab === 'overview'
@@ -917,6 +936,11 @@ export function MobileApp({
                               <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
                                 {DAILY_EXPENSE_CATEGORY_LABEL[item.category]}
                               </span>
+                              {item.payMethod === 'credit_card' && (
+                                <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                                  刷卡
+                                </span>
+                              )}
                               <span className="truncate font-medium">
                                 {item.note || DAILY_EXPENSE_CATEGORY_LABEL[item.category]}
                               </span>
@@ -947,12 +971,14 @@ export function MobileApp({
                             date: activeMobileDate,
                             amount: parsedMobileDaySpend.amount,
                             category: parsedMobileDaySpend.category,
+                            payMethod: parsedMobileDaySpend.payMethod,
                             note:
                               parsedMobileDaySpend.note ||
                               DAILY_EXPENSE_CATEGORY_LABEL[parsedMobileDaySpend.category],
                           });
                           setMobileDaySpendInput('');
                           setMobileDayCatTouched(false);
+                          setMobileDayPayTouched(false);
                         }}
                         className="space-y-2"
                       >
@@ -973,28 +999,62 @@ export function MobileApp({
                             <span>记消费</span>
                           </button>
                         </div>
-                        <div className="flex flex-wrap gap-1">
-                          {DAILY_EXPENSE_CATEGORY_OPTIONS.map((opt) => {
-                            const active =
-                              (parsedMobileDaySpend?.category ?? mobileDaySpendCat) === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                onClick={() => {
-                                  setMobileDaySpendCat(opt.value);
-                                  setMobileDayCatTouched(true);
-                                }}
-                                className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
-                                  active
-                                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                                    : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap gap-1">
+                            {DAILY_EXPENSE_CATEGORY_OPTIONS.map((opt) => {
+                              const active =
+                                (parsedMobileDaySpend?.category ?? mobileDaySpendCat) === opt.value;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setMobileDaySpendCat(opt.value);
+                                    setMobileDayCatTouched(true);
+                                  }}
+                                  className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
+                                    active
+                                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                                      : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="inline-flex shrink-0 items-center rounded-lg bg-zinc-100 p-0.5 text-[11px] dark:bg-zinc-800">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMobileDayPayMethod('cash');
+                                setMobileDayPayTouched(true);
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                                effectiveMobileDayPay === 'cash'
+                                  ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
+                                  : 'text-zinc-500 dark:text-zinc-400'
+                              }`}
+                            >
+                              <Banknote className="h-3 w-3" />
+                              <span>现金</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMobileDayPayMethod('credit_card');
+                                setMobileDayPayTouched(true);
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                                effectiveMobileDayPay === 'credit_card'
+                                  ? 'bg-amber-500 text-white shadow-2xs'
+                                  : 'text-zinc-500 dark:text-zinc-400'
+                              }`}
+                            >
+                              <CreditCard className="h-3 w-3" />
+                              <span>刷卡</span>
+                            </button>
+                          </div>
                         </div>
                       </form>
                     )}

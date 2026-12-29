@@ -541,8 +541,12 @@ export interface MonthlyDailyBudgetSummary {
   budgetMonthly: string;
   hasExplicitLivingBudget: boolean;
   spentThisMonth: string;
+  cashSpentThisMonth: string;
+  creditCardSpentThisMonth: string;
   remaining: string;
   overspend: string;
+  cashOverspend: string;
+  creditCardOverspend: string;
   usedPct: number;
   daysInMonth: number;
   daysRemaining: number;
@@ -609,12 +613,20 @@ export function computeMonthlyDailyBudgetSummary(
     .sort((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(a.createdAt)));
 
   const spent = monthItems.reduce((sum, it) => sum.plus(D(it.amount)), new Decimal(0));
+  const cashSpent = monthItems
+    .filter((it) => (it.payMethod ?? 'cash') !== 'credit_card')
+    .reduce((sum, it) => sum.plus(D(it.amount)), new Decimal(0));
+  const cardSpent = monthItems
+    .filter((it) => it.payMethod === 'credit_card')
+    .reduce((sum, it) => sum.plus(D(it.amount)), new Decimal(0));
   const todaySpent = allItems
     .filter((item) => item.date === referenceDate && D(item.amount).gt(0))
     .reduce((sum, it) => sum.plus(D(it.amount)), new Decimal(0));
 
   const remaining = budget.minus(spent);
   const overspend = remaining.lt(0) ? remaining.abs() : new Decimal(0);
+  const cashOverspend = Decimal.max(new Decimal(0), cashSpent.minus(budget));
+  const creditCardOverspend = Decimal.max(new Decimal(0), overspend.minus(cashOverspend));
   const usedPct = budget.gt(0)
     ? Math.round(spent.div(budget).mul(100).toNumber())
     : spent.gt(0)
@@ -629,8 +641,12 @@ export function computeMonthlyDailyBudgetSummary(
     budgetMonthly: toMoney2(budget),
     hasExplicitLivingBudget,
     spentThisMonth: toMoney2(spent),
+    cashSpentThisMonth: toMoney2(cashSpent),
+    creditCardSpentThisMonth: toMoney2(cardSpent),
     remaining: toMoney2(remaining),
     overspend: toMoney2(overspend),
+    cashOverspend: toMoney2(cashOverspend),
+    creditCardOverspend: toMoney2(creditCardOverspend),
     usedPct,
     daysInMonth,
     daysRemaining,
@@ -1285,34 +1301,67 @@ export function calculateCashflow(
       }
     }
 
-    // Reconcile daily spending logs in pre-period against prePeriod.actualSpent (zero double-counting!)
+    // Reconcile daily spending logs in pre-period against prePeriod.actualSpent (cash hits now; credit-card overspend shifts to next month!)
     const preDailyItems = (ledger.dailyExpenses ?? []).filter(
       (it) => it.date >= prePeriod.startDate && it.date < prePeriod.endDate && D(it.amount).gt(0),
     );
     if (preDailyItems.length > 0) {
-      const preDailyTotal = preDailyItems.reduce((s, it) => s.plus(D(it.amount)), new Decimal(0));
+      const preCashItems = preDailyItems.filter((it) => (it.payMethod ?? 'cash') !== 'credit_card');
+      const preCardItems = preDailyItems.filter((it) => it.payMethod === 'credit_card');
+      const preCashTotal = preCashItems.reduce((s, it) => s.plus(D(it.amount)), new Decimal(0));
+      const preCardTotal = preCardItems.reduce((s, it) => s.plus(D(it.amount)), new Decimal(0));
+      const preDailyTotal = preCashTotal.plus(preCardTotal);
       const preOverspend = preDailyTotal.minus(preSpent);
       if (preOverspend.gt(0)) {
-        const latestDate = preDailyItems.reduce(
-          (maxD, it) => (it.date > maxD ? it.date : maxD),
-          preDailyItems[0].date,
-        );
-        prePending.push({
-          date: latestDate,
-          priority: 52,
-          order: ++preOrder,
-          entryId: null,
-          entryCode: 'daily_overspend',
-          title: `日常消费超支核销（已记 ¥${toMoney2(preDailyTotal)}）`,
-          flowType: 'outflow',
-          columnKey: 'out_daily_overspend',
-          columnLabel: '日常消费超支',
-          amount: preOverspend,
-          debtDelta: new Decimal(0),
-          confirmedStatus: 'confirmed',
-          tags: ['daily_overspend', 'pre_period'],
-          notes: `过渡期实记 ${preDailyItems.length} 笔消费，超出过渡预算 ¥${toMoney2(preOverspend)}`,
-        });
+        const preCashOver = Decimal.max(new Decimal(0), preCashTotal.minus(preSpent));
+        const preCardOver = Decimal.max(new Decimal(0), preOverspend.minus(preCashOver));
+        if (preCashOver.gt(0)) {
+          const latestCashDate = (preCashItems.length > 0 ? preCashItems : preDailyItems).reduce(
+            (maxD, it) => (it.date > maxD ? it.date : maxD),
+            (preCashItems[0] ?? preDailyItems[0]).date,
+          );
+          prePending.push({
+            date: latestCashDate,
+            priority: 52,
+            order: ++preOrder,
+            entryId: null,
+            entryCode: 'daily_overspend',
+            title: `日常消费超支核销（已记 ¥${toMoney2(preDailyTotal)}）`,
+            flowType: 'outflow',
+            columnKey: 'out_daily_overspend',
+            columnLabel: '日常消费超支',
+            amount: preCashOver,
+            debtDelta: new Decimal(0),
+            confirmedStatus: 'confirmed',
+            tags: ['daily_overspend', 'pre_period'],
+            notes: `过渡期现金消费超出过渡预算 ¥${toMoney2(preCashOver)}`,
+          });
+        }
+        if (preCardOver.gt(0)) {
+          const latestCardDate = (preCardItems.length > 0 ? preCardItems : preDailyItems).reduce(
+            (maxD, it) => (it.date > maxD ? it.date : maxD),
+            (preCardItems[0] ?? preDailyItems[0]).date,
+          );
+          let repayMonth = addMonths(latestCardDate.slice(0, 7), 1);
+          if (repayMonth < firstMonthKey) repayMonth = firstMonthKey;
+          const repayDate = makeMonthDate(repayMonth, ledger.paydayDay);
+          scheduleDeferred(repayMonth, {
+            date: repayDate,
+            priority: 44,
+            order: 0,
+            entryId: null,
+            entryCode: 'daily_card_overspend_repay',
+            title: `日常刷卡超支还款（过渡期）`,
+            flowType: 'repayment',
+            columnKey: 'out_daily_overspend',
+            columnLabel: '日常消费核销',
+            amount: preCardOver,
+            debtDelta: new Decimal(0),
+            confirmedStatus: 'confirmed',
+            tags: ['daily_overspend', 'credit_card_repay'],
+            notes: `过渡期日常刷卡共 ${preCardItems.length} 笔，超预算部分于 ${repayMonth} 还卡`,
+          });
+        }
       }
     }
 
@@ -2067,12 +2116,18 @@ export function calculateCashflow(
       }
     }
 
-    // Reconcile logged daily expenses in this period against the monthly living budget pool (ONLY overspend deducts extra!)
+    // Reconcile logged daily expenses in this period against the monthly living budget pool
+    // Cash overspend hits THIS period; credit-card overspend automatically shifts to NEXT month's card repayment!
     const monthDailyItems = (ledger.dailyExpenses ?? []).filter(
       (it) => it.date >= monthStart && it.date <= monthEnd && D(it.amount).gt(0),
     );
     if (monthDailyItems.length > 0) {
-      const monthDailyTotal = monthDailyItems.reduce((s, it) => s.plus(D(it.amount)), new Decimal(0));
+      const monthCashItems = monthDailyItems.filter((it) => (it.payMethod ?? 'cash') !== 'credit_card');
+      const monthCardItems = monthDailyItems.filter((it) => it.payMethod === 'credit_card');
+      const monthCashTotal = monthCashItems.reduce((s, it) => s.plus(D(it.amount)), new Decimal(0));
+      const monthCardTotal = monthCardItems.reduce((s, it) => s.plus(D(it.amount)), new Decimal(0));
+      const monthDailyTotal = monthCashTotal.plus(monthCardTotal);
+
       let monthLivingBudget = new Decimal(0);
       if (
         isNonEmptyDecimal(ledger.dailyBudgetMonthlyOverride) &&
@@ -2090,31 +2145,57 @@ export function calculateCashflow(
       }
       const monthOverspend = monthDailyTotal.minus(monthLivingBudget);
       if (monthOverspend.gt(0)) {
-        let latestDate = monthDailyItems.reduce(
-          (maxD, it) => (it.date > maxD ? it.date : maxD),
-          monthDailyItems[0].date,
-        );
-        if (latestDate < monthStart) latestDate = monthStart;
-        if (latestDate > monthEnd) latestDate = monthEnd;
-        pending.push({
-          date: latestDate,
-          priority: 52,
-          order: ++orderCounter,
-          entryId: null,
-          entryCode: 'daily_overspend',
-          title:
-            monthLivingBudget.gt(0)
-              ? `日常消费超支核销（已记 ¥${toMoney2(monthDailyTotal)} / 预算 ¥${toMoney2(monthLivingBudget)}）`
-              : `日常随手记消费（共 ${monthDailyItems.length} 笔）`,
-          flowType: 'outflow',
-          columnKey: 'out_daily_overspend',
-          columnLabel: '日常消费核销',
-          amount: monthOverspend,
-          debtDelta: new Decimal(0),
-          confirmedStatus: 'confirmed',
-          tags: ['daily_overspend'],
-          notes: `本月共记 ${monthDailyItems.length} 笔日常消费`,
-        });
+        const cashOver = Decimal.max(new Decimal(0), monthCashTotal.minus(monthLivingBudget));
+        const cardOver = Decimal.max(new Decimal(0), monthOverspend.minus(cashOver));
+
+        if (cashOver.gt(0)) {
+          let latestCashDate = (monthCashItems.length > 0 ? monthCashItems : monthDailyItems).reduce(
+            (maxD, it) => (it.date > maxD ? it.date : maxD),
+            (monthCashItems[0] ?? monthDailyItems[0]).date,
+          );
+          if (latestCashDate < monthStart) latestCashDate = monthStart;
+          if (latestCashDate > monthEnd) latestCashDate = monthEnd;
+          pending.push({
+            date: latestCashDate,
+            priority: 52,
+            order: ++orderCounter,
+            entryId: null,
+            entryCode: 'daily_overspend',
+            title:
+              monthLivingBudget.gt(0)
+                ? `日常消费超支核销（已记 ¥${toMoney2(monthDailyTotal)} / 预算 ¥${toMoney2(monthLivingBudget)}）`
+                : `日常随手记消费（共 ${monthCashItems.length} 笔）`,
+            flowType: 'outflow',
+            columnKey: 'out_daily_overspend',
+            columnLabel: '日常消费核销',
+            amount: cashOver,
+            debtDelta: new Decimal(0),
+            confirmedStatus: 'confirmed',
+            tags: ['daily_overspend'],
+            notes: `本月共记 ${monthDailyItems.length} 笔日常消费`,
+          });
+        }
+
+        if (cardOver.gt(0)) {
+          const repayMonth = addMonths(monthKey, 1);
+          const repayDate = makeMonthDate(repayMonth, ledger.paydayDay);
+          scheduleDeferred(repayMonth, {
+            date: repayDate,
+            priority: 44,
+            order: 0,
+            entryId: null,
+            entryCode: 'daily_card_overspend_repay',
+            title: `日常刷卡超支还款（${monthKey}）`,
+            flowType: 'repayment',
+            columnKey: 'out_daily_overspend',
+            columnLabel: '日常消费核销',
+            amount: cardOver,
+            debtDelta: new Decimal(0),
+            confirmedStatus: 'confirmed',
+            tags: ['daily_overspend', 'credit_card_repay'],
+            notes: `${monthKey} 日常刷卡共 ${monthCardItems.length} 笔，超预算部分于 ${repayMonth} 还卡`,
+          });
+        }
       }
     }
 
