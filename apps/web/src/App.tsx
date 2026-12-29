@@ -832,15 +832,22 @@ function YuliuWorkspaceApp() {
 
   const handleCalibrateLivingBudget = (amount: string, livingEntryId: string | null) => {
     if (isPreviewMode) return;
-    if (livingEntryId) {
-      ws.updateEntry(livingEntryId, { payload: { amount } }, true);
-      if (ledger.dailyBudgetMonthlyOverride) {
-        ws.updateLedger({ dailyBudgetMonthlyOverride: null });
-      }
-    } else {
-      ws.updateLedger({ dailyBudgetMonthlyOverride: amount });
-    }
+    ws.calibrateLivingBudget(amount, livingEntryId);
     setUndoToast(`已将生活费预算校准为 ${fmtMoney(amount)}/月`);
+  };
+
+  const handleMergeCashIncome = (entryId: string, amount: string) => {
+    if (isPreviewMode) return;
+    const res = ws.mergeCashIncomeToStartingCash(entryId, amount);
+    if (res) {
+      setUndoToast(`已将 ${fmtMoney(res.mergedAmount)} 合并至起算现金，并停用「${res.entryName}」`);
+    }
+  };
+
+  const handleRestoreAllInactive = (entryIds: string[]) => {
+    if (isPreviewMode || entryIds.length === 0) return;
+    ws.restoreEntriesBatch(entryIds);
+    setUndoToast(`已恢复启用 ${entryIds.length} 条停用条目`);
   };
 
   const handleSolidifyUnexpectedBuffer = (
@@ -861,11 +868,10 @@ function YuliuWorkspaceApp() {
     mode: 'commit' | 'choice',
   ) => {
     if (isPreviewMode || items.length === 0) return;
-    let lastId: string | null = null;
-    for (const item of items) {
-      const id = ws.createEntry(item);
-      if (id) lastId = id;
-    }
+    const lastId = ws.createEntriesBatch(
+      items,
+      mode === 'choice' ? `加入「做/不做」抉择 (${items.length} 项)` : `写入解危方案 (${items.length} 项)`,
+    );
     if (lastId) {
       const last = items[items.length - 1];
       setLastCreated({ entryId: lastId, kind: last.kind, name: last.name, ts: Date.now() });
@@ -941,6 +947,8 @@ function YuliuWorkspaceApp() {
           onUpdateEntry={(id, patch, imm) => !isPreviewMode && ws.updateEntry(id, patch, imm)}
           onCloneEntry={(e) => !isPreviewMode && ws.cloneEntry(e.id)}
           onDeleteEntry={(e) => !isPreviewMode && ws.deleteEntry(e.id)}
+          onMergeCashIncome={handleMergeCashIncome}
+          onRestoreAllInactive={handleRestoreAllInactive}
           onOpenNewEntry={(kind, groupId) => {
             if (!isPreviewMode) {
               setNewEntryGroupId(groupId ?? null);
@@ -1183,6 +1191,13 @@ function YuliuWorkspaceApp() {
             onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
             onClose={handleCloseRetirement}
           />
+        )}
+        {undoToast && (
+          <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2">
+            <div className="animate-pop-in rounded-full bg-zinc-900/95 px-4 py-2 text-center text-xs font-medium text-white shadow-lg dark:bg-zinc-100/95 dark:text-zinc-900">
+              {undoToast}
+            </div>
+          </div>
         )}
         <MobileTextSpotlight />
       </Suspense>
@@ -1574,6 +1589,9 @@ function YuliuWorkspaceApp() {
                     onSelectPrePeriod={() => !isPreviewMode && setSelectedEntryId('__pre_period__')}
                     onCloneEntry={(e) => ws.cloneEntry(e.id)}
                     onDeleteEntry={(e) => ws.deleteEntry(e.id)}
+                    onMergeCashIncome={handleMergeCashIncome}
+                    onRestoreAllInactive={handleRestoreAllInactive}
+                    onNotify={(msg) => setUndoToast(msg)}
                   />
                 )}
 

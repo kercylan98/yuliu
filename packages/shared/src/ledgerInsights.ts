@@ -302,7 +302,7 @@ export function auditLedgerHealth(
       return (
         p.frequency === 'once' &&
         D(p.amount || '0').gt(0) &&
-        Boolean(p.date && p.date >= prePeriod.startDate && p.date < prePeriod.endDate) &&
+        Boolean(p.date && p.date >= prePeriod.startDate && p.date <= prePeriod.endDate) &&
         /现金|活期|余额|存款|本金|手头|cash|balance|savings/i.test(e.name)
       );
     });

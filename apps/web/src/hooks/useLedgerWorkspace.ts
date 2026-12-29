@@ -56,6 +56,8 @@ function genId(prefix: string): string {
 
 export function useLedgerWorkspace() {
   const [store, setStore] = useState<LocalStoreState>(() => loadLocalStore());
+  const storeRef = useRef<LocalStoreState>(store);
+  storeRef.current = store;
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recalcTick, setRecalcTick] = useState(0);
@@ -96,11 +98,18 @@ export function useLedgerWorkspace() {
     return () => window.removeEventListener('hashchange', checkHash);
   }, []);
 
-  const persist = useCallback((next: LocalStoreState) => {
-    saveLocalStore(next);
-    setStore(next);
-    setRecalcTick((t) => t + 1);
-  }, []);
+  const persist = useCallback(
+    (nextOrUpdater: LocalStoreState | ((prev: LocalStoreState) => LocalStoreState)) => {
+      const prev = storeRef.current;
+      const next =
+        typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater;
+      storeRef.current = next;
+      saveLocalStore(next);
+      setStore(next);
+      setRecalcTick((t) => t + 1);
+    },
+    [],
+  );
 
   const ledgers: Ledger[] = useMemo(
     () =>
@@ -154,14 +163,21 @@ export function useLedgerWorkspace() {
       updater: (cur: StoredLedgerData) => StoredLedgerData,
       recordHistory = true,
     ) => {
-      if (!activeLedgerId) return;
-      const cur = store.ledgers[activeLedgerId];
+      const latest = storeRef.current;
+      const resolvedActiveId =
+        latest.activeLedgerId && latest.ledgers[latest.activeLedgerId]
+          ? latest.activeLedgerId
+          : Object.values(latest.ledgers)
+              .map((d) => d.ledger)
+              .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0]?.id ?? null;
+      if (!resolvedActiveId) return;
+      const cur = latest.ledgers[resolvedActiveId];
       if (!cur) return;
       // Push pre-mutation snapshot to session undo stack and clear redo stack
       const beforeSnap = structuredClone(cur);
       setUndoStack((prev) => [
         ...prev.slice(-(MAX_UNDO_STACK - 1)),
-        { ledgerId: activeLedgerId, label: triggerNote, snapshot: beforeSnap },
+        { ledgerId: resolvedActiveId, label: triggerNote, snapshot: beforeSnap },
       ]);
       setRedoStack([]);
 
@@ -171,13 +187,13 @@ export function useLedgerWorkspace() {
         const preview = computeLocalWorkspaceRun(updated, null, triggerNote, lastRunRef.current);
         updated.history = appendHistory(updated, preview.runData.run);
       }
-      persist({
-        ...store,
+      persist((prev) => ({
+        ...prev,
         lastMutatedAt: new Date().toISOString(),
-        ledgers: { ...store.ledgers, [activeLedgerId]: updated },
-      });
+        ledgers: { ...prev.ledgers, [resolvedActiveId]: updated },
+      }));
     },
-    [activeLedgerId, store, persist],
+    [persist],
   );
 
   const activeUndoList = useMemo(
@@ -190,8 +206,9 @@ export function useLedgerWorkspace() {
   );
 
   const undo = useCallback(() => {
+    const latest = storeRef.current;
     if (!activeLedgerId) return;
-    const cur = store.ledgers[activeLedgerId];
+    const cur = latest.ledgers[activeLedgerId];
     if (!cur) return;
     let idx = -1;
     for (let i = undoStack.length - 1; i >= 0; i--) {
@@ -209,16 +226,17 @@ export function useLedgerWorkspace() {
       { ledgerId: activeLedgerId, label: target.label, snapshot: structuredClone(cur) },
     ]);
     lastTriggerNoteRef.current = `撤销：${target.label}`;
-    persist({
-      ...store,
+    persist((prev) => ({
+      ...prev,
       lastMutatedAt: new Date().toISOString(),
-      ledgers: { ...store.ledgers, [activeLedgerId]: structuredClone(target.snapshot) },
-    });
-  }, [activeLedgerId, store, undoStack, persist]);
+      ledgers: { ...prev.ledgers, [activeLedgerId]: structuredClone(target.snapshot) },
+    }));
+  }, [activeLedgerId, undoStack, persist]);
 
   const redo = useCallback(() => {
+    const latest = storeRef.current;
     if (!activeLedgerId) return;
-    const cur = store.ledgers[activeLedgerId];
+    const cur = latest.ledgers[activeLedgerId];
     if (!cur) return;
     let idx = -1;
     for (let i = redoStack.length - 1; i >= 0; i--) {
@@ -236,12 +254,12 @@ export function useLedgerWorkspace() {
       { ledgerId: activeLedgerId, label: target.label, snapshot: structuredClone(cur) },
     ]);
     lastTriggerNoteRef.current = `重做：${target.label}`;
-    persist({
-      ...store,
+    persist((prev) => ({
+      ...prev,
       lastMutatedAt: new Date().toISOString(),
-      ledgers: { ...store.ledgers, [activeLedgerId]: structuredClone(target.snapshot) },
-    });
-  }, [activeLedgerId, store, redoStack, persist]);
+      ledgers: { ...prev.ledgers, [activeLedgerId]: structuredClone(target.snapshot) },
+    }));
+  }, [activeLedgerId, redoStack, persist]);
 
   // ==================== Ledger Lifecycle ====================
 
@@ -261,14 +279,15 @@ export function useLedgerWorkspace() {
       lastRunRef.current = null;
       lastTriggerNoteRef.current = '创建账本';
       setActiveScenarioId(null);
-      persist({
+      persist((prev) => ({
+        ...prev,
         version: 2,
         activeLedgerId: created.ledger.id,
-        ledgers: { ...store.ledgers, [created.ledger.id]: created },
-      });
+        ledgers: { ...prev.ledgers, [created.ledger.id]: created },
+      }));
       return created.ledger;
     },
-    [store, persist],
+    [persist],
   );
 
   const loadDemoLedger = useCallback(() => {
@@ -278,14 +297,14 @@ export function useLedgerWorkspace() {
     lastRunRef.current = null;
     lastTriggerNoteRef.current = '载入示例账本';
     setActiveScenarioId(null);
-    persist({
-      ...store,
+    persist((prev) => ({
+      ...prev,
       version: 2,
       activeLedgerId: demo.ledger.id,
       lastMutatedAt: new Date().toISOString(),
-      ledgers: { ...store.ledgers, [demo.ledger.id]: demo },
-    });
-  }, [store, persist]);
+      ledgers: { ...prev.ledgers, [demo.ledger.id]: demo },
+    }));
+  }, [persist]);
 
   const loadTemplateLedger = useCallback(
     (templateId: LifeTemplateMeta['id']) => {
@@ -295,16 +314,16 @@ export function useLedgerWorkspace() {
       lastRunRef.current = null;
       lastTriggerNoteRef.current = `载入模板：${tpl.ledger.name}`;
       setActiveScenarioId(null);
-      persist({
-        ...store,
+      persist((prev) => ({
+        ...prev,
         version: 2,
         activeLedgerId: tpl.ledger.id,
         lastMutatedAt: new Date().toISOString(),
-        ledgers: { ...store.ledgers, [tpl.ledger.id]: tpl },
-      });
+        ledgers: { ...prev.ledgers, [tpl.ledger.id]: tpl },
+      }));
       return tpl.ledger;
     },
-    [store, persist],
+    [persist],
   );
 
   const createLedgerFromQuiz = useCallback(
@@ -343,21 +362,22 @@ export function useLedgerWorkspace() {
       lastRunRef.current = null;
       lastTriggerNoteRef.current = '由 30 秒命运签生成账本';
       setActiveScenarioId(null);
-      persist({
-        ...store,
+      persist((prev) => ({
+        ...prev,
         version: 2,
         activeLedgerId: ledger.id,
         lastMutatedAt: now,
-        ledgers: { ...store.ledgers, [ledger.id]: created },
-      });
+        ledgers: { ...prev.ledgers, [ledger.id]: created },
+      }));
       return ledger;
     },
-    [store, persist],
+    [persist],
   );
 
   const importBundle = useCallback(
     (bundle: ShareableLedgerBundle, mode: 'new' | 'replace' = 'new') => {
-      if (mode === 'replace' && activeLedgerId && store.ledgers[activeLedgerId]) {
+      const latest = storeRef.current;
+      if (mode === 'replace' && activeLedgerId && latest.ledgers[activeLedgerId]) {
         const replaced = bundleToStoredLedger(bundle, bundle.ledger.name);
         replaced.ledger.id = activeLedgerId;
         replaced.prePeriod.ledgerId = activeLedgerId;
@@ -367,10 +387,10 @@ export function useLedgerWorkspace() {
         replaced.history = appendHistory(replaced, preview.runData.run);
         lastRunRef.current = null;
         setActiveScenarioId(null);
-        persist({
-          ...store,
-          ledgers: { ...store.ledgers, [activeLedgerId]: replaced },
-        });
+        persist((prev) => ({
+          ...prev,
+          ledgers: { ...prev.ledgers, [activeLedgerId]: replaced },
+        }));
         return replaced.ledger;
       }
 
@@ -379,37 +399,40 @@ export function useLedgerWorkspace() {
       imported.history = appendHistory(imported, preview.runData.run);
       lastRunRef.current = null;
       setActiveScenarioId(null);
-      persist({
+      persist((prev) => ({
+        ...prev,
         version: 2,
         activeLedgerId: imported.ledger.id,
-        ledgers: { ...store.ledgers, [imported.ledger.id]: imported },
-      });
+        ledgers: { ...prev.ledgers, [imported.ledger.id]: imported },
+      }));
       return imported.ledger;
     },
-    [activeLedgerId, store, persist],
+    [activeLedgerId, persist],
   );
 
   const deleteLedger = useCallback(
     (ledgerId: string) => {
-      const nextLedgers = { ...store.ledgers };
-      delete nextLedgers[ledgerId];
-      const remaining = Object.keys(nextLedgers);
       lastRunRef.current = null;
       setActiveScenarioId(null);
       const nowIso = new Date().toISOString();
-      persist({
-        ...store,
-        version: 2,
-        activeLedgerId: remaining[0] ?? null,
-        ledgers: nextLedgers,
-        deletedLedgerIds: {
-          ...(store.deletedLedgerIds ?? {}),
-          [ledgerId]: nowIso,
-        },
-        lastMutatedAt: nowIso,
+      persist((prev) => {
+        const nextLedgers = { ...prev.ledgers };
+        delete nextLedgers[ledgerId];
+        const remaining = Object.keys(nextLedgers);
+        return {
+          ...prev,
+          version: 2,
+          activeLedgerId: remaining[0] ?? null,
+          ledgers: nextLedgers,
+          deletedLedgerIds: {
+            ...(prev.deletedLedgerIds ?? {}),
+            [ledgerId]: nowIso,
+          },
+          lastMutatedAt: nowIso,
+        };
       });
     },
-    [store, persist],
+    [persist],
   );
 
   const applyCloudMergeResult = useCallback(
@@ -451,6 +474,7 @@ export function useLedgerWorkspace() {
           deletedLedgerIds: nextDeleted,
           lastBackupAt: syncedAt,
         };
+        storeRef.current = nextState;
         saveLocalStore(nextState);
         return nextState;
       });
@@ -463,24 +487,162 @@ export function useLedgerWorkspace() {
     (ledgerId: string) => {
       lastRunRef.current = null;
       setActiveScenarioId(null);
-      persist({ ...store, activeLedgerId: ledgerId });
+      persist((prev) => ({ ...prev, activeLedgerId: ledgerId }));
     },
-    [store, persist],
+    [persist],
   );
 
   const renameLedger = useCallback(
     (ledgerId: string, nextName: string) => {
       const trimmed = nextName.trim();
-      if (!trimmed || !store.ledgers[ledgerId]) return;
-      const updated = structuredClone(store.ledgers[ledgerId]);
-      updated.ledger.name = trimmed;
-      updated.ledger.updatedAt = new Date().toISOString();
-      persist({
-        ...store,
-        ledgers: { ...store.ledgers, [ledgerId]: updated },
+      if (!trimmed) return;
+      persist((prev) => {
+        if (!prev.ledgers[ledgerId]) return prev;
+        const updated = structuredClone(prev.ledgers[ledgerId]);
+        updated.ledger.name = trimmed;
+        updated.ledger.updatedAt = new Date().toISOString();
+        return {
+          ...prev,
+          ledgers: { ...prev.ledgers, [ledgerId]: updated },
+        };
       });
     },
-    [store, persist],
+    [persist],
+  );
+
+  /** Atomically merges a cash-like one-off income entry into ledger.startingCash & pauses the entry in 1 undoable step */
+  const mergeCashIncomeToStartingCash = useCallback(
+    (entryId: string, fallbackAmount?: string): { mergedAmount: string; entryName: string } | null => {
+      let result: { mergedAmount: string; entryName: string } | null = null;
+      mutateActive(
+        '一键合并现金至起算现金',
+        (cur) => {
+          const target = cur.entries.find((e) => e.id === entryId);
+          if (!target || !target.isActive) return cur;
+          const payloadAmt = (target.payload as { amount?: string | null }).amount;
+          const amtDec = D(payloadAmt ?? fallbackAmount ?? '0');
+          if (amtDec.lte(0)) return cur;
+          const now = new Date().toISOString();
+          const nextStartCash = D(cur.ledger.startingCash || '0').plus(amtDec).toFixed(2);
+          cur.ledger = {
+            ...cur.ledger,
+            startingCash: nextStartCash,
+            updatedAt: now,
+          };
+          cur.entries = cur.entries.map((e) =>
+            e.id === entryId ? { ...e, isActive: false, updatedAt: now } : e,
+          );
+          result = { mergedAmount: amtDec.toFixed(2), entryName: target.name };
+          return cur;
+        },
+        true,
+      );
+      return result;
+    },
+    [mutateActive],
+  );
+
+  /** Atomically restores multiple paused entries in a single undoable step */
+  const restoreEntriesBatch = useCallback(
+    (entryIds: string[]) => {
+      if (entryIds.length === 0) return;
+      const idSet = new Set(entryIds);
+      mutateActive(
+        `批量恢复 ${entryIds.length} 条停用条目`,
+        (cur) => {
+          const now = new Date().toISOString();
+          cur.entries = cur.entries.map((e) =>
+            idSet.has(e.id) ? { ...e, isActive: true, updatedAt: now } : e,
+          );
+          return cur;
+        },
+        true,
+      );
+    },
+    [mutateActive],
+  );
+
+  /** Atomically inserts multiple entries (e.g. Kill-Line rescue pack) in a single undoable step */
+  const createEntriesBatch = useCallback(
+    (
+      items: Array<
+        Omit<Entry, 'id' | 'ledgerId' | 'createdAt' | 'updatedAt' | 'code' | 'sortOrder'> & {
+          code?: string;
+        }
+      >,
+      triggerLabel?: string,
+    ): string | null => {
+      if (items.length === 0) return null;
+      let lastId: string | null = null;
+      mutateActive(
+        triggerLabel || `批量新增 ${items.length} 条条目`,
+        (cur) => {
+          const now = new Date().toISOString();
+          let maxOrder = cur.entries.reduce((m, e) => Math.max(m, e.sortOrder), 0);
+          for (const body of items) {
+            const id = genId('entry');
+            const code = body.code || `${body.kind}_${id.slice(-6)}`;
+            maxOrder += 10;
+            cur.entries.push({
+              ...body,
+              id,
+              ledgerId: cur.ledger.id,
+              code,
+              sortOrder: maxOrder,
+              createdAt: now,
+              updatedAt: now,
+            });
+            lastId = id;
+          }
+          return cur;
+        },
+        true,
+      );
+      return lastId;
+    },
+    [mutateActive],
+  );
+
+  /** Atomically calibrates the living budget entry and clears any monthly daily budget override */
+  const calibrateLivingBudget = useCallback(
+    (amount: string, livingEntryId: string | null) => {
+      mutateActive(
+        `校准生活费预算为 ¥${amount}`,
+        (cur) => {
+          const now = new Date().toISOString();
+          if (livingEntryId) {
+            cur.entries = cur.entries.map((e) =>
+              e.id === livingEntryId
+                ? {
+                    ...e,
+                    payload: {
+                      ...(e.payload as unknown as Record<string, unknown>),
+                      amount,
+                    } as unknown as Entry['payload'],
+                    updatedAt: now,
+                  }
+                : e,
+            );
+            if (cur.ledger.dailyBudgetMonthlyOverride) {
+              cur.ledger = {
+                ...cur.ledger,
+                dailyBudgetMonthlyOverride: null,
+                updatedAt: now,
+              };
+            }
+          } else {
+            cur.ledger = {
+              ...cur.ledger,
+              dailyBudgetMonthlyOverride: amount,
+              updatedAt: now,
+            };
+          }
+          return cur;
+        },
+        true,
+      );
+    },
+    [mutateActive],
   );
 
   const upsertReserve = useCallback(
@@ -1104,11 +1266,11 @@ export function useLedgerWorkspace() {
   }, [activeData]);
 
   const markBackedUp = useCallback(() => {
-    persist({
-      ...store,
+    persist((prev) => ({
+      ...prev,
       lastBackupAt: new Date().toISOString(),
-    });
-  }, [store, persist]);
+    }));
+  }, [persist]);
 
   const allLedgerData = useMemo(
     () =>
@@ -1188,6 +1350,10 @@ export function useLedgerWorkspace() {
     updatePrePeriod,
     updateEntry,
     createEntry,
+    createEntriesBatch,
+    mergeCashIncomeToStartingCash,
+    restoreEntriesBatch,
+    calibrateLivingBudget,
     cloneEntry,
     deleteEntry,
     resetScenarioItem,

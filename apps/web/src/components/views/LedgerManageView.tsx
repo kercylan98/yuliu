@@ -222,6 +222,9 @@ interface LedgerManageViewProps {
   onSelectPrePeriod: () => void;
   onCloneEntry: (entry: Entry) => void;
   onDeleteEntry: (entry: Entry) => void;
+  onMergeCashIncome?: (entryId: string, amount: string) => void;
+  onRestoreAllInactive?: (entryIds: string[]) => void;
+  onNotify?: (msg: string) => void;
 }
 
 export function LedgerManageView({
@@ -243,6 +246,9 @@ export function LedgerManageView({
   onSelectPrePeriod,
   onCloneEntry,
   onDeleteEntry,
+  onMergeCashIncome,
+  onRestoreAllInactive,
+  onNotify,
 }: LedgerManageViewProps) {
   const [kindFilter, setKindFilter] = useState<'all' | Exclude<EntryKind, 'reserve'>>('all');
   const [query, setQuery] = useState('');
@@ -540,16 +546,28 @@ export function LedgerManageView({
         }}
         disabled={disabled}
         onMergeCashIncome={(entryId, amt) => {
-          onUpdateLedger({
-            startingCash: D(ledger.startingCash || '0').plus(D(amt)).toFixed(2),
-          });
-          onUpdateEntry(entryId, { isActive: false }, true);
+          if (onMergeCashIncome) {
+            onMergeCashIncome(entryId, amt);
+          } else {
+            onUpdateLedger({
+              startingCash: D(ledger.startingCash || '0').plus(D(amt)).toFixed(2),
+            });
+            onUpdateEntry(entryId, { isActive: false }, true);
+            onNotify?.(`已将 ${fmtMoney(amt)} 合并至起算现金，并停用原收入条目`);
+          }
         }}
-        onSetSurvivalReserve={(amt) => onUpdateReserve(amt, ledger.startDate)}
-        onFillPrePeriodSpend={(amt) => onUpdatePrePeriod({ actualSpent: amt })}
-        onApplyDebtPayoff={(entryId, targetMonthKey) =>
-          onUpdateEntry(entryId, { payload: { plannedSettlementMonth: targetMonthKey } }, true)
-        }
+        onSetSurvivalReserve={(amt) => {
+          onUpdateReserve(amt, ledger.startDate);
+          onNotify?.(`已将应急备用金设为 ${fmtMoney(amt)}`);
+        }}
+        onFillPrePeriodSpend={(amt) => {
+          onUpdatePrePeriod({ actualSpent: amt });
+          onNotify?.(`已预留过渡期花销 ${fmtMoney(amt)}`);
+        }}
+        onApplyDebtPayoff={(entryId, targetMonthKey) => {
+          onUpdateEntry(entryId, { payload: { plannedSettlementMonth: targetMonthKey } }, true);
+          onNotify?.(`已设为 ${targetMonthKey} 提前结清`);
+        }}
         onOpenBaseline={onSelectPrePeriod}
         onSelectEntry={(entryId) => {
           const found = entries.find((e) => e.id === entryId);
@@ -1223,8 +1241,12 @@ export function LedgerManageView({
               <button
                 type="button"
                 onClick={() => {
-                  for (const item of inactiveEntries) {
-                    onUpdateEntry(item.id, { isActive: true }, true);
+                  if (onRestoreAllInactive) {
+                    onRestoreAllInactive(inactiveEntries.map((x) => x.id));
+                  } else {
+                    for (const item of inactiveEntries) {
+                      onUpdateEntry(item.id, { isActive: true }, true);
+                    }
                   }
                 }}
                 className="btn-press inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"

@@ -181,6 +181,8 @@ interface MobileAppProps {
   ) => void;
   onCloneEntry: (entry: Entry) => void;
   onDeleteEntry: (entry: Entry) => void;
+  onMergeCashIncome?: (entryId: string, amount: string) => void;
+  onRestoreAllInactive?: (entryIds: string[]) => void;
   onOpenNewEntry: (kind: EntryKind, groupId?: string | null) => void;
   onAddDailyExpense?: (item: Omit<DailyExpenseItem, 'id' | 'createdAt'>) => void;
   onDeleteDailyExpense?: (id: string) => void;
@@ -349,6 +351,8 @@ export function MobileApp({
   onUpdateEntry,
   onCloneEntry,
   onDeleteEntry,
+  onMergeCashIncome,
+  onRestoreAllInactive,
   onOpenNewEntry,
   onAddDailyExpense,
   onDeleteDailyExpense,
@@ -2338,16 +2342,28 @@ export function MobileApp({
               }}
               disabled={isReadOnly}
               onMergeCashIncome={(entryId, amt) => {
-                onUpdateLedger({
-                  startingCash: D(ledger.startingCash || '0').plus(D(amt)).toFixed(2),
-                });
-                onUpdateEntry(entryId, { isActive: false }, true);
+                if (onMergeCashIncome) {
+                  onMergeCashIncome(entryId, amt);
+                } else {
+                  onUpdateLedger({
+                    startingCash: D(ledger.startingCash || '0').plus(D(amt)).toFixed(2),
+                  });
+                  onUpdateEntry(entryId, { isActive: false }, true);
+                  onCloudSyncToast?.(`已将 ${fmtMoney(amt)} 合并至起算现金，并停用原收入条目`);
+                }
               }}
-              onSetSurvivalReserve={(amt) => onUpdateReserve(amt, ledger.startDate)}
-              onFillPrePeriodSpend={(amt) => onUpdatePrePeriod({ actualSpent: amt })}
-              onApplyDebtPayoff={(entryId, targetMonthKey) =>
-                onUpdateEntry(entryId, { payload: { plannedSettlementMonth: targetMonthKey } }, true)
-              }
+              onSetSurvivalReserve={(amt) => {
+                onUpdateReserve(amt, ledger.startDate);
+                onCloudSyncToast?.(`已将应急备用金设为 ${fmtMoney(amt)}`);
+              }}
+              onFillPrePeriodSpend={(amt) => {
+                onUpdatePrePeriod({ actualSpent: amt });
+                onCloudSyncToast?.(`已预留过渡期花销 ${fmtMoney(amt)}`);
+              }}
+              onApplyDebtPayoff={(entryId, targetMonthKey) => {
+                onUpdateEntry(entryId, { payload: { plannedSettlementMonth: targetMonthKey } }, true);
+                onCloudSyncToast?.(`已设为 ${targetMonthKey} 提前结清`);
+              }}
               onOpenBaseline={() => !isReadOnly && setEditingPre(true)}
               onSelectEntry={(entryId) => !isReadOnly && setEditingEntryId(entryId)}
             />
@@ -2515,8 +2531,12 @@ export function MobileApp({
                     <button
                       type="button"
                       onClick={() => {
-                        for (const item of inactiveBaseMobileEntries) {
-                          onUpdateEntry(item.id, { isActive: true }, true);
+                        if (onRestoreAllInactive) {
+                          onRestoreAllInactive(inactiveBaseMobileEntries.map((x) => x.id));
+                        } else {
+                          for (const item of inactiveBaseMobileEntries) {
+                            onUpdateEntry(item.id, { isActive: true }, true);
+                          }
                         }
                       }}
                       className="btn-press inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300"

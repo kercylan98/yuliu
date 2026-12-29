@@ -3467,6 +3467,8 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '注册用户列表（最新 25 位）': ['註冊使用者列表（最新 25 位）', 'Registered Users (Latest 25)', '登録ユーザー一覧（最新25名）', '가입 회원 목록 (최신 25명)'],
   '暂无注册用户': ['暫無註冊使用者', 'No registered users yet', '登録ユーザーはまだいません', '가입된 회원이 없습니다'],
   '加载后台数据失败': ['載入後台數據失敗', 'Failed to load admin analytics', '管理データの取得に失敗しました', '관리자 데이터 로드 실패'],
+  '一键合并现金至起算现金': ['一鍵合併現金至起算現金', 'Merge cash into Starting Cash', '現金を開始残高へ統合', '현금을 시작 현금으로 병합'],
+  '更新过渡期花费': ['更新過渡期花費', 'Update Pre-Period Spend', '移行期支出を更新', '전환기 지출 업데이트'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -6961,6 +6963,58 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
   if ((m = trimmed.match(/^(\d+)\s*个云账本$/))) {
     const [, n] = m;
     const out: Quad = [`${n} 個雲帳本`, `${n} cloud ledgers`, `クラウド帳簿 ${n} 件`, `클라우드 장부 ${n}개`];
+    return out[idx];
+  }
+
+  if ((m = trimmed.match(/^已将\s*(.+?)\s*合并至起算现金，并停用「(.+)」$/))) {
+    const [, amt, name] = m;
+    const trName = translateText(name, lang);
+    const out: Quad = [
+      `已將 ${amt} 合併至起算現金，並停用「${trName}」`,
+      `Merged ${amt} into Starting Cash & paused "${trName}"`,
+      `${amt} を開始残高へ統合し、「${trName}」を停止しました`,
+      `${amt}을(를) 시작 현금에 병합하고 '${trName}' 항목을 중지했습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已将应急备用金设为\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `已將應急備用金設為 ${amt}`,
+      `Emergency reserve set to ${amt}`,
+      `緊急予備費を ${amt} に設定しました`,
+      `비상금을 ${amt}(으)로 설정했습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已预留过渡期花销\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `已預留過渡期花銷 ${amt}`,
+      `Pre-period buffer set to ${amt}`,
+      `移行期の支出予算を ${amt} に設定しました`,
+      `전환기 지출 예산을 ${amt}(으)로 설정했습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已设为\s*(\d{4}-\d{2})\s*提前结清$/))) {
+    const [, ym] = m;
+    const out: Quad = [
+      `已設為 ${ym} 提前結清`,
+      `Early payoff scheduled for ${ym}`,
+      `${ym} の繰上完済を設定しました`,
+      `${ym} 조기 완납으로 설정했습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已恢复启用\s*(\d+)\s*条停用条目$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `已恢復啟用 ${n} 條停用項目`,
+      `Restored ${n} paused entries`,
+      `停止中の ${n} 件を再有効化しました`,
+      `중지된 ${n}개 항목을 복원했습니다`,
+    ];
     return out[idx];
   }
 
