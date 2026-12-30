@@ -1,6 +1,12 @@
 <div align="center">
 
-<img src="./assets/yuliu-cover.jpg" alt="Yuliu 予流 — 日次イベント駆動の個人・世帯キャッシュフロー時系列予測エンジン" width="100%" />
+<a href="https://yuliu.anywhere.ltd/promo/" title="音声付き 1080p HD プロモーション動画を視聴">
+  <img src="./assets/yuliu-promo.webp" alt="Yuliu 予流 — 24秒プロモーション動画（クリックで音声付き1080p版を再生）" width="100%" />
+</a>
+
+<p align="center">
+  <sub>🎬 自動ループプレビュー · <a href="https://yuliu.anywhere.ltd/promo/"><b>▶ 音声付き 1080p HD フル版を見る</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">MP4 をダウンロード</a></sub>
+</p>
 
 # 予流 · Yuliu
 

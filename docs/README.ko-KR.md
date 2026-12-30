@@ -1,6 +1,12 @@
 <div align="center">
 
-<img src="./assets/yuliu-cover.jpg" alt="Yuliu 예류 — 일별 이벤트 기반 개인·가구 현금흐름 시점 예측 엔진" width="100%" />
+<a href="https://yuliu.anywhere.ltd/promo/" title="1080p HD 사운드 포함 홍보 영상 보기">
+  <img src="./assets/yuliu-promo.webp" alt="Yuliu 예류 — 24초 제품 홍보 영상 (클릭하여 1080p 사운드 버전 시청)" width="100%" />
+</a>
+
+<p align="center">
+  <sub>🎬 자동 반복 미리보기 · <a href="https://yuliu.anywhere.ltd/promo/"><b>▶ 1080p HD 사운드 풀버전 시청</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">MP4 다운로드</a></sub>
+</p>
 
 # 예류 · Yuliu
 

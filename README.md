@@ -1,6 +1,12 @@
 <div align="center">
 
-<img src="./docs/assets/yuliu-cover.jpg" alt="Yuliu 预流 — 日级事件驱动个人与家庭现金流时点推演引擎" width="100%" />
+<a href="https://yuliu.anywhere.ltd/promo/" title="点击观看 1080p 高清有声宣传片">
+  <img src="./docs/assets/yuliu-promo.webp" alt="Yuliu 预流 — 24 秒高清动效宣传片（点击观看 1080p 有声版）" width="100%" />
+</a>
+
+<p align="center">
+  <sub>🎬 上方为自动循环预览 · <a href="https://yuliu.anywhere.ltd/promo/"><b>▶ 点击观看 1080p 高清有声完整版</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">下载 MP4 (7.6 MB)</a></sub>
+</p>
 
 # 预流 · Yuliu
 
