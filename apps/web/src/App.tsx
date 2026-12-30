@@ -25,6 +25,7 @@ import {
   calculateProbabilityBranches,
   computeMonthlyDailyBudgetSummary,
   evaluateAllPlanGroupsImpact,
+  extractAiShareCode,
   runEntrySensitivityAnalysis,
   runSensitivityAnalysis,
   type AiActionPreviewResult,
@@ -248,10 +249,35 @@ function YuliuWorkspaceApp() {
   const [showSponsorModal, setShowSponsorModal] = useState(false);
   const [aiCopilotState, setAiCopilotState] = useState<{
     tab?: 'advisor' | 'builder' | 'config';
+    initialShareCode?: string | null;
   } | null>(null);
   const [aiConfigured, setAiConfigured] = useState<boolean>(() =>
     isLocalAiConfigured(loadLocalAiConfig()),
   );
+
+  // Detect client-side `#ai_share=YULIU-AI1:...` hash link (never hits server), strip hash cleanly, and open decrypt panel
+  useEffect(() => {
+    const consumeHashAiShare = () => {
+      if (typeof window === 'undefined' || !window.location.hash) return;
+      const hash = window.location.hash;
+      if (!hash.includes('ai_share=') && !hash.includes('YULIU-AI1:')) return;
+      const code = extractAiShareCode(hash);
+      if (!code) return;
+      try {
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${window.location.search}`,
+        );
+      } catch {
+        // ignore history errors
+      }
+      setAiCopilotState({ tab: 'config', initialShareCode: code });
+    };
+    consumeHashAiShare();
+    window.addEventListener('hashchange', consumeHashAiShare);
+    return () => window.removeEventListener('hashchange', consumeHashAiShare);
+  }, []);
 
   // Fire-and-forget anonymous PV telemetry once per page load (skips /admin automatically)
   useEffect(() => {
@@ -762,6 +788,7 @@ function YuliuWorkspaceApp() {
             <AiCopilotModal
               existingLedger={null}
               initialTab={aiCopilotState.tab ?? 'builder'}
+              initialShareCode={aiCopilotState.initialShareCode}
               onApplyPreview={(preview: AiActionPreviewResult) => {
                 const res = ws.applyAiCopilotPreview(preview);
                 setAiCopilotState(null);
@@ -1357,6 +1384,7 @@ function YuliuWorkspaceApp() {
           <AiCopilotModal
             existingLedger={isPreviewMode ? null : { ledger, prePeriod, entries }}
             initialTab={aiCopilotState.tab}
+            initialShareCode={aiCopilotState.initialShareCode}
             onApplyPreview={(preview: AiActionPreviewResult) => {
               const res = ws.applyAiCopilotPreview(preview);
               if (res.mode === 'create_ledger') {
@@ -2214,6 +2242,7 @@ function YuliuWorkspaceApp() {
           <AiCopilotModal
             existingLedger={isPreviewMode ? null : { ledger, prePeriod, entries }}
             initialTab={aiCopilotState.tab}
+            initialShareCode={aiCopilotState.initialShareCode}
             onApplyPreview={(preview: AiActionPreviewResult) => {
               const res = ws.applyAiCopilotPreview(preview);
               if (res.mode === 'create_ledger') {

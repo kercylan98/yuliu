@@ -5,18 +5,25 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
+  Download,
   Eye,
   EyeOff,
   KeyRound,
+  Link2,
   Loader2,
   Lock,
   PlusCircle,
+  RefreshCw,
   Send,
   Settings2,
+  Share2,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Square,
   Trash2,
+  Unlock,
   Wand2,
   Wifi,
   X,
@@ -25,8 +32,11 @@ import {
   D,
   buildAiCopilotSystemPrompt,
   buildLedgerAiContextSnapshot,
+  decryptAiShareCode,
+  encryptAiShareCode,
   extractAiActionBundleFromText,
   formatAiContextForPrompt,
+  generateRandomSharePassphrase,
   previewAiActionBundle,
   type AiActionBundle,
   type AiActionPreviewResult,
@@ -59,6 +69,7 @@ import { SegmentedTabs } from '../common/SegmentedTabs.js';
 interface AiCopilotModalProps {
   existingLedger?: { ledger: Ledger; prePeriod: PrePeriod; entries: Entry[] } | null;
   initialTab?: 'advisor' | 'builder' | 'config';
+  initialShareCode?: string | null;
   onApplyPreview: (preview: AiActionPreviewResult) => void;
   onConfigChanged?: (configured: boolean) => void;
   onClose: () => void;
@@ -266,6 +277,7 @@ function AiActionPreviewCard({
 export function AiCopilotModal({
   existingLedger = null,
   initialTab,
+  initialShareCode = null,
   onApplyPreview,
   onConfigChanged,
   onClose,
@@ -277,8 +289,9 @@ export function AiCopilotModal({
   const [config, setConfig] = useState<LocalAiConfig>(() => loadLocalAiConfig());
   const configured = isLocalAiConfigured(config);
 
-  const defaultTab: CopilotTab =
-    initialTab ?? (!configured ? 'config' : existingLedger ? 'advisor' : 'builder');
+  const defaultTab: CopilotTab = initialShareCode
+    ? 'config'
+    : (initialTab ?? (!configured ? 'config' : existingLedger ? 'advisor' : 'builder'));
   const [tab, setTab] = useState<CopilotTab>(
     defaultTab === 'advisor' && !existingLedger ? 'builder' : defaultTab,
   );
@@ -288,6 +301,37 @@ export function AiCopilotModal({
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [savedFlag, setSavedFlag] = useState(false);
+
+  // Encrypted local key sharing (export / import) state
+  const [sharePanelMode, setSharePanelMode] = useState<'none' | 'export' | 'import'>(() =>
+    initialShareCode ? 'import' : 'none',
+  );
+  const [sharePassphrase, setSharePassphrase] = useState(() => generateRandomSharePassphrase(6));
+  const [showSharePass, setShowSharePass] = useState(true);
+  const [shareLabel, setShareLabel] = useState('');
+  const [shareExpiryHours, setShareExpiryHours] = useState<'never' | '24' | '168' | '720'>('168');
+  const [shareConfirmStep, setShareConfirmStep] = useState(false);
+  const [shareRiskAck, setShareRiskAck] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [generatedShareCode, setGeneratedShareCode] = useState<string | null>(null);
+  const [copiedShareKind, setCopiedShareKind] = useState<'code' | 'link' | 'pass' | null>(null);
+
+  const [importCodeInput, setImportCodeInput] = useState(initialShareCode ?? '');
+  const [importPassphrase, setImportPassphrase] = useState('');
+  const [showImportPass, setShowImportPass] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<{ label?: string; model: string } | null>(null);
+
+  // Sync incoming #ai_share hash code even if modal is already mounted
+  useEffect(() => {
+    if (!initialShareCode) return;
+    setTab('config');
+    setSharePanelMode('import');
+    setImportCodeInput(initialShareCode);
+    setImportError(null);
+  }, [initialShareCode]);
 
   // Chat state (separate histories for Advisor vs Builder)
   const [advisorMsgs, setAdvisorMsgs] = useState<UiChatMessage[]>([]);
@@ -469,6 +513,125 @@ export function AiCopilotModal({
     }
   };
 
+  const resetShareOutput = () => {
+    setGeneratedShareCode(null);
+    setShareConfirmStep(false);
+    setShareRiskAck(false);
+    setShareError(null);
+    setCopiedShareKind(null);
+  };
+
+  const handleRequestShareConfirm = () => {
+    setShareError(null);
+    if (!config.baseUrl.trim() || !config.model.trim()) {
+      setShareError('请先填写完整的 API Base URL 和模型名称');
+      return;
+    }
+    if (sharePassphrase.trim().length < 4) {
+      setShareError('请设置至少 4 位加密口令（建议 6 位以上字母与数字组合）');
+      return;
+    }
+    setGeneratedShareCode(null);
+    setShareRiskAck(false);
+    setShareConfirmStep(true);
+  };
+
+  const handleConfirmGenerateShareCode = async () => {
+    if (!shareRiskAck || shareBusy) return;
+    setShareBusy(true);
+    setShareError(null);
+    try {
+      const expiresAt =
+        shareExpiryHours === 'never'
+          ? null
+          : new Date(Date.now() + Number(shareExpiryHours) * 3600 * 1000).toISOString();
+      const code = await encryptAiShareCode(
+        {
+          presetId: config.presetId,
+          baseUrl: config.baseUrl,
+          model: config.model,
+          apiKey: config.apiKey,
+          temperature: config.temperature,
+          label: shareLabel.trim() || undefined,
+          expiresAt,
+        },
+        sharePassphrase,
+      );
+      setGeneratedShareCode(code);
+      setShareConfirmStep(false);
+      setShareRiskAck(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'WEB_CRYPTO_UNAVAILABLE') {
+        setShareError('当前环境不支持本地 Web Crypto 加密，请在 HTTPS 或 localhost 下使用');
+      } else if (msg === 'PASSPHRASE_TOO_SHORT') {
+        setShareError('请设置至少 4 位加密口令（建议 6 位以上字母与数字组合）');
+      } else {
+        setShareError('生成加密分享码失败，请检查配置后重试');
+      }
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleCopyShare = async (kind: 'code' | 'link' | 'pass') => {
+    if (!generatedShareCode && kind !== 'pass') return;
+    const text =
+      kind === 'pass'
+        ? sharePassphrase.trim()
+        : kind === 'code'
+          ? generatedShareCode!
+          : `${window.location.origin}${window.location.pathname}#ai_share=${encodeURIComponent(generatedShareCode!)}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedShareKind(kind);
+      window.setTimeout(() => setCopiedShareKind((cur) => (cur === kind ? null : cur)), 2000);
+    } catch {
+      // fallback ignore
+    }
+  };
+
+  const handleImportShareCode = async () => {
+    if (importBusy) return;
+    setImportBusy(true);
+    setImportError(null);
+    try {
+      const res = await decryptAiShareCode(importCodeInput, importPassphrase);
+      if (!res.ok) {
+        const errMap: Record<typeof res.code, string> = {
+          no_crypto: '当前环境不支持本地 Web Crypto 解密，请在 HTTPS 或 localhost 下使用',
+          empty_passphrase: '请输入朋友给你的解密口令',
+          invalid_format: '未识别到有效的 YULIU-AI1 加密分享码，请检查是否粘贴完整',
+          expired: '该分享码已超过分享者设定的有效期，请向朋友重新获取',
+          wrong_passphrase: '口令错误或分享码已损坏，请向朋友核对口令',
+        };
+        setImportError(errMap[res.code]);
+        return;
+      }
+      const matchedPreset = AI_PROVIDER_PRESETS.find((p) => p.id === res.payload.presetId);
+      const nextCfg: LocalAiConfig = {
+        ...config,
+        presetId: matchedPreset ? matchedPreset.id : 'custom',
+        baseUrl: res.payload.baseUrl,
+        model: res.payload.model,
+        apiKey: res.payload.apiKey,
+        temperature: res.payload.temperature ?? config.temperature,
+      };
+      persistConfig(nextCfg);
+      setTestResult(null);
+      setImportCodeInput('');
+      setImportPassphrase('');
+      setSharePanelMode('none');
+      setImportNotice({
+        label: res.payload.label,
+        model: res.payload.model,
+      });
+      setTab(existingLedger ? 'advisor' : 'builder');
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
   const activePreset = AI_PROVIDER_PRESETS.find((p) => p.id === config.presetId);
   const resolvedUrl = resolveChatCompletionsUrl(config.baseUrl);
 
@@ -561,10 +724,7 @@ export function AiCopilotModal({
 
         {/* ==================== TAB: CONFIG (LOCAL BYOK) ==================== */}
         {tab === 'config' && (
-          <form
-            onSubmit={handleSaveConfig}
-            className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs"
-          >
+          <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
             {/* Strict Local-Only Privacy Banner */}
             <div className="flex items-start gap-2.5 rounded-2xl border border-teal-200/80 bg-teal-50/65 p-3.5 text-[11px] leading-relaxed text-teal-900 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
@@ -575,6 +735,391 @@ export function AiCopilotModal({
                 </p>
               </div>
             </div>
+
+            {/* Quick Local Encrypted Key Share / Import Toolbar */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setImportError(null);
+                  setSharePanelMode((cur) => (cur === 'import' ? 'none' : 'import'));
+                }}
+                className={`btn-press inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  sharePanelMode === 'import'
+                    ? 'border-violet-500 bg-violet-600 text-white shadow-2xs'
+                    : 'border-violet-200/90 bg-violet-50/70 text-violet-800 hover:bg-violet-100/80 dark:border-violet-500/30 dark:bg-violet-500/12 dark:text-violet-300 dark:hover:bg-violet-500/20'
+                }`}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>导入朋友分享的密钥</span>
+              </button>
+
+              {configured && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetShareOutput();
+                    setSharePanelMode((cur) => (cur === 'export' ? 'none' : 'export'));
+                  }}
+                  className={`btn-press inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    sharePanelMode === 'export'
+                      ? 'border-amber-500 bg-amber-600 text-white shadow-2xs'
+                      : 'border-amber-200/90 bg-amber-50/75 text-amber-900 hover:bg-amber-100/80 dark:border-amber-500/30 dark:bg-amber-500/12 dark:text-amber-300 dark:hover:bg-amber-500/20'
+                  }`}
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>本地加密分享给朋友</span>
+                </button>
+              )}
+            </div>
+
+            {/* Inline Panel A: Import Friend's Encrypted Key Share Code */}
+            {sharePanelMode === 'import' && (
+              <div className="space-y-3 rounded-2xl border border-violet-200/90 bg-violet-50/50 p-4 dark:border-violet-500/30 dark:bg-violet-500/10">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 font-bold text-violet-950 dark:text-violet-200">
+                      <Unlock className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                      <span>导入朋友本地加密分享的密钥</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-violet-800/85 dark:text-violet-300/85">
+                      粘贴以 YULIU-AI1: 开头的分享码（或整段聊天/导入链接），输入朋友给你的解密口令即可在本机解密启用。
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSharePanelMode('none')}
+                    className="rounded-lg p-1 text-violet-500 hover:bg-violet-100 dark:hover:bg-violet-900/40"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <label className="block">
+                  <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+                    加密分享码或链接
+                  </span>
+                  <textarea
+                    rows={3}
+                    spellCheck={false}
+                    value={importCodeInput}
+                    onChange={(e) => {
+                      setImportCodeInput(e.target.value);
+                      setImportError(null);
+                    }}
+                    placeholder={tr('粘贴 YULIU-AI1:... 分享码或完整导入链接')}
+                    className="mt-1 w-full resize-none rounded-xl border border-violet-200 bg-white px-3 py-2 font-mono text-base sm:text-xs dark:border-violet-500/30 dark:bg-zinc-950"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+                    解密口令
+                  </span>
+                  <div className="relative mt-1">
+                    <input
+                      type={showImportPass ? 'text' : 'password'}
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={importPassphrase}
+                      onChange={(e) => {
+                        setImportPassphrase(e.target.value);
+                        setImportError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleImportShareCode();
+                        }
+                      }}
+                      placeholder={tr('输入朋友告知你的口令')}
+                      className="w-full rounded-xl border border-violet-200 bg-white py-2 pl-3 pr-10 font-mono text-base sm:text-xs dark:border-violet-500/30 dark:bg-zinc-950"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowImportPass((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                    >
+                      {showImportPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </label>
+
+                {importError && (
+                  <div className="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{importError}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                    解密完全在你的浏览器本地完成，不会向预流发送任何密钥
+                  </span>
+                  <button
+                    type="button"
+                    disabled={importBusy || !importCodeInput.trim() || !importPassphrase.trim()}
+                    onClick={() => void handleImportShareCode()}
+                    className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-45"
+                  >
+                    {importBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unlock className="h-3.5 w-3.5" />}
+                    <span>{importBusy ? '解密中...' : '解密并立即启用'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Inline Panel B: Encrypt & Share My Key to Friends (with Mandatory 2nd Confirmation!) */}
+            {sharePanelMode === 'export' && configured && (
+              <div className="space-y-3 rounded-2xl border border-amber-200/90 bg-amber-50/45 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 font-bold text-amber-950 dark:text-amber-200">
+                      <Share2 className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      <span>本地加密分享当前 AI 配置</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-amber-900/80 dark:text-amber-300/85">
+                      将当前接口地址、模型名称与 API Key 在本机用 AES-256-GCM 加密为分享码，朋友输入口令即可快速使用。
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetShareOutput();
+                      setSharePanelMode('none');
+                    }}
+                    className="rounded-lg p-1 text-amber-600 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Share params */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="flex items-center justify-between text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+                      <span>加密口令（至少 4 位）</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSharePassphrase(generateRandomSharePassphrase(6));
+                          resetShareOutput();
+                        }}
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
+                      >
+                        <RefreshCw className="h-2.5 w-2.5" />
+                        <span>随机口令</span>
+                      </button>
+                    </span>
+                    <div className="relative mt-1">
+                      <input
+                        type={showSharePass ? 'text' : 'password'}
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={sharePassphrase}
+                        onChange={(e) => {
+                          setSharePassphrase(e.target.value);
+                          resetShareOutput();
+                        }}
+                        placeholder={tr('设置分享口令')}
+                        className="w-full rounded-xl border border-amber-200 bg-white py-2 pl-3 pr-10 font-mono text-base sm:text-xs dark:border-amber-500/30 dark:bg-zinc-950"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSharePass((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                      >
+                        {showSharePass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </label>
+
+                  <label className="block">
+                    <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+                      分享备注（选填）
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={shareLabel}
+                      onChange={(e) => {
+                        setShareLabel(e.target.value);
+                        resetShareOutput();
+                      }}
+                      placeholder={tr('例如：朋友体验用 · DeepSeek')}
+                      className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-base sm:text-xs dark:border-amber-500/30 dark:bg-zinc-950"
+                    />
+                  </label>
+                </div>
+
+                {/* Expiry pills */}
+                <div className="space-y-1">
+                  <div className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+                    导入提醒有效期（仅前端校验）
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ['24', '24 小时'],
+                        ['168', '7 天'],
+                        ['720', '30 天'],
+                        ['never', '不限'],
+                      ] as const
+                    ).map(([val, text]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => {
+                          setShareExpiryHours(val);
+                          resetShareOutput();
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                          shareExpiryHours === val
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                            : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                        }`}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {shareError && (
+                  <div className="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{shareError}</span>
+                  </div>
+                )}
+
+                {/* Step 1 Action Button */}
+                {!shareConfirmStep && !generatedShareCode && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleRequestShareConfirm}
+                      className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      <span>生成本地加密分享码</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Step 2: Mandatory High-Visibility Risk Secondary Confirmation */}
+                {shareConfirmStep && !generatedShareCode && (
+                  <div className="space-y-3 rounded-xl border-2 border-rose-400/80 bg-rose-50/90 p-3.5 text-[11px] leading-relaxed text-rose-950 dark:border-rose-500/50 dark:bg-rose-950/55 dark:text-rose-100">
+                    <div className="flex items-start gap-2">
+                      <ShieldAlert className="mt-0.5 h-4.5 w-4.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                      <div className="space-y-1.5">
+                        <div className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                          安全风险二次确认：即便本地加密，依然不可靠且存在泄露风险
+                        </div>
+                        <ul className="list-disc space-y-1 pl-4 text-rose-900/90 dark:text-rose-200/90">
+                          <li>
+                            <strong>本地加密不等于绝对安全：</strong>
+                            <span>一旦口令较短，或分享码与口令经同一聊天渠道发出，仍可能被截获或离线暴力破解。</span>
+                          </li>
+                          <li>
+                            <strong>朋友解密后即持有明文 API Key：</strong>
+                            <span>对方设备、浏览器插件或二次转发都可能导致你的密钥泄露并产生不可控计费。</span>
+                          </li>
+                          <li>
+                            <strong>有效期仅为前端提醒：</strong>
+                            <span>无法从服务端强制收回权限。强烈建议在模型商后台单独新建带消费限额的子 Key，停用时务必去后台吊销或重置。</span>
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-white/80 p-2.5 dark:bg-zinc-950/60">
+                      <input
+                        type="checkbox"
+                        checked={shareRiskAck}
+                        onChange={(e) => setShareRiskAck(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600"
+                      />
+                      <span className="font-medium text-rose-900 dark:text-rose-200">
+                        我已明确知晓即便本地加密仍不可靠、存在 API Key 泄露与计费风险，愿意自行承担并继续生成
+                      </span>
+                    </label>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShareConfirmStep(false);
+                          setShareRiskAck(false);
+                        }}
+                        className="btn-press rounded-xl border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      >
+                        取消分享
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!shareRiskAck || shareBusy}
+                        onClick={() => void handleConfirmGenerateShareCode()}
+                        className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-45"
+                      >
+                        {shareBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
+                        <span>{shareBusy ? '本地加密中...' : '确认知晓风险，生成分享码'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Generated Encrypted Share Code Output */}
+                {generatedShareCode && (
+                  <div className="space-y-2.5 rounded-xl border border-teal-300/80 bg-white/95 p-3.5 dark:border-teal-500/35 dark:bg-zinc-950/85">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-teal-800 dark:text-teal-300">
+                      <span>已生成本地加密分享码（AES-256-GCM）</span>
+                      <span className="font-mono text-[10px] text-zinc-400" data-no-i18n>
+                        {`${generatedShareCode.length} chars`}
+                      </span>
+                    </div>
+                    <textarea
+                      readOnly
+                      rows={3}
+                      value={generatedShareCode}
+                      onFocus={(e) => e.currentTarget.select()}
+                      data-no-i18n
+                      className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50 p-2 font-mono text-[11px] text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyShare('code')}
+                        className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                      >
+                        {copiedShareKind === 'code' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        <span>{copiedShareKind === 'code' ? '已复制分享码' : '复制加密分享码'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyShare('link')}
+                        className="btn-press inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      >
+                        {copiedShareKind === 'link' ? <Check className="h-3.5 w-3.5 text-teal-500" /> : <Link2 className="h-3.5 w-3.5" />}
+                        <span>{copiedShareKind === 'link' ? '已复制导入链接' : '复制一键导入链接'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyShare('pass')}
+                        className="btn-press inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      >
+                        {copiedShareKind === 'pass' ? <Check className="h-3.5 w-3.5 text-teal-500" /> : <KeyRound className="h-3.5 w-3.5" />}
+                        <span>{copiedShareKind === 'pass' ? '已复制口令' : '复制口令'}</span>
+                      </button>
+                    </div>
+                    <p className="text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                      导入链接仅含 # 哈希密文（绝不经过服务器，也不含口令）。请务必将分享码/链接与口令通过不同渠道分开发送。
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveConfig} className="space-y-4">
 
             {/* Provider Presets */}
             <div className="space-y-2">
@@ -766,7 +1311,8 @@ export function AiCopilotModal({
                 </button>
               </div>
             )}
-          </form>
+            </form>
+          </div>
         )}
 
         {/* ==================== TAB: ADVISOR / BUILDER CHAT ==================== */}
@@ -806,6 +1352,29 @@ export function AiCopilotModal({
 
             {/* Chat Messages Scroll Area */}
             <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+              {importNotice && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-teal-200/80 bg-teal-50/75 px-3.5 py-2 text-[11px] font-medium text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/12 dark:text-teal-200">
+                  <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+                    <span>已解密启用朋友共享配置</span>
+                    {importNotice.label && (
+                      <span className="font-semibold" data-no-i18n>
+                        {`· ${importNotice.label}`}
+                      </span>
+                    )}
+                    <span className="font-mono text-[10px] opacity-85" data-no-i18n>
+                      {`(${importNotice.model})`}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setImportNotice(null)}
+                    className="rounded p-0.5 text-teal-600 hover:bg-teal-100 dark:text-teal-300 dark:hover:bg-teal-900/40"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
               {!configured ? (
                 <div className="mx-auto my-6 max-w-md rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-5 text-center space-y-3 dark:border-zinc-800 dark:bg-zinc-900/60">
                   <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
@@ -817,14 +1386,31 @@ export function AiCopilotModal({
                   <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                     支持 DeepSeek / 硅基流动 / 通义千问 / 智谱 / OpenAI / 本地 Ollama 等全部 OpenAI 兼容模型。密钥仅存本机，绝不上传预流服务器。
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setTab('config')}
-                    className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
-                  >
-                    <Settings2 className="h-3.5 w-3.5" />
-                    <span>立即配置本机模型 →</span>
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSharePanelMode('none');
+                        setTab('config');
+                      }}
+                      className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+                    >
+                      <Settings2 className="h-3.5 w-3.5" />
+                      <span>立即配置本机模型 →</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImportError(null);
+                        setSharePanelMode('import');
+                        setTab('config');
+                      }}
+                      className="btn-press inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50/80 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>导入朋友分享的密钥</span>
+                    </button>
+                  </div>
                 </div>
               ) : activeMsgs.length === 0 ? (
                 <div className="space-y-4">

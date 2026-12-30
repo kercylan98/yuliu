@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AI_SHARE_PREFIX,
   buildAiCopilotSystemPrompt,
   buildLedgerAiContextSnapshot,
   buildLifeTemplate,
   D,
+  decryptAiShareCode,
+  encryptAiShareCode,
+  extractAiShareCode,
   extractAiActionBundleFromText,
   formatAiContextForPrompt,
+  generateRandomSharePassphrase,
   previewAiActionBundle,
 } from '../index.js';
 
@@ -143,5 +148,51 @@ describe('Local BYOK AI Ledger Bridge (Context Snapshot, Protocol Extraction & D
     expect(snap.metrics.monthlySurvivalKillLine).toMatch(twoDecimalRe);
     expect(snap.metrics.currentSurvivalFloor).toMatch(twoDecimalRe);
     expect(snap.metrics.finalNetWorth).toMatch(twoDecimalRe);
+  });
+
+  it('5. encrypts and decrypts AI key share codes locally via AES-256-GCM with tamper, passphrase & expiry checks', async () => {
+    const pass = generateRandomSharePassphrase(6);
+    expect(pass).toHaveLength(6);
+
+    const code = await encryptAiShareCode(
+      {
+        presetId: 'deepseek',
+        baseUrl: 'https://api.deepseek.com/v1',
+        model: 'deepseek-chat',
+        apiKey: 'sk-secret-friend-demo-9988',
+        label: '老友共享 · DeepSeek',
+        expiresAt: '2027-01-10T00:00:00.000Z',
+      },
+      pass,
+    );
+    expect(code.startsWith(AI_SHARE_PREFIX)).toBe(true);
+    expect(code).not.toContain('sk-secret-friend-demo-9988');
+
+    // Extracts cleanly from messy chat message or URL hash
+    const pastedUrl = `给你共享了我的模型，直接打开：https://yuliu.anywhere.ltd/#ai_share=${code} （口令私发）`;
+    expect(extractAiShareCode(pastedUrl)).toBe(code);
+
+    // Valid decrypt before expiry
+    const okRes = await decryptAiShareCode(pastedUrl, pass, new Date('2026-12-30T12:00:00.000Z'));
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.payload.apiKey).toBe('sk-secret-friend-demo-9988');
+      expect(okRes.payload.model).toBe('deepseek-chat');
+      expect(okRes.payload.label).toBe('老友共享 · DeepSeek');
+    }
+
+    // Wrong passphrase rejected cleanly
+    const wrongRes = await decryptAiShareCode(code, 'WRONG9', new Date('2026-12-30T12:00:00.000Z'));
+    expect(wrongRes).toEqual({ ok: false, code: 'wrong_passphrase' });
+
+    // Tampered ciphertext rejected cleanly by GCM authentication tag
+    const lastChar = code.slice(-1);
+    const tampered = code.slice(0, -1) + (lastChar === 'A' ? 'B' : 'A');
+    const tamperRes = await decryptAiShareCode(tampered, pass, new Date('2026-12-30T12:00:00.000Z'));
+    expect(tamperRes).toEqual({ ok: false, code: 'wrong_passphrase' });
+
+    // Expired share code rejected cleanly
+    const expiredRes = await decryptAiShareCode(code, pass, new Date('2027-02-01T00:00:00.000Z'));
+    expect(expiredRes).toEqual({ ok: false, code: 'expired' });
   });
 });
