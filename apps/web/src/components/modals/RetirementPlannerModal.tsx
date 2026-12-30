@@ -78,6 +78,7 @@ export interface RetirementPlannerModalProps {
     entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
     summaryNote: string,
   ) => void;
+  onSwitchToWealthGoal?: () => void;
   onClose?: () => void;
 }
 
@@ -99,6 +100,7 @@ export function RetirementPlannerModal({
   onSaveProfile,
   onUpdateBirthDate,
   onApplyToLedger,
+  onSwitchToWealthGoal,
   onClose,
 }: RetirementPlannerModalProps) {
   const { prefs, resolvedTheme, currencySymbol, updatePrefs, tr } = usePreferences();
@@ -1550,6 +1552,24 @@ export function RetirementPlannerModal({
             </button>
           </div>
         </div>
+
+        {/* Unified Hub A Top Switcher (Stage Wealth Goal <-> Early Retirement & Pension) */}
+        {!standalone && !embedded && onSwitchToWealthGoal && (
+          <div className="grid grid-cols-2 gap-1 border-b border-zinc-100 bg-zinc-50/75 px-4 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/50">
+            <button
+              type="button"
+              onClick={onSwitchToWealthGoal}
+              className="btn-press inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-600 transition hover:bg-white/80 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
+            >
+              <Target className="h-3.5 w-3.5 text-amber-500" />
+              <span className="truncate">阶段目标反推</span>
+            </button>
+            <div className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-900">
+              <TrendingUp className="h-3.5 w-3.5" />
+              <span className="truncate">早退与养老金</span>
+            </div>
+          </div>
+        )}
 
         {/* 3 Mode Tabs */}
         <div className="grid grid-cols-3 gap-1 border-b border-zinc-100 bg-zinc-50/75 px-4 py-2 dark:border-zinc-800 dark:bg-zinc-900/50">

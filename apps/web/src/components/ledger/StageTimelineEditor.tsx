@@ -238,6 +238,7 @@ export interface StagePreset {
 export function AmountStagesEditor({
   stages,
   baseAmount,
+  firstMonthKey,
   disabled,
   title = '分阶段金额 / 涨跌幅',
   emptyHint = '支持按阶段设固定金额（填 0 即暂停）或按年/月比例涨跌',
@@ -246,6 +247,7 @@ export function AmountStagesEditor({
 }: {
   stages: AmountStage[];
   baseAmount: string;
+  firstMonthKey?: string;
   disabled?: boolean;
   title?: string;
   emptyHint?: string;
@@ -352,10 +354,17 @@ export function AmountStagesEditor({
               className="rounded-lg border border-zinc-200/80 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-950/60"
             >
               <div className="mb-2 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] font-semibold text-zinc-400 tabular-nums">
                     {`阶段 ${idx + 1}`}
                   </span>
+                  {firstMonthKey && (
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 tabular-nums dark:bg-zinc-800 dark:text-zinc-400">
+                      {st.toMonth
+                        ? `${addMonths(firstMonthKey, Math.max(0, st.fromMonth - 1))} ~ ${addMonths(firstMonthKey, Math.max(0, st.toMonth - 1))}`
+                        : `${addMonths(firstMonthKey, Math.max(0, st.fromMonth - 1))} 起`}
+                    </span>
+                  )}
                   <div className="flex rounded-md bg-zinc-100 p-0.5 text-[10px] dark:bg-zinc-800">
                     <button
                       type="button"

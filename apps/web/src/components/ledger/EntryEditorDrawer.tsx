@@ -116,6 +116,7 @@ function SalaryShiftQuickPanel({
     firstMonthKey ?? (prePeriod?.endDate ? prePeriod.endDate.slice(0, 7) : '2027-01');
   const [open, setOpen] = useState(false);
   const [effMonth, setEffMonth] = useState(() => addMonths(effectiveFirstMonth, 2));
+  const [endMonth, setEndMonth] = useState<string>('');
   const [deltaDraft, setDeltaDraft] = useState('-500');
   const [reasonDraft, setReasonDraft] = useState(() => tr('社保/政策调整'));
 
@@ -137,28 +138,35 @@ function SalaryShiftQuickPanel({
     const delta = D(deltaDraft || '0');
     if (delta.isZero()) return;
     const fm = monthKeyToPeriodIndex(effectiveFirstMonth, effMonth || effectiveFirstMonth);
+    const tm = endMonth
+      ? Math.max(fm, monthKeyToPeriodIndex(effectiveFirstMonth, endMonth))
+      : null;
     const nextAmt = Decimal.max(new Decimal(0), baseDec.plus(delta));
     const filtered = stages.filter((s) => s.fromMonth !== fm);
     const newStage: AmountStage = {
       id: `shift_${Date.now().toString(36)}`,
       fromMonth: fm,
-      toMonth: null,
+      toMonth: tm,
       mode: 'fixed',
       amount: nextAmt.toFixed(2),
       label: reasonDraft.trim() || (delta.lt(0) ? '政策/降薪变动' : '调薪变动'),
     };
     const next: AmountStage[] = [...filtered, newStage].sort((a, b) => a.fromMonth - b.fromMonth);
     onChangeStages(next);
+    setEndMonth('');
     setOpen(false);
   };
 
   const applyRatePreset = (ratePct: string, label: string) => {
     const fm = monthKeyToPeriodIndex(effectiveFirstMonth, effMonth || effectiveFirstMonth);
+    const tm = endMonth
+      ? Math.max(fm, monthKeyToPeriodIndex(effectiveFirstMonth, endMonth))
+      : null;
     const filtered = stages.filter((s) => s.fromMonth !== fm);
     const newStage: AmountStage = {
       id: `shift_rate_${Date.now().toString(36)}`,
       fromMonth: fm,
-      toMonth: null,
+      toMonth: tm,
       mode: 'rate',
       rate: ratePct,
       period: 'annual',
@@ -166,14 +174,20 @@ function SalaryShiftQuickPanel({
     };
     const next: AmountStage[] = [...filtered, newStage].sort((a, b) => a.fromMonth - b.fromMonth);
     onChangeStages(next);
+    setEndMonth('');
     setOpen(false);
   };
 
   return (
     <div className="space-y-2 rounded-xl border border-zinc-200/80 bg-white/85 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
-          薪资政策变动 / 未来调薪
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
+          <span>薪资变动与调薪计划</span>
+          {stages.length > 0 && (
+            <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 tabular-nums dark:bg-teal-500/15 dark:text-teal-300">
+              {`${stages.length} 阶段`}
+            </span>
+          )}
         </div>
         {!disabled && (
           <button
@@ -182,7 +196,7 @@ function SalaryShiftQuickPanel({
             className="btn-press inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
           >
             <Plus className="h-3 w-3" />
-            <span>{open ? '收起' : '记录调薪 / 社保变动'}</span>
+            <span>{open ? '收起' : '添加调薪 / 断档'}</span>
           </button>
         )}
       </div>
@@ -191,9 +205,13 @@ function SalaryShiftQuickPanel({
         <div className="space-y-1 text-[11px] tabular-nums">
           {stages.map((st) => {
             const mk = periodIndexToMonthKey(effectiveFirstMonth, st.fromMonth);
+            const endMk = st.toMonth ? periodIndexToMonthKey(effectiveFirstMonth, st.toMonth) : null;
+            const rangeText = endMk ? `${mk} ~ ${endMk}` : `${mk} 起`;
             const desc =
               st.mode === 'fixed'
-                ? `月入 → ${fmtMoney(st.amount ?? '0')}`
+                ? D(st.amount ?? '0').isZero()
+                  ? '停薪 ¥0'
+                  : `月入 → ${fmtMoney(st.amount ?? '0')}`
                 : `${D(st.rate ?? '0').gte(0) ? '+' : ''}${st.rate ?? '0'}%/${st.period === 'monthly' ? '月' : '年'}`;
             return (
               <div
@@ -201,7 +219,7 @@ function SalaryShiftQuickPanel({
                 className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 dark:bg-zinc-900"
               >
                 <span className="truncate text-zinc-700 dark:text-zinc-200">
-                  {`${mk} 起 · ${st.label || '阶段变动'} · ${desc}`}
+                  {`${rangeText} · ${st.label || '阶段变动'} · ${desc}`}
                 </span>
                 {!disabled && (
                   <button
@@ -255,6 +273,16 @@ function SalaryShiftQuickPanel({
             </button>
             <button
               type="button"
+              onClick={() => {
+                setDeltaDraft(`-${baseDec.toFixed(0)}`);
+                setReasonDraft(tr('停薪/退休断档'));
+              }}
+              className="btn-press rounded-md bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+            >
+              停薪断档 ¥0
+            </button>
+            <button
+              type="button"
               onClick={() => applyRatePreset('5', tr('年度普调 +5%/年'))}
               className="btn-press rounded-md bg-sky-50 px-2 py-0.5 font-medium text-sky-800 ring-1 ring-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30"
             >
@@ -272,6 +300,19 @@ function SalaryShiftQuickPanel({
                 className="mt-1 w-full"
               />
             </div>
+            <div>
+              <span className="text-[10px] text-zinc-400">结束月份（留空=长期）</span>
+              <MonthPicker
+                size="sm"
+                clearable
+                value={endMonth}
+                onChange={setEndMonth}
+                className="mt-1 w-full"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
             <label className="block">
               <span className="text-[10px] text-zinc-400">每月变动额（负=减少）</span>
               <input
@@ -283,15 +324,17 @@ function SalaryShiftQuickPanel({
                 className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-bold tabular-nums focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
               />
             </label>
+            <label className="block">
+              <span className="text-[10px] text-zinc-400">变动说明</span>
+              <input
+                type="text"
+                value={reasonDraft}
+                onChange={(e) => setReasonDraft(e.target.value)}
+                placeholder="如：社保上调 / 调薪"
+                className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
           </div>
-
-          <input
-            type="text"
-            value={reasonDraft}
-            onChange={(e) => setReasonDraft(e.target.value)}
-            placeholder="变动原因（如：7月社保基数上调 / 晋升调薪）"
-            className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
-          />
 
           {impact && (
             <div
@@ -1149,7 +1192,6 @@ export function EntryEditor({
           const overrides = p.monthlyOverrides ?? {};
           const unifiedStages = normalizeAmountStages(p.amountStages, p.growthStages);
           const hasAdvanced =
-            unifiedStages.length > 0 ||
             Object.keys(overrides).length > 0 ||
             Boolean(p.startMonth || p.endMonth);
           return (
@@ -1281,29 +1323,17 @@ export function EntryEditor({
                   />
 
                   <AdvancedPlanSection
-                    title="进阶规划（分阶段调薪 / 断档 / 单月覆写）"
+                    title="进阶规划（起止月份 / 单月覆写）"
                     badge={
-                      unifiedStages.length > 0
-                        ? `${unifiedStages.length} 阶段`
-                        : Object.keys(overrides).length > 0
-                          ? `${Object.keys(overrides).length} 覆写`
+                      Object.keys(overrides).length > 0
+                        ? `${Object.keys(overrides).length} 覆写`
+                        : p.startMonth || p.endMonth
+                          ? '已设区间'
                           : null
                     }
                     defaultOpen={hasAdvanced}
                   >
-                    <AmountStagesEditor
-                      stages={unifiedStages}
-                      baseAmount={p.amount ?? '10000'}
-                      disabled={disabled}
-                      title="多阶段收入计划（金额换挡 / 涨跌幅）"
-                      emptyHint="可设固定换挡金额（填 0 即停薪/退休）或按年/月比例涨跌"
-                      presets={INCOME_STAGE_PRESETS}
-                      onChange={(next) =>
-                        patchPayload({ amountStages: next, growthStages: undefined })
-                      }
-                    />
-
-                    <div className="grid grid-cols-2 gap-2.5 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800/80">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div className="block">
                         <span className="text-[11px] text-zinc-500">起效月份（选填）</span>
                         <MonthPicker
@@ -1511,6 +1541,7 @@ export function EntryEditor({
                 <AmountStagesEditor
                   stages={payStages}
                   baseAmount={p.monthly ?? '3000'}
+                  firstMonthKey={p.startMonth || fallbackMonth}
                   disabled={disabled}
                   title="阶段月供变化（如 LPR 重定价 / 宽限期）"
                   emptyHint="默认各期月供一致；房贷/车贷利率调整时可设阶段月供"
@@ -1701,6 +1732,7 @@ export function EntryEditor({
                 <AmountStagesEditor
                   stages={unifiedStages}
                   baseAmount={p.amount ?? '2000'}
+                  firstMonthKey={p.startMonth || fallbackMonth}
                   disabled={disabled}
                   title="分阶段金额 / 涨跌幅（如房租续约、育儿阶段）"
                   emptyHint="可设固定阶梯金额（0 即归零停付）或按比例随通胀增长"
@@ -2578,6 +2610,7 @@ export function EntryEditor({
                   <AmountStagesEditor
                     stages={contribStages}
                     baseAmount={p.amount ?? '2000'}
+                    firstMonthKey={p.startMonth || fallbackMonth}
                     disabled={disabled}
                     title="定投投入额分阶段（阶梯加仓 / 暂停 / 递增）"
                     emptyHint="可设置如：前 3 年每月 ¥2000 → 第 4 年起 ¥5000 → 第 11 年暂停(¥0)"
@@ -3566,6 +3599,7 @@ export function NewEntryModal({
                         <AmountStagesEditor
                           stages={incomeStages}
                           baseAmount={amount || '10000'}
+                          firstMonthKey={firstMonthKey}
                           presets={INCOME_STAGE_PRESETS}
                           onChange={setIncomeStages}
                         />

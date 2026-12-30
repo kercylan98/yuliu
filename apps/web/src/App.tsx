@@ -1105,6 +1105,10 @@ function YuliuWorkspaceApp() {
                 setUndoToast(`已写入决策：${verdict.spec.title}`);
               }
             }}
+            onSwitchToQuickSpend={() => {
+              setDecisionSandboxKind(null);
+              setShowQuickSpendCheck(true);
+            }}
             onClose={() => setDecisionSandboxKind(null)}
           />
         )}
@@ -1135,6 +1139,10 @@ function YuliuWorkspaceApp() {
               if (!isPreviewMode) {
                 ws.updateLedger({ horizonMonths: Math.min(1200, Math.max(ledger.horizonMonths, months)) });
               }
+            }}
+            onSwitchToRetirement={() => {
+              setShowWealthGoal(false);
+              setRetireModalState({ standalone: false });
             }}
             onClose={() => setShowWealthGoal(false)}
           />
@@ -1203,6 +1211,10 @@ function YuliuWorkspaceApp() {
             readOnly={isPreviewMode}
             onSaveEntry={isPreviewMode ? undefined : handleSaveQuickSpend}
             onJumpToDate={jumpToTimelineDate}
+            onSwitchToDecisionSandbox={() => {
+              setShowQuickSpendCheck(false);
+              setDecisionSandboxKind('big_purchase');
+            }}
             onClose={() => setShowQuickSpendCheck(false)}
           />
         )}
@@ -1265,6 +1277,10 @@ function YuliuWorkspaceApp() {
               isPreviewMode ? undefined : (birthDate) => ws.updateLedger({ birthDate })
             }
             onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
+            onSwitchToWealthGoal={() => {
+              setRetireModalState(null);
+              setShowWealthGoal(true);
+            }}
             onClose={handleCloseRetirement}
           />
         )}
@@ -1872,6 +1888,10 @@ function YuliuWorkspaceApp() {
                 setUndoToast(`已写入决策：${verdict.spec.title}`);
               }
             }}
+            onSwitchToQuickSpend={() => {
+              setDecisionSandboxKind(null);
+              setShowQuickSpendCheck(true);
+            }}
             onClose={() => setDecisionSandboxKind(null)}
           />
         )}
@@ -1902,6 +1922,10 @@ function YuliuWorkspaceApp() {
               if (!isPreviewMode) {
                 ws.updateLedger({ horizonMonths: Math.min(1200, Math.max(ledger.horizonMonths, months)) });
               }
+            }}
+            onSwitchToRetirement={() => {
+              setShowWealthGoal(false);
+              setRetireModalState({ standalone: false });
             }}
             onClose={() => setShowWealthGoal(false)}
           />
@@ -1970,6 +1994,10 @@ function YuliuWorkspaceApp() {
             readOnly={isPreviewMode}
             onSaveEntry={isPreviewMode ? undefined : handleSaveQuickSpend}
             onJumpToDate={jumpToTimelineDate}
+            onSwitchToDecisionSandbox={() => {
+              setShowQuickSpendCheck(false);
+              setDecisionSandboxKind('big_purchase');
+            }}
             onClose={() => setShowQuickSpendCheck(false)}
           />
         )}
@@ -2033,6 +2061,10 @@ function YuliuWorkspaceApp() {
               isPreviewMode ? undefined : (birthDate) => ws.updateLedger({ birthDate })
             }
             onApplyToLedger={isPreviewMode ? undefined : handleApplyRetirementToLedger}
+            onSwitchToWealthGoal={() => {
+              setRetireModalState(null);
+              setShowWealthGoal(true);
+            }}
             onClose={handleCloseRetirement}
           />
         )}

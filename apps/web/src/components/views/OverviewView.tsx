@@ -211,6 +211,7 @@ export function OverviewView({
   const [showPensionLine, setShowPensionLine] = useState(false);
   const [showPureBaseOverlay, setShowPureBaseOverlay] = useState(true);
   const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
+  const [showMoreMilestones, setShowMoreMilestones] = useState(false);
   const [whatIfAmount, setWhatIfAmount] = useState('');
   const [whatIfDate, setWhatIfDate] = useState(ledger.startDate);
   const [viewportMonths, setViewportMonths] = useState<number | null>(null);
@@ -718,8 +719,27 @@ export function OverviewView({
 
   const showKillLegend = D(autoKill.killLineAmount).gt(0) || summary.firstNegativeDate !== null;
 
+  const { primaryMilestones, overflowMilestones } = useMemo(() => {
+    const all = summary.milestones ?? [];
+    if (all.length <= 2) return { primaryMilestones: all, overflowMilestones: [] as typeof all };
+    const picked: typeof all = [];
+    const pickFirst = (pred: (m: (typeof all)[number]) => boolean) => {
+      const found = all.find((m) => !picked.includes(m) && pred(m));
+      if (found) picked.push(found);
+    };
+    pickFirst((m) => m.kind === 'min_cash');
+    pickFirst((m) => m.kind === 'debt_free');
+    if (picked.length < 2) pickFirst((m) => m.kind === 'investment_goal' || m.kind === 'withdrawal_start');
+    if (picked.length < 2) pickFirst((m) => m.kind === 'loan_settled' || m.kind === 'turning_point');
+    if (picked.length < 2) pickFirst(() => true);
+    return {
+      primaryMilestones: picked,
+      overflowMilestones: all.filter((m) => !picked.includes(m)),
+    };
+  }, [summary.milestones]);
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {/* Unified Living Timeline Header: 1-Sentence Verdict + Inline View Switch (走势 | 日历 | 明细) */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
@@ -883,10 +903,10 @@ export function OverviewView({
       )}
 
       {/* ==================== Wide-Screen 12-Col Main Bento Row (8 + 4) ==================== */}
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid gap-4 lg:grid-cols-12">
         {/* Left 8 cols: Hero Balance + Branch Fan Trajectory Chart */}
         <section className="hero-ambient surface-card overflow-hidden rounded-2xl lg:col-span-8 flex flex-col">
-          <div className="flex flex-col justify-between gap-5 border-b border-zinc-100 px-6 py-5 xl:flex-row xl:items-end dark:border-zinc-800/80">
+          <div className="flex flex-col justify-between gap-4 border-b border-zinc-100 px-5 py-3.5 xl:flex-row xl:items-end dark:border-zinc-800/80">
             {/* Primary Hero Metric */}
             <div className="flex flex-col items-start">
             <button
@@ -1083,7 +1103,7 @@ export function OverviewView({
           </div>
 
           {/* Multi-Dimension Chart Header: Sliding Switcher + Horizon + Inflation + Viewport Zoom */}
-          <div className="flex flex-1 flex-col px-4 pt-3.5 pb-4">
+          <div className="flex flex-1 flex-col px-4 pt-2.5 pb-3.5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-2">
               <div className="flex flex-wrap items-center gap-2">
                 <SegmentedTabs
@@ -1171,20 +1191,6 @@ export function OverviewView({
                       >
                         <Umbrella className="h-3 w-3" />
                         <span>{`意外 -${fmtMoney(unexpectedAnalysis.monthlyAmount)}/月`}</span>
-                      </button>
-                    )}
-                    {showPureBaseOverlay &&
-                      (chartDim === 'panorama' || chartDim === 'balance') &&
-                      planGroupsAnalysis?.hasPlanGroups &&
-                      (planGroupsAnalysis.combined?.includedGroupCount ?? 0) > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowPureBaseOverlay(false)}
-                        className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-sky-100 px-2 text-[11px] font-medium text-sky-900 ring-1 ring-sky-300/80 dark:bg-sky-500/20 dark:text-sky-300 dark:ring-sky-500/40"
-                      >
-                        <Layers className="h-3 w-3" />
-                        <span>底盘对比线</span>
-                        <X className="h-3 w-3 opacity-70" />
                       </button>
                     )}
 
@@ -1705,76 +1711,99 @@ export function OverviewView({
               </div>
             )}
 
-            {/* Unified Organic Life Milestones Strip (Debt-Free, Lowest Point, Safe Stop-Work Age, Pension Claim, Resilience!) */}
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-zinc-400">
-                <Flag className="h-3 w-3" />
-                <span>自动节点</span>
-              </span>
-              {(summary.milestones ?? []).map((ms) => {
-                const pillStyle =
-                  ms.kind === 'min_cash'
-                    ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25'
-                    : ms.kind === 'investment_goal'
-                      ? 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25'
-                      : ms.kind === 'withdrawal_start'
-                        ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25'
-                        : ms.kind === 'loan_settled'
-                          ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25'
-                          : 'bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25';
-                return (
-                  <button
-                    key={ms.id}
-                    type="button"
-                    onClick={() => setDrilldownPeriod(ms.periodIndex)}
-                    title={`${ms.subtitle} · 点击查看当月收支解剖`}
-                    className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${pillStyle}`}
-                  >
-                    <span>{ms.title}</span>
-                    <span className="opacity-70">
-                      {ms.periodIndex === 0 ? '过渡期' : `${ms.periodIndex}月`}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {/* Organic Milestone: Earliest Safe Stop-Work / FIRE Sustaining Point (peer to Debt-Free!) */}
-              {earliestRetireAge !== null && (
-                <button
-                  type="button"
-                  onClick={() => (onOpenRetirement ? onOpenRetirement() : setChartDim('pension'))}
-                  title="系统根据当前账本自动测算：达到该年龄后停工，资产与养老金可维持至 90 岁"
-                  className="btn-press inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-medium text-sky-800 hover:bg-sky-100 tabular-nums dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
-                >
-                  <TrendingUp className="h-3 w-3" />
-                  <span>{`可停工维持 ${earliestRetireAge}岁`}</span>
-                </button>
-              )}
-
-              {/* Organic Milestone: Earliest Safe Resignation / 3-Month Job-Switch Window */}
-              {resignationWindow && (resignationWindow.canResignNow || resignationWindow.earliestSafeMonthKey) && (
-                <button
-                  type="button"
-                  onClick={() => onOpenDecisionSandbox?.('career_break')}
-                  title="系统按当前账本扫描：最早从该月起裸辞空窗 3 个月仍不断流，点击可切换 3/6/12 个月或 N+1 赔偿"
-                  className="btn-press inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 tabular-nums dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
-                >
-                  <Briefcase className="h-3 w-3" />
-                  <span>
-                    {resignationWindow.canResignNow
-                      ? '随时可离职 · 扛3月空窗'
-                      : `可安全离职 ${resignationWindow.earliestSafeMonthKey!.slice(2)} (${resignationWindow.earliestSafePeriodIndex}月)`}
+            {/* Cohesive 2-Part Strip: Key Trajectory Anchors (max 2 + popover) | 4 Life Compass Lenses */}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
+              {primaryMilestones.length > 0 && (
+                <>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-zinc-400">
+                    <Flag className="h-3 w-3" />
+                    <span>节点</span>
                   </span>
-                </button>
+                  {primaryMilestones.map((ms) => {
+                    const pillStyle =
+                      ms.kind === 'min_cash'
+                        ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25'
+                        : ms.kind === 'investment_goal'
+                          ? 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25'
+                          : ms.kind === 'withdrawal_start'
+                            ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25'
+                            : ms.kind === 'loan_settled'
+                              ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25'
+                              : 'bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25';
+                    return (
+                      <button
+                        key={ms.id}
+                        type="button"
+                        onClick={() => setDrilldownPeriod(ms.periodIndex)}
+                        title={`${ms.subtitle} · 点击查看当月收支解剖`}
+                        className={`btn-press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${pillStyle}`}
+                      >
+                        <span>{ms.title}</span>
+                        <span className="opacity-70">
+                          {ms.periodIndex === 0 ? '过渡期' : `${ms.periodIndex}月`}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  {overflowMilestones.length > 0 && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setShowMoreMilestones((v) => !v)}
+                        className={`btn-press inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                          showMoreMilestones
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                        }`}
+                      >
+                        <span>{`+${overflowMilestones.length} 节点`}</span>
+                      </button>
+                      {showMoreMilestones && (
+                        <>
+                          <div
+                            onClick={() => setShowMoreMilestones(false)}
+                            className="fixed inset-0 z-30"
+                          />
+                          <div className="animate-pop-in surface-elevated absolute bottom-8 left-0 z-40 w-56 space-y-1 rounded-xl border border-zinc-200/90 p-1.5 text-xs shadow-xl dark:border-zinc-700/90">
+                            <div className="px-2 py-1 text-[10px] font-semibold text-zinc-400">
+                              其他自动轨迹节点（点按解剖）
+                            </div>
+                            {overflowMilestones.map((ms) => (
+                              <button
+                                key={ms.id}
+                                type="button"
+                                onClick={() => {
+                                  setShowMoreMilestones(false);
+                                  setDrilldownPeriod(ms.periodIndex);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                              >
+                                <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">
+                                  {ms.title}
+                                </span>
+                                <span className="shrink-0 text-[10px] text-zinc-400 tabular-nums">
+                                  {ms.periodIndex === 0 ? '过渡期' : `第 ${ms.periodIndex} 月`}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  <span className="mx-0.5 hidden h-3.5 w-px bg-zinc-200 sm:inline-block dark:bg-zinc-800" />
+                </>
               )}
 
-              {/* Organic Milestone: Anchored Wealth Goal Pin & Investment Pacing Solver */}
+              {/* 4 Core Life Compass Lenses: Wealth Goal · Resignation · Early Retire · Resilience */}
               {onOpenWealthGoal && (
                 <button
                   type="button"
                   onClick={onOpenWealthGoal}
                   title="设定目标年龄与目标总资产，在全程不断流前提下反推可执行定投节奏"
-                  className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                  className={`btn-press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
                     wealthGoalPoint
                       ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/35'
                       : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
@@ -1791,20 +1820,46 @@ export function OverviewView({
                 </button>
               )}
 
-              {/* Organic Milestone: Resilience Grade & Runway */}
+              {resignationWindow && (resignationWindow.canResignNow || resignationWindow.earliestSafeMonthKey) && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDecisionSandbox?.('career_break')}
+                  title="系统按当前账本扫描：最早从该月起裸辞空窗 3 个月仍不断流，点击可切换 3/6/12 个月或 N+1 赔偿"
+                  className="btn-press inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 tabular-nums dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                >
+                  <Briefcase className="h-3 w-3" />
+                  <span>
+                    {resignationWindow.canResignNow
+                      ? '随时可离职'
+                      : `可安全离职 ${resignationWindow.earliestSafeMonthKey!.slice(2)}`}
+                  </span>
+                </button>
+              )}
+
+              {earliestRetireAge !== null && (
+                <button
+                  type="button"
+                  onClick={() => (onOpenRetirement ? onOpenRetirement() : setChartDim('pension'))}
+                  title="系统根据当前账本自动测算：达到该年龄后停工，资产与养老金可维持至 90 岁"
+                  className="btn-press inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 hover:bg-sky-100 tabular-nums dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
+                >
+                  <TrendingUp className="h-3 w-3" />
+                  <span>{`可停工维持 ${earliestRetireAge}岁`}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() =>
                   onOpenStressCheckup ? onOpenStressCheckup() : setShowStressBand((v) => !v)
                 }
                 title="点击展开 500 次蒙特卡洛随机波动与黑天鹅体检"
-                className="btn-press inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-medium text-violet-800 hover:bg-violet-100 tabular-nums dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
+                className="btn-press inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-800 hover:bg-violet-100 tabular-nums dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
               >
                 <Dice5 className="h-3 w-3" />
                 <span>{`抗压 ${globalSnapshot.grade}级 · ${globalSnapshot.runwayDays}天`}</span>
               </button>
 
-              {/* Contextual Alert Pill: ONLY appears when cash breaches kill-line or reserve! */}
               {(hitsKillLine || !isBufferSafe) && onOpenKillLineRescue && (
                 <button
                   type="button"
@@ -1912,27 +1967,20 @@ export function OverviewView({
                 )}
               </div>
 
-              {/* Quiet Contextual Deep-Dive Links (Zero billboard clutter!) */}
+              {/* Quiet Cohesive Deep-Dive Links (Unified Spend+Decision Hub, Zero Duplicate Alerts) */}
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                {onOpenQuickSpendCheck && (
+                {(onOpenQuickSpendCheck || onOpenDecisionSandbox) && (
                   <button
                     type="button"
-                    onClick={onOpenQuickSpendCheck}
+                    onClick={() =>
+                      onOpenQuickSpendCheck ? onOpenQuickSpendCheck() : onOpenDecisionSandbox?.()
+                    }
                     className="btn-press rounded-lg px-2 py-1 font-medium text-zinc-500 hover:bg-white hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
-                    分期/刷卡反推
+                    消费/大额沙盘
                   </button>
                 )}
-                {onOpenDecisionSandbox && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenDecisionSandbox()}
-                    className="btn-press rounded-lg px-2 py-1 font-medium text-zinc-500 hover:bg-white hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                  >
-                    买车/裸辞沙盘
-                  </button>
-                )}
-                {onOpenKillLineRescue && (
+                {onOpenKillLineRescue && !hitsKillLine && isBufferSafe && (
                   <button
                     type="button"
                     onClick={onOpenKillLineRescue}

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Scale,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   X,
   Zap,
@@ -43,6 +44,7 @@ interface DecisionSandboxModalProps {
   entries: Entry[];
   initialKind?: LifeDecisionSpec['kind'];
   onApplyDecision: (verdict: DecisionVerdict) => void;
+  onSwitchToQuickSpend?: () => void;
   onClose: () => void;
 }
 
@@ -67,6 +69,7 @@ export function DecisionSandboxModal({
   entries,
   initialKind = 'big_purchase',
   onApplyDecision,
+  onSwitchToQuickSpend,
   onClose,
 }: DecisionSandboxModalProps) {
   const { resolvedTheme, tr } = usePreferences();
@@ -279,6 +282,22 @@ export function DecisionSandboxModal({
               <X className="h-4 w-4" />
             </button>
           </div>
+          {onSwitchToQuickSpend && (
+            <div className="grid grid-cols-2 gap-1 border-b border-zinc-100 bg-zinc-50/75 px-4 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/50">
+              <button
+                type="button"
+                onClick={onSwitchToQuickSpend}
+                className="btn-press inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-600 transition hover:bg-white/80 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                <span className="truncate">刷卡/分期能花吗</span>
+              </button>
+              <div className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-900">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="truncate">买车/裸辞/大额沙盘</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 5 Preset Tabs */}

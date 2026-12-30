@@ -55,6 +55,7 @@ interface QuickSpendCheckModalProps {
     mode: 'commit' | 'choice',
   ) => void;
   onJumpToDate?: (date: string) => void;
+  onSwitchToDecisionSandbox?: () => void;
   onClose: () => void;
 }
 
@@ -69,6 +70,7 @@ export function QuickSpendCheckModal({
   readOnly = false,
   onSaveEntry,
   onJumpToDate,
+  onSwitchToDecisionSandbox,
   onClose,
 }: QuickSpendCheckModalProps) {
   const { resolvedTheme, currencySymbol } = usePreferences();
@@ -307,6 +309,22 @@ export function QuickSpendCheckModal({
               <X className="h-4 w-4" />
             </button>
           </div>
+          {onSwitchToDecisionSandbox && (
+            <div className="grid grid-cols-2 gap-1 border-b border-zinc-100 bg-zinc-50/75 px-4 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/50">
+              <div className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-900">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span className="truncate">刷卡/分期能花吗</span>
+              </div>
+              <button
+                type="button"
+                onClick={onSwitchToDecisionSandbox}
+                className="btn-press inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-600 transition hover:bg-white/80 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-violet-500" />
+                <span className="truncate">买车/裸辞/大额沙盘</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Body: 2-Column Responsive Split */}

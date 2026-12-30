@@ -420,7 +420,20 @@ export function MobileApp({
   const [mobileChartMode, setMobileChartMode] = useState<'panorama' | 'balance' | 'pension' | 'cashflow' | 'breakdown'>('panorama');
   const [showMobileStressBand, setShowMobileStressBand] = useState(false);
   const [showMobileBaseOverlay, setShowMobileBaseOverlay] = useState(true);
+  const [showMobileMoreMilestones, setShowMobileMoreMilestones] = useState(false);
+  const [mobileWhatIfOpen, setMobileWhatIfOpen] = useState(false);
   const [mobileWhatIfAmount, setMobileWhatIfAmount] = useState('');
+  const [isDuoWide, setIsDuoWide] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = () => setIsDuoWide(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
   const [showMobileUnexpected, setShowMobileUnexpected] = useState(false);
   const [readOnlyUnexpected, setReadOnlyUnexpected] = useState<UnexpectedBufferConfig>({
     enabled: false,
@@ -784,6 +797,31 @@ export function MobileApp({
       ledger.wealthGoal ? resolveWealthGoalTargetMonth(ledger, prePeriod, ledger.wealthGoal) : null,
     [ledger, prePeriod],
   );
+
+  const { mobilePrimaryMilestones, mobileOverflowMilestones } = useMemo(() => {
+    const all = summary.milestones ?? [];
+    if (all.length <= 2) {
+      return { mobilePrimaryMilestones: all, mobileOverflowMilestones: [] as typeof all };
+    }
+    const picked: typeof all = [];
+    const pickFirst = (pred: (m: (typeof all)[number]) => boolean) => {
+      const found = all.find((m) => !picked.includes(m) && pred(m));
+      if (found) picked.push(found);
+    };
+    pickFirst((m) => m.kind === 'min_cash');
+    pickFirst((m) => m.kind === 'debt_free');
+    if (picked.length < 2) {
+      pickFirst((m) => m.kind === 'investment_goal' || m.kind === 'withdrawal_start');
+    }
+    if (picked.length < 2) {
+      pickFirst((m) => m.kind === 'loan_settled' || m.kind === 'turning_point');
+    }
+    if (picked.length < 2) pickFirst(() => true);
+    return {
+      mobilePrimaryMilestones: picked,
+      mobileOverflowMilestones: all.filter((m) => !picked.includes(m)),
+    };
+  }, [summary.milestones]);
 
   const timelineGroups = useMemo(() => {
     const map = new Map<string, typeof events>();
@@ -1333,16 +1371,495 @@ export function MobileApp({
                   </div>
                 )}
               </div>
-            ) : (
+            ) : (() => {
+            const mobileChartCard = (
+              <div className="surface-card rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <SegmentedTabs
+                    variant="nav"
+                    value={mobileChartMode}
+                    onChange={setMobileChartMode}
+                    items={[
+                      { id: 'panorama', label: '全貌' },
+                      { id: 'balance', label: '余额' },
+                      { id: 'pension', label: '养老金' },
+                      { id: 'cashflow', label: '收支' },
+                      { id: 'breakdown', label: '去向' },
+                    ]}
+                  />
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(mobileChartMode === 'panorama' || mobileChartMode === 'balance') && (
+                      <button
+                        type="button"
+                        onClick={() => setShowMobileStressBand((v) => !v)}
+                        className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
+                          showMobileStressBand
+                            ? 'bg-violet-100 text-violet-900 dark:bg-violet-500/20 dark:text-violet-300'
+                            : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                        }`}
+                      >
+                        <Dice5 className="h-3.5 w-3.5" />
+                        <span>{mobileGlobalSnapshot.hasCashFluctuation ? '抗压·浮动' : '抗压'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => updatePrefs({ inflationEnabled: !infOn })}
+                      className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
+                        infOn
+                          ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
+                          : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                      }`}
+                      title="通胀折现"
+                    >
+                      <Flame className="h-3.5 w-3.5" />
+                      <span>{infOn ? '现值' : '通胀'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!activeUnexpectedCfg.enabled) {
+                          const hasLiving = D(mobileUnexpected.livingBaseAmount).gt(0);
+                          commitMobileUnexpected({
+                            enabled: true,
+                            mode: hasLiving ? 'pct_living' : 'fixed',
+                            pctOfLiving: activeUnexpectedCfg.pctOfLiving || '15',
+                            fixedAmount: activeUnexpectedCfg.fixedAmount || '500',
+                          });
+                          setShowMobileUnexpected(true);
+                        } else {
+                          setShowMobileUnexpected((v) => !v);
+                        }
+                      }}
+                      className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
+                        mobileUnexpected.active
+                          ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
+                          : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                      }`}
+                      title="意外支出冗余"
+                    >
+                      <Umbrella className="h-3.5 w-3.5" />
+                      <span>意外</span>
+                    </button>
+                    <Select
+                      size="sm"
+                      variant="subtle"
+                      className="w-[82px]"
+                      align="right"
+                      value={String(ledger.horizonMonths)}
+                      onChange={(v) => onUpdateLedger({ horizonMonths: Number(v) })}
+                      options={[
+                        ...[6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].map((m) => ({
+                          value: String(m),
+                          label: m >= 12 && m % 12 === 0 ? `${m / 12} 年` : `${m} 月`,
+                        })),
+                        ...([6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].includes(ledger.horizonMonths)
+                          ? []
+                          : [{ value: String(ledger.horizonMonths), label: `${ledger.horizonMonths} 月` }]),
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                {(showMobileUnexpected || mobileUnexpected.active) && (
+                  <div className="space-y-2 rounded-xl border border-amber-200/80 bg-amber-50/55 p-3 text-xs dark:border-amber-500/25 dark:bg-amber-500/10">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1 font-semibold text-amber-900 dark:text-amber-200">
+                        <Umbrella className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                        <span>
+                          {mobileUnexpected.active
+                            ? `意外冗余 -${fmtMoney(mobileUnexpected.monthlyAmount)}/月`
+                            : '意外支出冗余'}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          commitMobileUnexpected({ enabled: false });
+                          setShowMobileUnexpected(false);
+                        }}
+                        className="text-[11px] text-zinc-500"
+                      >
+                        关闭
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 tabular-nums">
+                      {['10', '15', '20'].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() =>
+                            commitMobileUnexpected({
+                              enabled: true,
+                              mode: 'pct_living',
+                              pctOfLiving: pct,
+                            })
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                            activeUnexpectedCfg.mode === 'pct_living' &&
+                            activeUnexpectedCfg.pctOfLiving === pct
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'bg-white text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                          }`}
+                        >
+                          {`生活费 +${pct}%`}
+                        </button>
+                      ))}
+                      {['300', '500', '1000'].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() =>
+                            commitMobileUnexpected({
+                              enabled: true,
+                              mode: 'fixed',
+                              fixedAmount: amt,
+                            })
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                            activeUnexpectedCfg.mode === 'fixed' &&
+                            activeUnexpectedCfg.fixedAmount === amt
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'bg-white text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                          }`}
+                        >
+                          {`+${fmtMoney(amt)}`}
+                        </button>
+                      ))}
+                    </div>
+                    {mobileUnexpected.active && (
+                      <div className="flex items-center justify-between border-t border-amber-200/60 pt-2 text-[11px] tabular-nums dark:border-amber-500/20">
+                        <span className="inline-flex items-center gap-1 text-zinc-600 dark:text-zinc-300">
+                          <span>含冗余最低可花</span>
+                          <strong
+                            className={
+                              D(mobileUnexpected.minAvailAfter).lt(0)
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-amber-800 dark:text-amber-300'
+                            }
+                          >
+                            {fmtMoney(mobileUnexpected.minAvailAfter)}
+                          </strong>
+                        </span>
+                        {!isReadOnly &&
+                          onSolidifyUnexpectedBuffer &&
+                          mobileUnexpected.syntheticEntry && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const syn = mobileUnexpected.syntheticEntry!;
+                                onSolidifyUnexpectedBuffer({
+                                  kind: syn.kind,
+                                  name: syn.name,
+                                  source: syn.source,
+                                  isActive: true,
+                                  confirmedStatus: 'assumed',
+                                  branchMode: 'certain',
+                                  probability: 100,
+                                  altAmount: null,
+                                  effectiveDate: null,
+                                  endDate: null,
+                                  notes: syn.notes,
+                                  payload: syn.payload,
+                                });
+                                commitMobileUnexpected({ enabled: false });
+                                setShowMobileUnexpected(false);
+                              }}
+                              className="rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white"
+                            >
+                              固化为账本条目
+                            </button>
+                          )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div key={mobileChartMode} className="animate-field-swap">
+                  {mobileChartMode === 'panorama' && (
+                    <NetWorthWealthChart
+                      compact
+                      monthlyViews={mobileChartViews}
+                      summary={summary}
+                      stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
+                      pureBaseOverlayViews={mobilePureBaseViews}
+                      whatIfOverlayViews={mobileInlineWhatIf?.views ?? null}
+                      whatIfLabel="假设支出后"
+                      reserveAmount={summary.reserveAmount}
+                      killLineFloor={mobileAutoKill.killLineAmount}
+                      extraMilestones={mobileRetirementMilestones}
+                      wealthGoalPoint={mobileWealthGoalPoint}
+                      birthDate={ledger.birthDate}
+                      height={216}
+                      onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
+                    />
+                  )}
+                  {mobileChartMode === 'balance' && (
+                    <MiniSparkline
+                      monthlyViews={mobileChartViews}
+                      reserveAmount={summary.reserveAmount}
+                      killLineFloor={mobileAutoKill.killLineAmount}
+                      unexpectedOverlayViews={mobileUnexpected.views}
+                      ownPoolOverlayViews={mobileOwnPoolViews}
+                      whatIfOverlayViews={mobileInlineWhatIf?.views ?? mobilePureBaseViews}
+                      whatIfLabel={
+                        mobileInlineWhatIf
+                          ? '假设支出后'
+                          : mobilePureBaseViews
+                            ? '纯基础底盘（不含规划组）'
+                            : undefined
+                      }
+                      stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
+                      milestones={[...(summary.milestones ?? []), ...mobileRetirementMilestones]}
+                      cashDips={summary.cashDips}
+                      globalMinPeriodIndex={summary.globalMinPeriodIndex}
+                      birthDate={ledger.birthDate}
+                      height={216}
+                      onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
+                    />
+                  )}
+                  {mobileChartMode === 'pension' && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-sky-50/75 px-3 py-2 text-[11px] dark:bg-sky-500/10">
+                        <span className="truncate font-medium text-zinc-700 dark:text-zinc-200 tabular-nums">
+                          {`${mobileGlobalSnapshot.retirement.input.retireAge}岁停工月领 ${formatPosterAmount(
+                            mobileGlobalSnapshot.retirement.atRetire.sustainableMonthlyToday,
+                            'full_amount',
+                            prefs.lang,
+                            currencySymbol,
+                          )} · 胜率 ${mobileGlobalSnapshot.retirement.survival.monteCarlo.survivalRatePct}%`}
+                        </span>
+                        {onOpenRetirement && (
+                          <button
+                            type="button"
+                            onClick={onOpenRetirement}
+                            className="shrink-0 rounded-lg bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+                          >
+                            调整参数
+                          </button>
+                        )}
+                      </div>
+                      <PensionTrajectoryChart report={mobileGlobalSnapshot.retirement} height={206} />
+                    </div>
+                  )}
+                  {mobileChartMode === 'cashflow' && (
+                    <MonthlyCashflowBarChart
+                      monthlyViews={mobileChartViews}
+                      birthDate={ledger.birthDate}
+                      height={196}
+                      onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
+                    />
+                  )}
+                  {mobileChartMode === 'breakdown' && (
+                    <ExpenseBreakdownChart
+                      monthlyViews={mobileChartViews}
+                      columns={columns}
+                      horizonMonths={ledger.horizonMonths}
+                      height={224}
+                    />
+                  )}
+                </div>
+
+                {/* Compact Trajectory Anchors (Max 2 + "+N 节点" Popover) */}
+                {mobilePrimaryMilestones.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
+                    {mobilePrimaryMilestones.map((ms) => (
+                      <button
+                        key={ms.id}
+                        type="button"
+                        onClick={() => setDrilldownPeriod(ms.periodIndex)}
+                        className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                          ms.kind === 'min_cash'
+                            ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                            : ms.kind === 'investment_goal'
+                              ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'
+                              : 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                        }`}
+                      >
+                        <span>{ms.title}</span>
+                        <span className="opacity-70">
+                          {ms.periodIndex === 0 ? '过渡' : `${ms.periodIndex}月`}
+                        </span>
+                      </button>
+                    ))}
+                    {mobileOverflowMilestones.length > 0 && (
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setShowMobileMoreMilestones((v) => !v)}
+                          className={`btn-press inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                            showMobileMoreMilestones
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                          }`}
+                        >
+                          <span>{`+${mobileOverflowMilestones.length} 节点`}</span>
+                        </button>
+                        {showMobileMoreMilestones && (
+                          <>
+                            <div
+                              onClick={() => setShowMobileMoreMilestones(false)}
+                              className="fixed inset-0 z-30"
+                            />
+                            <div className="animate-pop-in surface-elevated absolute bottom-8 left-0 z-40 w-52 space-y-1 rounded-xl border border-zinc-200/90 p-1.5 text-xs shadow-xl dark:border-zinc-700/90">
+                              <div className="px-2 py-1 text-[10px] font-semibold text-zinc-400">
+                                其他自动轨迹节点
+                              </div>
+                              {mobileOverflowMilestones.map((ms) => (
+                                <button
+                                  key={ms.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowMobileMoreMilestones(false);
+                                    setDrilldownPeriod(ms.periodIndex);
+                                  }}
+                                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                >
+                                  <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">
+                                    {ms.title}
+                                  </span>
+                                  <span className="shrink-0 text-[10px] text-zinc-400 tabular-nums">
+                                    {ms.periodIndex === 0 ? '过渡' : `${ms.periodIndex}月`}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Slim Collapsible Inline "What-If" Footer inside Chart Card (Matches Desktop!) */}
+                <div className="rounded-xl border border-zinc-200/75 bg-zinc-50/75 px-2.5 py-2 dark:border-zinc-800 dark:bg-zinc-900/60">
+                  {mobileWhatIfOpen || mobileInlineWhatIf ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                          <Sparkles className="h-3.5 w-3.5 text-sky-500" />
+                          <span>假设花一笔</span>
+                        </span>
+                        <div className="relative flex-1">
+                          <span className="pointer-events-none absolute top-4.5 left-2.5 z-10 -translate-y-1/2 text-xs text-zinc-400">
+                            {currencySymbol}
+                          </span>
+                          <MoneyMathInput
+                            value={mobileWhatIfAmount}
+                            onValueChange={(v) => {
+                              setMobileWhatIfAmount(v);
+                              if (mobileChartMode !== 'panorama' && mobileChartMode !== 'balance') {
+                                setMobileChartMode('panorama');
+                              }
+                            }}
+                            placeholder="输金额秒看虚线"
+                            className="h-9 w-full rounded-lg border border-zinc-200 bg-white pl-6 pr-2.5 text-sm font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileWhatIfAmount('');
+                            setMobileWhatIfOpen(false);
+                          }}
+                          className="shrink-0 rounded-lg px-2 py-1 text-xs text-zinc-400"
+                        >
+                          {mobileInlineWhatIf ? '清除' : '收起'}
+                        </button>
+                      </div>
+                      {mobileInlineWhatIf && (
+                        <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                          <span
+                            className={`rounded-lg px-2 py-1 font-semibold ${
+                              mobileInlineWhatIf.hitsZero
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                                : mobileInlineWhatIf.breachesReserve
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                                  : 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300'
+                            }`}
+                          >
+                            {`假设后最低可花 ${fmtMoney(mobileInlineWhatIf.minAvailAfter)}`}
+                          </span>
+                          {!isReadOnly && onSaveInlineWhatIf && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const s = mobileInlineWhatIf.synthetic;
+                                onSaveInlineWhatIf({
+                                  kind: s.kind,
+                                  name: s.name,
+                                  source: '',
+                                  isActive: true,
+                                  confirmedStatus: 'assumed',
+                                  branchMode: 'certain',
+                                  probability: 100,
+                                  altAmount: null,
+                                  effectiveDate: null,
+                                  endDate: null,
+                                  notes: '',
+                                  payload: s.payload,
+                                });
+                                setMobileWhatIfAmount('');
+                                setMobileWhatIfOpen(false);
+                              }}
+                              className="btn-press rounded-lg bg-teal-600 px-2.5 py-1 font-semibold text-white"
+                            >
+                              记入账本
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setMobileWhatIfOpen(true)}
+                        className="btn-press inline-flex items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-200"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-sky-500" />
+                        <span>假设花一笔</span>
+                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {(onOpenQuickSpendCheck || onOpenDecisionSandbox) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenQuickSpendCheck
+                                ? onOpenQuickSpendCheck()
+                                : onOpenDecisionSandbox?.()
+                            }
+                            className="btn-press rounded-lg bg-white px-2 py-1 font-medium text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+                          >
+                            消费/大额沙盘
+                          </button>
+                        )}
+                        {onOpenKillLineRescue && !mobileHitsKillLine && isBufferSafe && (
+                          <button
+                            type="button"
+                            onClick={onOpenKillLineRescue}
+                            className="btn-press rounded-lg bg-white px-2 py-1 font-medium text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+                          >
+                            防线缓冲
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+
+            return (
             <>
-            <div className="duo-split-grid grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start md:gap-5">
-              {/* Left Pane (Left Screen on Duo): Hero KPI + Organic Milestones + Inline What-If */}
-              <div className="min-w-0 space-y-4">
-            {/* Generous Dark Fintech Hero Card */}
-            <div className="rounded-3xl bg-zinc-900 p-5 text-white shadow-lg dark:ring-1 dark:ring-zinc-800">
-              <div className="flex items-center justify-between text-sm text-zinc-400">
+            <div className="duo-split-grid grid grid-cols-1 gap-3.5 md:grid-cols-2 md:items-start md:gap-5">
+              {/* Left Pane (Phone: Hero -> Chart above-the-fold -> Compass -> DailyBudget; Duo: Left Hero+Compass, Right Chart) */}
+              <div className="min-w-0 space-y-3.5">
+            {/* Compact Dark Fintech Hero Card */}
+            <div className="rounded-3xl bg-zinc-900 p-4 text-white shadow-lg dark:ring-1 dark:ring-zinc-800">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>{probabilityReport.hasBranches ? '最紧日还可花（加权）' : '最紧日还可花'}</span>
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-zinc-200 tabular-nums">
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-zinc-200 tabular-nums">
                   {probabilityReport.hasBranches
                     ? `达标 ${probabilityReport.safeProbabilityPct}% · ${summary.globalMinDate}`
                     : mobileMinIsIntradayDip
@@ -1351,17 +1868,17 @@ export function MobileApp({
                 </span>
               </div>
 
-              <div className="mt-2.5 flex items-baseline justify-between gap-2">
+              <div className="mt-2 flex items-baseline justify-between gap-2">
                 <Money
                   value={displayMin}
                   animate
-                  className={`text-4xl leading-tight font-bold ${
+                  className={`text-[34px] leading-tight font-bold ${
                     isBufferSafe ? 'text-white' : 'text-rose-400'
                   }`}
                 />
               </div>
 
-              <div className="mt-1.5 space-y-0.5 text-xs text-zinc-400 tabular-nums">
+              <div className="mt-1 space-y-0.5 text-xs text-zinc-400 tabular-nums">
                 <div>
                   {D(summary.reserveAmount).gt(0)
                     ? probabilityReport.hasBranches
@@ -1378,31 +1895,31 @@ export function MobileApp({
                 )}
               </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-3 border-t border-zinc-800 pt-4 tabular-nums">
+              <div className="mt-3.5 grid grid-cols-3 gap-3 border-t border-zinc-800 pt-3 tabular-nums">
                 <div>
-                  <div className="text-xs text-zinc-400">当前可花</div>
-                  <div className="mt-1 text-sm font-semibold text-white">
+                  <div className="text-[11px] text-zinc-400">当前可花</div>
+                  <div className="mt-0.5 text-sm font-semibold text-white">
                     {fmtMoney(currentAvail.toFixed(2))}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-zinc-400">{`距发薪(${preDays}天)`}</div>
-                  <div className="mt-1 text-sm font-semibold text-amber-300">
+                  <div className="text-[11px] text-zinc-400">{`距发薪(${preDays}天)`}</div>
+                  <div className="mt-0.5 text-sm font-semibold text-amber-300">
                     {`${fmtMoney(summary.prePeriodDailyAvg)}/天`}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-xs text-zinc-400">
+                  <div className="text-[11px] text-zinc-400">
                     {nextTp ? `第${nextTp.periodIndex}月释放` : '期末余额'}
                   </div>
-                  <div className="mt-1 text-sm font-semibold text-teal-400">
+                  <div className="mt-0.5 text-sm font-semibold text-teal-400">
                     {nextTp ? `+${fmtMoney(nextTp.releasedAmount)}` : fmtMoney(summary.finalBalance)}
                   </div>
                 </div>
               </div>
 
               {!run.identityCheck.passed && (
-                <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-400">
+                <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-2.5 text-xs text-zinc-400">
                   <IdentityPill
                     alwaysShowLabel
                     report={run.identityCheck}
@@ -1413,48 +1930,26 @@ export function MobileApp({
               )}
             </div>
 
-            {/* Organic Life Milestones Strip (Replaces old 8-card popup box! Same level as Debt-Free!) */}
+            {/* On Phone Single-Column: Place Chart IMMEDIATELY after Hero so user sees Panorama above the fold! */}
+            {!isDuoWide && mobileChartCard}
+
+            {/* 4 Core Life Compass Lenses (Clean Single Role — Trajectory facts live on Chart card!) */}
             <div className="flex flex-wrap items-center gap-1.5">
               {(mobileHitsKillLine || !isBufferSafe) && onOpenKillLineRescue && (
                 <button
                   type="button"
                   onClick={onOpenKillLineRescue}
-                  className="btn-press inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/35"
+                  className="btn-press inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/35"
                 >
                   <LifeBuoy className="h-3.5 w-3.5" />
                   <span>暗礁解危</span>
                 </button>
               )}
-              {mobileEarliestRetireAge !== null && (
-                <button
-                  type="button"
-                  onClick={() => (onOpenRetirement ? onOpenRetirement() : setMobileChartMode('pension'))}
-                  className="btn-press inline-flex items-center gap-1 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 tabular-nums"
-                >
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  <span>{`可停工维持 ${mobileEarliestRetireAge}岁`}</span>
-                </button>
-              )}
-              {mobileResignationWindow &&
-                (mobileResignationWindow.canResignNow || mobileResignationWindow.earliestSafeMonthKey) && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenDecisionSandbox?.('career_break')}
-                    className="btn-press inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 tabular-nums"
-                  >
-                    <Briefcase className="h-3.5 w-3.5" />
-                    <span>
-                      {mobileResignationWindow.canResignNow
-                        ? '随时可离职 · 扛3月空窗'
-                        : `可安全离职 ${mobileResignationWindow.earliestSafeMonthKey!.slice(2)} (${mobileResignationWindow.earliestSafePeriodIndex}月)`}
-                    </span>
-                  </button>
-                )}
               {onOpenWealthGoal && (
                 <button
                   type="button"
                   onClick={onOpenWealthGoal}
-                  className={`btn-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums ${
+                  className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
                     mobileWealthGoalPoint
                       ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/35'
                       : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200'
@@ -1470,25 +1965,41 @@ export function MobileApp({
                   </span>
                 </button>
               )}
+              {mobileResignationWindow &&
+                (mobileResignationWindow.canResignNow || mobileResignationWindow.earliestSafeMonthKey) && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDecisionSandbox?.('career_break')}
+                    className="btn-press inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 tabular-nums"
+                  >
+                    <Briefcase className="h-3.5 w-3.5" />
+                    <span>
+                      {mobileResignationWindow.canResignNow
+                        ? '随时可离职 · 扛3月空窗'
+                        : `可安全离职 ${mobileResignationWindow.earliestSafeMonthKey!.slice(2)} (${mobileResignationWindow.earliestSafePeriodIndex}月)`}
+                    </span>
+                  </button>
+                )}
+              {mobileEarliestRetireAge !== null && (
+                <button
+                  type="button"
+                  onClick={() => (onOpenRetirement ? onOpenRetirement() : setMobileChartMode('pension'))}
+                  className="btn-press inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 tabular-nums"
+                >
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  <span>{`可停工维持 ${mobileEarliestRetireAge}岁`}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() =>
                   onOpenStressCheckup ? onOpenStressCheckup() : setShowMobileStressBand((v) => !v)
                 }
-                className="btn-press inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-300 tabular-nums"
+                className="btn-press inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-300 tabular-nums"
               >
                 <Dice5 className="h-3.5 w-3.5" />
                 <span>{`抗压 ${mobileGlobalSnapshot.grade}级 · ${mobileGlobalSnapshot.runwayDays}天`}</span>
               </button>
-              {nextTp && (
-                <button
-                  type="button"
-                  onClick={() => setDrilldownPeriod(nextTp.periodIndex)}
-                  className="btn-press inline-flex items-center gap-1 rounded-full bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 dark:bg-teal-500/15 dark:text-teal-300 tabular-nums"
-                >
-                  <span>{`${nextTp.periodIndex}月释放 +${fmtMoney(nextTp.releasedAmount)}`}</span>
-                </button>
-              )}
             </div>
 
             {/* Daily Spending Budget Pool & 3-Sec Quick-Log (Slim 1-Row Capsule + Monthly Review & Calibration!) */}
@@ -1508,113 +2019,6 @@ export function MobileApp({
                 setOverviewSubView('timeline');
               }}
             />
-
-            {/* Compact Mobile Inline "What-If" Spend Overlay Bar */}
-            <div className="surface-card rounded-2xl p-3 space-y-2.5">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
-                  <Sparkles className="h-3.5 w-3.5 text-sky-500" />
-                  <span>假设花一笔</span>
-                </span>
-                <div className="relative flex-1">
-                  <span className="pointer-events-none absolute top-5 left-2.5 z-10 -translate-y-1/2 text-xs text-zinc-400">
-                    {currencySymbol}
-                  </span>
-                  <MoneyMathInput
-                    value={mobileWhatIfAmount}
-                    onValueChange={(v) => {
-                      setMobileWhatIfAmount(v);
-                      if (mobileChartMode !== 'panorama' && mobileChartMode !== 'balance') {
-                        setMobileChartMode('panorama');
-                      }
-                    }}
-                    placeholder="输入金额或算式，实时叠虚线"
-                    className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-6 pr-2.5 text-sm font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
-                  />
-                </div>
-                {mobileInlineWhatIf && (
-                  <button
-                    type="button"
-                    onClick={() => setMobileWhatIfAmount('')}
-                    className="shrink-0 rounded-lg px-2 py-1 text-xs text-zinc-400"
-                  >
-                    清除
-                  </button>
-                )}
-              </div>
-
-              {mobileInlineWhatIf ? (
-                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-                  <span
-                    className={`rounded-lg px-2 py-1 font-semibold ${
-                      mobileInlineWhatIf.hitsZero
-                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
-                        : mobileInlineWhatIf.breachesReserve
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
-                          : 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300'
-                    }`}
-                  >
-                    {`假设后最低可花 ${fmtMoney(mobileInlineWhatIf.minAvailAfter)}`}
-                  </span>
-                  {!isReadOnly && onSaveInlineWhatIf && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const s = mobileInlineWhatIf.synthetic;
-                        onSaveInlineWhatIf({
-                          kind: s.kind,
-                          name: s.name,
-                          source: '',
-                          isActive: true,
-                          confirmedStatus: 'assumed',
-                          branchMode: 'certain',
-                          probability: 100,
-                          altAmount: null,
-                          effectiveDate: null,
-                          endDate: null,
-                          notes: '',
-                          payload: s.payload,
-                        });
-                        setMobileWhatIfAmount('');
-                      }}
-                      className="btn-press rounded-lg bg-teal-600 px-2.5 py-1 font-semibold text-white"
-                    >
-                      记入账本
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  {onOpenQuickSpendCheck && (
-                    <button
-                      type="button"
-                      onClick={onOpenQuickSpendCheck}
-                      className="btn-press rounded-lg bg-zinc-100 px-2.5 py-1 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                    >
-                      分期/刷卡反推
-                    </button>
-                  )}
-                  {onOpenDecisionSandbox && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenDecisionSandbox()}
-                      className="btn-press rounded-lg bg-zinc-100 px-2.5 py-1 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                    >
-                      买车/裸辞沙盘
-                    </button>
-                  )}
-                  {onOpenKillLineRescue && (
-                    <button
-                      type="button"
-                      onClick={onOpenKillLineRescue}
-                      className="btn-press rounded-lg bg-zinc-100 px-2.5 py-1 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                    >
-                      防线缓冲
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
 
             {/* Empty Quick-Add Prompt if user hasn't added any items yet */}
             {cashflowEntries.length === 0 && (
@@ -1811,320 +2215,8 @@ export function MobileApp({
             </div>
 
             {/* Right Pane (Right Screen on Duo): Multi-Dimension Chart + Compounding + Monthly Cards */}
-            <div className="min-w-0 space-y-4">
-            {/* Multi-Dimension Mobile Chart Card (4 dims) + Horizon + Inflation Switcher */}
-            <div className="surface-card rounded-2xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <SegmentedTabs
-                  variant="nav"
-                  value={mobileChartMode}
-                  onChange={setMobileChartMode}
-                  items={[
-                    { id: 'panorama', label: '全貌' },
-                    { id: 'balance', label: '余额' },
-                    { id: 'pension', label: '养老金' },
-                    { id: 'cashflow', label: '收支' },
-                    { id: 'breakdown', label: '去向' },
-                  ]}
-                />
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(mobileChartMode === 'panorama' || mobileChartMode === 'balance') && (
-                    <button
-                      type="button"
-                      onClick={() => setShowMobileStressBand((v) => !v)}
-                      className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
-                        showMobileStressBand
-                          ? 'bg-violet-100 text-violet-900 dark:bg-violet-500/20 dark:text-violet-300'
-                          : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
-                      }`}
-                    >
-                      <Dice5 className="h-3.5 w-3.5" />
-                      <span>{mobileGlobalSnapshot.hasCashFluctuation ? '抗压·浮动' : '抗压'}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => updatePrefs({ inflationEnabled: !infOn })}
-                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
-                      infOn
-                        ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
-                        : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
-                    }`}
-                    title="通胀折现"
-                  >
-                    <Flame className="h-3.5 w-3.5" />
-                    <span>{infOn ? '现值' : '通胀'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!activeUnexpectedCfg.enabled) {
-                        const hasLiving = D(mobileUnexpected.livingBaseAmount).gt(0);
-                        commitMobileUnexpected({
-                          enabled: true,
-                          mode: hasLiving ? 'pct_living' : 'fixed',
-                          pctOfLiving: activeUnexpectedCfg.pctOfLiving || '15',
-                          fixedAmount: activeUnexpectedCfg.fixedAmount || '500',
-                        });
-                        setShowMobileUnexpected(true);
-                      } else {
-                        setShowMobileUnexpected((v) => !v);
-                      }
-                    }}
-                    className={`btn-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium ${
-                      mobileUnexpected.active
-                        ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
-                        : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
-                    }`}
-                    title="意外支出冗余"
-                  >
-                    <Umbrella className="h-3.5 w-3.5" />
-                    <span>意外</span>
-                  </button>
-                  <Select
-                    size="sm"
-                    variant="subtle"
-                    className="w-[88px]"
-                    align="right"
-                    value={String(ledger.horizonMonths)}
-                    onChange={(v) => onUpdateLedger({ horizonMonths: Number(v) })}
-                    options={[
-                      ...[6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].map((m) => ({
-                        value: String(m),
-                        label: m >= 12 && m % 12 === 0 ? `${m / 12} 年` : `${m} 月`,
-                      })),
-                      ...([6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200].includes(ledger.horizonMonths)
-                        ? []
-                        : [{ value: String(ledger.horizonMonths), label: `${ledger.horizonMonths} 月` }]),
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {(showMobileUnexpected || mobileUnexpected.active) && (
-                <div className="space-y-2 rounded-xl border border-amber-200/80 bg-amber-50/55 p-3 text-xs dark:border-amber-500/25 dark:bg-amber-500/10">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 font-semibold text-amber-900 dark:text-amber-200">
-                      <Umbrella className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                      <span>
-                        {mobileUnexpected.active
-                          ? `意外冗余 -${fmtMoney(mobileUnexpected.monthlyAmount)}/月`
-                          : '意外支出冗余'}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        commitMobileUnexpected({ enabled: false });
-                        setShowMobileUnexpected(false);
-                      }}
-                      className="text-[11px] text-zinc-500"
-                    >
-                      关闭
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 tabular-nums">
-                    {['10', '15', '20'].map((pct) => (
-                      <button
-                        key={pct}
-                        type="button"
-                        onClick={() =>
-                          commitMobileUnexpected({
-                            enabled: true,
-                            mode: 'pct_living',
-                            pctOfLiving: pct,
-                          })
-                        }
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
-                          activeUnexpectedCfg.mode === 'pct_living' &&
-                          activeUnexpectedCfg.pctOfLiving === pct
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                            : 'bg-white text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
-                        }`}
-                      >
-                        {`生活费 +${pct}%`}
-                      </button>
-                    ))}
-                    {['300', '500', '1000'].map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() =>
-                          commitMobileUnexpected({
-                            enabled: true,
-                            mode: 'fixed',
-                            fixedAmount: amt,
-                          })
-                        }
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
-                          activeUnexpectedCfg.mode === 'fixed' &&
-                          activeUnexpectedCfg.fixedAmount === amt
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                            : 'bg-white text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
-                        }`}
-                      >
-                        {`+${fmtMoney(amt)}`}
-                      </button>
-                    ))}
-                  </div>
-                  {mobileUnexpected.active && (
-                    <div className="flex items-center justify-between border-t border-amber-200/60 pt-2 text-[11px] tabular-nums dark:border-amber-500/20">
-                      <span className="inline-flex items-center gap-1 text-zinc-600 dark:text-zinc-300">
-                        <span>含冗余最低可花</span>
-                        <strong
-                          className={
-                            D(mobileUnexpected.minAvailAfter).lt(0)
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-amber-800 dark:text-amber-300'
-                          }
-                        >
-                          {fmtMoney(mobileUnexpected.minAvailAfter)}
-                        </strong>
-                      </span>
-                      {!isReadOnly &&
-                        onSolidifyUnexpectedBuffer &&
-                        mobileUnexpected.syntheticEntry && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const syn = mobileUnexpected.syntheticEntry!;
-                              onSolidifyUnexpectedBuffer({
-                                kind: syn.kind,
-                                name: syn.name,
-                                source: syn.source,
-                                isActive: true,
-                                confirmedStatus: 'assumed',
-                                branchMode: 'certain',
-                                probability: 100,
-                                altAmount: null,
-                                effectiveDate: null,
-                                endDate: null,
-                                notes: syn.notes,
-                                payload: syn.payload,
-                              });
-                              commitMobileUnexpected({ enabled: false });
-                              setShowMobileUnexpected(false);
-                            }}
-                            className="rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white"
-                          >
-                            固化为账本条目
-                          </button>
-                        )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div key={mobileChartMode} className="animate-field-swap">
-                {mobileChartMode === 'panorama' && (
-                  <NetWorthWealthChart
-                    compact
-                    monthlyViews={mobileChartViews}
-                    summary={summary}
-                    stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
-                    pureBaseOverlayViews={mobilePureBaseViews}
-                    whatIfOverlayViews={mobileInlineWhatIf?.views ?? null}
-                    whatIfLabel="假设支出后"
-                    reserveAmount={summary.reserveAmount}
-                    killLineFloor={mobileAutoKill.killLineAmount}
-                    extraMilestones={mobileRetirementMilestones}
-                    wealthGoalPoint={mobileWealthGoalPoint}
-                    birthDate={ledger.birthDate}
-                    height={224}
-                    onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
-                  />
-                )}
-                {mobileChartMode === 'balance' && (
-                  <MiniSparkline
-                    monthlyViews={mobileChartViews}
-                    reserveAmount={summary.reserveAmount}
-                    killLineFloor={mobileAutoKill.killLineAmount}
-                    unexpectedOverlayViews={mobileUnexpected.views}
-                    ownPoolOverlayViews={mobileOwnPoolViews}
-                    whatIfOverlayViews={mobileInlineWhatIf?.views ?? mobilePureBaseViews}
-                    whatIfLabel={
-                      mobileInlineWhatIf
-                        ? '假设支出后'
-                        : mobilePureBaseViews
-                          ? '纯基础底盘（不含规划组）'
-                          : undefined
-                    }
-                    stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
-                    milestones={[...(summary.milestones ?? []), ...mobileRetirementMilestones]}
-                    cashDips={summary.cashDips}
-                    globalMinPeriodIndex={summary.globalMinPeriodIndex}
-                    birthDate={ledger.birthDate}
-                    height={224}
-                    onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
-                  />
-                )}
-                {mobileChartMode === 'pension' && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 rounded-xl bg-sky-50/75 px-3 py-2 text-[11px] dark:bg-sky-500/10">
-                      <span className="truncate font-medium text-zinc-700 dark:text-zinc-200 tabular-nums">
-                        {`${mobileGlobalSnapshot.retirement.input.retireAge}岁停工月领 ${formatPosterAmount(
-                          mobileGlobalSnapshot.retirement.atRetire.sustainableMonthlyToday,
-                          'full_amount',
-                          prefs.lang,
-                          currencySymbol,
-                        )} · 胜率 ${mobileGlobalSnapshot.retirement.survival.monteCarlo.survivalRatePct}%`}
-                      </span>
-                      {onOpenRetirement && (
-                        <button
-                          type="button"
-                          onClick={onOpenRetirement}
-                          className="shrink-0 rounded-lg bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
-                        >
-                          调整参数
-                        </button>
-                      )}
-                    </div>
-                    <PensionTrajectoryChart report={mobileGlobalSnapshot.retirement} height={210} />
-                  </div>
-                )}
-                {mobileChartMode === 'cashflow' && (
-                  <MonthlyCashflowBarChart
-                    monthlyViews={mobileChartViews}
-                    birthDate={ledger.birthDate}
-                    height={200}
-                    onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
-                  />
-                )}
-                {mobileChartMode === 'breakdown' && (
-                  <ExpenseBreakdownChart
-                    monthlyViews={mobileChartViews}
-                    columns={columns}
-                    horizonMonths={ledger.horizonMonths}
-                    height={230}
-                  />
-                )}
-              </div>
-
-              {/* Mobile Clickable Milestone Chips */}
-              {summary.milestones && summary.milestones.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
-                  {summary.milestones.map((ms) => (
-                    <button
-                      key={ms.id}
-                      type="button"
-                      onClick={() => setDrilldownPeriod(ms.periodIndex)}
-                      className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium tabular-nums ${
-                        ms.kind === 'min_cash'
-                          ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                          : ms.kind === 'investment_goal'
-                            ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'
-                            : 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
-                      }`}
-                    >
-                      <span>{ms.title}</span>
-                      <span className="opacity-70">
-                        {ms.periodIndex === 0 ? '过渡' : `${ms.periodIndex}月`}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <div className="min-w-0 space-y-3.5">
+            {isDuoWide && mobileChartCard}
 
             {/* Mobile Investment Goal & Compounding Card */}
             {hasInvestments && invSummary && (
@@ -2292,7 +2384,8 @@ export function MobileApp({
               )}
             </div>
             </>
-            )}
+            );
+            })()}
           </div>
         )}
 

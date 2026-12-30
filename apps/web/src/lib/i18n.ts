@@ -3629,6 +3629,30 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '現在の収入基盤で達成可能です。完済後の余剰積立比率を上げるだけでショートなく到達できます。',
     '현재 소득 기반으로도 충분합니다. 부채 상환 후 잉여 적립 비율을 높이면 자금 공백 없이 달성 가능합니다.',
   ],
+  '阶段目标反推': ['階段目標反推', 'Goal Planner', '目標資産プラン', '목표 자산 플랜'],
+  '早退与养老金': ['早退與養老金', 'Early Retire & Pension', '早期リタイア・年金', '조기 은퇴·연금'],
+  '刷卡/分期能花吗': ['刷卡/分期能花嗎', 'Card / Installment Check', '分割・カード可否診断', '카드·할부 가능 진단'],
+  '买车/裸辞/大额沙盘': ['買車/裸辭/大額沙盤', 'Big Move / Quit Sandbox', '大型出費・退職試算', '큰 지출·퇴사 시뮬레이션'],
+  '节点': ['節點', 'Nodes', '節目', '시점'],
+  '其他自动轨迹节点（点按解剖）': ['其他自動軌跡節點（點按解剖）', 'More milestones (click to inspect)', 'その他の節目（クリックで詳細）', '기타 자동 시점 (클릭해 상세)'],
+  '其他自动轨迹节点': ['其他自動軌跡節點', 'More milestones', 'その他の節目', '기타 자동 시점'],
+  '消费/大额沙盘': ['消費/大額沙盤', 'Spend & Move Sandbox', '出費・決断サンドボックス', '소비·결정 시뮬레이터'],
+  '输金额秒看虚线': ['輸金額秒看虛線', 'Type amount for live line', '金額入力で即プレビュー', '금액 입력 시 즉시 점선 비교'],
+  '薪资变动与调薪计划': ['薪資變動與調薪計畫', 'Salary Shifts & Raises', '給与変動・昇給プラン', '급여 변동 및 인상 계획'],
+  '添加调薪 / 断档': ['新增調薪 / 斷檔', 'Add Shift / Gap', '昇給・休職を追加', '인상 / 공백 추가'],
+  '停薪断档 ¥0': ['停薪斷檔 ¥0', 'Unpaid Gap ¥0', '無給期間 ¥0', '무급 공백 ¥0'],
+  '停薪/退休断档': ['停薪/退休斷檔', 'Unpaid / Retire Gap', '休職・退職期間', '무급/은퇴 공백'],
+  '停薪 ¥0': ['停薪 ¥0', 'Paused ¥0', '無給 ¥0', '무급 ¥0'],
+  '结束月份（留空=长期）': ['結束月份（留空=長期）', 'End Month (blank = ongoing)', '終了月（空欄=継続）', '종료월 (비우면 계속)'],
+  '变动说明': ['變動說明', 'Note', '変動メモ', '변동 사유'],
+  '如：社保上调 / 调薪': ['如：社保上調 / 調薪', 'e.g. Tax / Raise', '例：社保改定・昇給', '예: 보험료 인상 / 연봉 조정'],
+  '进阶规划（起止月份 / 单月覆写）': ['進階規劃（起止月份 / 單月覆寫）', 'Advanced (Active Range / Month Overrides)', '詳細設定（期間・単月上書き）', '고급 설정 (적용 기간 / 월별 덮어쓰기)'],
+  '已设区间': ['已設區間', 'Date range set', '期間設定済', '기간 설정됨'],
+  '账本健康 · 无隐患': ['帳本健康 · 無隱患', 'Ledger Healthy', '帳簿ヘルス良好', '원장 상태 양호'],
+  '展开体检与清偿': ['展開體檢與清償', 'Audit & Payoff', '診断・完済計画を開く', '진단 및 상환 계획 열기'],
+  '债务省息路线': ['債務省息路線', 'Debt Payoff Plan', '債務節約プラン', '부채 절약 로드맵'],
+  '债务清偿优先级路线图': ['債務清償優先級路線圖', 'Debt Payoff Priority Roadmap', '債務完済優先ロードマップ', '부채 상환 우선순위 로드맵'],
+  '随时可离职': ['隨時可離職', 'Ready to Quit', 'いつでも退職可', '언제든 퇴사 가능'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -6773,6 +6797,84 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `当月の特別支出：${trDriver} (${amt})`,
       `당월 특별 지출: ${trDriver} (${amt})`,
     ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可安全离职\s*(\d{2}-\d{2})$/))) {
+    const [, ym] = m;
+    const out: Quad = [
+      `可安全離職 ${ym}`,
+      `Safe Quit ${ym}`,
+      `退職目安 ${ym}`,
+      `안전 퇴사 ${ym}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^刷卡\s*\(([^)]+?)\s*还\)$/))) {
+    const [, repay] = m;
+    const trRepay = repay === '下月' ? translateText('下月', lang) : repay;
+    const out: Quad = [
+      `刷卡 (${trRepay} 還)`,
+      `Card (due ${trRepay})`,
+      `クレカ (${trRepay}払)`,
+      `카드 (${trRepay} 상환)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^\+(\d+)\s*节点$/))) {
+    const [, n] = m;
+    const out: Quad = [`+${n} 節點`, `+${n} more`, `+${n} 節目`, `+${n}개 더`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^账本自检\s*·\s*(\d+)\s*项建议$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `帳本自檢 · ${n} 項建議`,
+      `Ledger Audit · ${n} ${Number(n) === 1 ? 'tip' : 'tips'}`,
+      `帳簿診断・${n}件の提案`,
+      `원장 점검 · ${n}건 제안`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^待还\s*([^·]+?)\s*·\s*月供\s*(.+)$/))) {
+    const [, rem, mo] = m;
+    const out: Quad = [
+      `待還 ${rem.trim()} · 月供 ${mo.trim()}`,
+      `Debt ${rem.trim()} · ${mo.trim()}/mo`,
+      `残債 ${rem.trim()}・月額 ${mo.trim()}`,
+      `잔액 ${rem.trim()} · 월납 ${mo.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^待还\s*([^\s·]+)$/))) {
+    const [, rem] = m;
+    const out: Quad = [`待還 ${rem}`, `Debt ${rem}`, `残債 ${rem}`, `잔액 ${rem}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可省息\s*(.+)$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `可省息 ${amt.trim()}`,
+      `Save ${amt.trim()} interest`,
+      `利息 ${amt.trim()} 節約可`,
+      `이자 ${amt.trim()} 절약 가능`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*~\s*(\d{4}-\d{2})\s*·\s*(.+?)\s*·\s*(.+)$/))) {
+    const [, s, e, lbl, desc] = m;
+    const tl = translateText(lbl.trim(), lang);
+    const td = translateText(desc.trim(), lang);
+    const out: Quad = [
+      `${s} ~ ${e} · ${tl} · ${td}`,
+      `${s}–${e} · ${tl} · ${td}`,
+      `${s}〜${e}・${tl}・${td}`,
+      `${s}~${e} · ${tl} · ${td}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*起$/))) {
+    const [, ym] = m;
+    const out: Quad = [`${ym} 起`, `From ${ym}`, `${ym}〜`, `${ym}부터`];
     return out[idx];
   }
   if ((m = trimmed.match(/^核心瓶颈：(.+)$/))) {
