@@ -38,6 +38,7 @@ import {
   formatAiContextForPrompt,
   generateRandomSharePassphrase,
   previewAiActionBundle,
+  resolveBuilderDraftChain,
   type AiActionBundle,
   type AiActionPreviewResult,
   type AiCopilotMode,
@@ -89,11 +90,13 @@ type CopilotTab = 'advisor' | 'builder' | 'config';
 function AiActionPreviewCard({
   bundle,
   existingLedger,
+  isBuilderMode = false,
   applied,
   onApply,
 }: {
   bundle: AiActionBundle;
   existingLedger: { ledger: Ledger; prePeriod: PrePeriod; entries: Entry[] } | null;
+  isBuilderMode?: boolean;
   applied: boolean;
   onApply: (preview: AiActionPreviewResult) => void;
 }) {
@@ -101,10 +104,20 @@ function AiActionPreviewCard({
     () => new Set(bundle.actions.map((_, idx) => idx)),
   );
 
+  const effectiveBundle = useMemo<AiActionBundle>(() => {
+    if (existingLedger) {
+      return { ...bundle, mode: 'mutate_ledger' };
+    }
+    return bundle;
+  }, [bundle, existingLedger]);
+
   const preview = useMemo(
-    () => previewAiActionBundle(bundle, existingLedger, todayIso(), selected),
-    [bundle, existingLedger, selected],
+    () => previewAiActionBundle(effectiveBundle, existingLedger, todayIso(), selected),
+    [effectiveBundle, existingLedger, selected],
   );
+
+  const isCreateCard = isBuilderMode || preview.mode === 'create_ledger';
+  const isBuilderRefinement = isBuilderMode && existingLedger !== null;
 
   const toggleIdx = (idx: number) => {
     setSelected((prev) => {
@@ -118,7 +131,9 @@ function AiActionPreviewCard({
   const selectedValidCount = preview.items.filter((i) => i.valid && selected.has(i.index)).length;
   const canApply =
     !applied &&
-    (preview.mode === 'create_ledger' ? preview.afterMetrics.entryCount > 0 || D(preview.nextLedger.startingCash).gte(0) : selectedValidCount > 0);
+    (isCreateCard
+      ? preview.afterMetrics.entryCount > 0 || D(preview.nextLedger.startingCash).gte(0)
+      : selectedValidCount > 0);
 
   return (
     <div className="mt-3 overflow-hidden rounded-2xl border border-teal-200/85 bg-white/95 shadow-xs dark:border-teal-500/30 dark:bg-zinc-950/85">
@@ -127,7 +142,11 @@ function AiActionPreviewCard({
         <div className="flex min-w-0 items-center gap-1.5">
           <Wand2 className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
           <span className="truncate text-xs font-bold text-teal-950 dark:text-teal-200">
-            {preview.mode === 'create_ledger' ? 'AI 建账草稿 · 本地精准预演' : 'AI 优化方案 · 本地精准预演'}
+            {isBuilderRefinement
+              ? 'AI 建账草稿（基于上轮累计）· 本地精准预演'
+              : isCreateCard
+                ? 'AI 建账草稿 · 本地精准预演'
+                : 'AI 优化方案 · 本地精准预演'}
           </span>
         </div>
         <span
@@ -146,14 +165,14 @@ function AiActionPreviewCard({
       <div className="grid grid-cols-2 gap-2 border-b border-zinc-100 p-3 text-[11px] tabular-nums sm:grid-cols-3 dark:border-zinc-800">
         <div className="rounded-xl bg-zinc-50 px-2.5 py-2 dark:bg-zinc-900/70">
           <div className="text-[10px] text-zinc-400">
-            {preview.mode === 'create_ledger' ? '起算现金 / 周期' : '最紧日可花缓冲'}
+            {isCreateCard ? '起算现金 / 周期' : '最紧日可花缓冲'}
           </div>
           <div className="mt-0.5 font-bold text-zinc-900 dark:text-zinc-100">
-            {preview.mode === 'create_ledger'
+            {isCreateCard
               ? `${fmtMoney(preview.nextLedger.startingCash)} · ${preview.nextLedger.horizonMonths}月`
               : fmtMoney(preview.afterMetrics.minAvailable)}
           </div>
-          {preview.deltas && (
+          {!isCreateCard && preview.deltas && (
             <div
               className={`mt-0.5 text-[10px] font-semibold ${
                 D(preview.deltas.minAvailableDelta).gte(0)
@@ -168,29 +187,29 @@ function AiActionPreviewCard({
 
         <div className="rounded-xl bg-zinc-50 px-2.5 py-2 dark:bg-zinc-900/70">
           <div className="text-[10px] text-zinc-400">
-            {preview.mode === 'create_ledger' ? '预估最低可花' : '期末总净资产'}
+            {isCreateCard ? '预估最低可花' : '期末总净资产'}
           </div>
           <div className="mt-0.5 font-bold text-zinc-900 dark:text-zinc-100">
-            {preview.mode === 'create_ledger'
+            {isCreateCard
               ? fmtMoney(preview.afterMetrics.minAvailable)
               : fmtMoney(preview.afterMetrics.finalNetWorth)}
           </div>
           {preview.deltas && (
             <div
               className={`mt-0.5 text-[10px] font-semibold ${
-                D(preview.deltas.finalNetWorthDelta).gte(0)
+                D(isCreateCard ? preview.deltas.minAvailableDelta : preview.deltas.finalNetWorthDelta).gte(0)
                   ? 'text-teal-600 dark:text-teal-400'
                   : 'text-rose-600 dark:text-rose-400'
               }`}
             >
-              {fmtDelta(preview.deltas.finalNetWorthDelta)}
+              {fmtDelta(isCreateCard ? preview.deltas.minAvailableDelta : preview.deltas.finalNetWorthDelta)}
             </div>
           )}
         </div>
 
         <div className="col-span-2 rounded-xl bg-zinc-50 px-2.5 py-2 sm:col-span-1 dark:bg-zinc-900/70">
           <div className="text-[10px] text-zinc-400">
-            {preview.mode === 'create_ledger' ? '期末总净资产' : '资金链状态'}
+            {isCreateCard ? '期末总净资产' : '资金链状态'}
           </div>
           <div
             className={`mt-0.5 font-bold ${
@@ -199,7 +218,7 @@ function AiActionPreviewCard({
                 : 'text-teal-700 dark:text-teal-400'
             }`}
           >
-            {preview.mode === 'create_ledger'
+            {isCreateCard
               ? fmtMoney(preview.afterMetrics.finalNetWorth)
               : preview.afterMetrics.firstNegativeDate
                 ? `${preview.afterMetrics.firstNegativeDate} 穿底`
@@ -258,12 +277,14 @@ function AiActionPreviewCard({
           <button
             type="button"
             disabled={!canApply}
-            onClick={() => onApply(preview)}
+            onClick={() =>
+              onApply(isBuilderMode ? { ...preview, mode: 'create_ledger' } : preview)
+            }
             className="btn-press inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-teal-700 disabled:opacity-45"
           >
             <PlusCircle className="h-3.5 w-3.5" />
             <span>
-              {preview.mode === 'create_ledger'
+              {isCreateCard
                 ? '一键创建为新账本'
                 : `一键应用 (${selectedValidCount} 项)`}
             </span>
@@ -358,9 +379,26 @@ export function AiCopilotModal({
     );
   }, [existingLedger, config.maskSensitiveNotes]);
 
-  const contextPromptText = useMemo(
-    () => (contextSnapshot ? formatAiContextForPrompt(contextSnapshot) : ''),
-    [contextSnapshot],
+  // Cumulative multi-turn draft chain for builder mode (Turn 2/3/N always builds on prior turns!)
+  const builderDraftChain = useMemo(
+    () => resolveBuilderDraftChain(builderMsgs, todayIso()),
+    [builderMsgs],
+  );
+
+  const builderDraftSnapshot = useMemo(() => {
+    if (!builderDraftChain.latestDraft) return null;
+    return buildLedgerAiContextSnapshot(
+      builderDraftChain.latestDraft.ledger,
+      builderDraftChain.latestDraft.prePeriod,
+      builderDraftChain.latestDraft.entries,
+      { maskSensitiveNotes: config.maskSensitiveNotes },
+    );
+  }, [builderDraftChain.latestDraft, config.maskSensitiveNotes]);
+
+  const activeSnapshot = activeMode === 'advisor' ? contextSnapshot : builderDraftSnapshot;
+  const activePromptText = useMemo(
+    () => (activeSnapshot ? formatAiContextForPrompt(activeSnapshot) : ''),
+    [activeSnapshot],
   );
 
   useEffect(() => {
@@ -453,7 +491,7 @@ export function AiCopilotModal({
       mode: activeMode,
       lang: prefs.lang,
       todayIso: todayIso(),
-      snapshot: activeMode === 'advisor' ? contextSnapshot : null,
+      snapshot: activeMode === 'advisor' ? contextSnapshot : builderDraftSnapshot,
     });
 
     const apiMessages: ChatTurnMessage[] = [
@@ -1318,8 +1356,8 @@ export function AiCopilotModal({
         {/* ==================== TAB: ADVISOR / BUILDER CHAT ==================== */}
         {tab !== 'config' && (
           <div className="flex min-h-0 flex-1 flex-col">
-            {/* Ground-Truth Context Bar for Advisor Mode */}
-            {activeMode === 'advisor' && contextSnapshot && (
+            {/* Ground-Truth Context Bar (Advisor live ledger OR Builder accumulated draft) */}
+            {activeSnapshot && (
               <div className="shrink-0 border-b border-zinc-100 bg-zinc-50/60 px-5 py-2 text-[11px] dark:border-zinc-800/80 dark:bg-zinc-900/40">
                 <button
                   type="button"
@@ -1329,7 +1367,9 @@ export function AiCopilotModal({
                   <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
                     <span className="truncate font-medium tabular-nums">
-                      {`已同步精确算力：${contextSnapshot.entries.length} 条明细 · 最低可花 ${fmtMoney(contextSnapshot.metrics.globalMinAvailableBuffer)} · 保命月薪 ${fmtMoney(contextSnapshot.metrics.currentSurvivalFloor)}`}
+                      {activeMode === 'advisor'
+                        ? `已同步精确算力：${activeSnapshot.entries.length} 条明细 · 最低可花 ${fmtMoney(activeSnapshot.metrics.globalMinAvailableBuffer)} · 保命月薪 ${fmtMoney(activeSnapshot.metrics.currentSurvivalFloor)}`
+                        : `当前累计草稿：${activeSnapshot.entries.length} 条明细 · 起算 ${fmtMoney(activeSnapshot.startingCash)} · 最低可花 ${fmtMoney(activeSnapshot.metrics.globalMinAvailableBuffer)}`}
                     </span>
                   </span>
                   <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-zinc-400">
@@ -1344,7 +1384,7 @@ export function AiCopilotModal({
                     data-no-i18n
                     className="mt-2 max-h-[160px] overflow-auto rounded-xl bg-zinc-950 p-3 font-mono text-[10px] leading-relaxed text-zinc-300"
                   >
-                    {contextPromptText}
+                    {activePromptText}
                   </pre>
                 )}
               </div>
@@ -1509,7 +1549,12 @@ export function AiCopilotModal({
                         {extracted.actionBundle && !msg.streaming && (
                           <AiActionPreviewCard
                             bundle={extracted.actionBundle}
-                            existingLedger={activeMode === 'builder' ? null : existingLedger}
+                            existingLedger={
+                              activeMode === 'builder'
+                                ? (builderDraftChain.baseByMsgId.get(msg.id) ?? null)
+                                : existingLedger
+                            }
+                            isBuilderMode={activeMode === 'builder'}
                             applied={appliedMsgIds.has(msg.id)}
                             onApply={(preview) => {
                               onApplyPreview(preview);

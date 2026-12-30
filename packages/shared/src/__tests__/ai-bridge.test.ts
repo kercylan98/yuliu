@@ -4,6 +4,7 @@ import {
   buildAiCopilotSystemPrompt,
   buildLedgerAiContextSnapshot,
   buildLifeTemplate,
+  consolidateRepeatedAnnualOneoffs,
   D,
   decryptAiShareCode,
   encryptAiShareCode,
@@ -12,6 +13,7 @@ import {
   formatAiContextForPrompt,
   generateRandomSharePassphrase,
   previewAiActionBundle,
+  resolveBuilderDraftChain,
 } from '../index.js';
 
 describe('Local BYOK AI Ledger Bridge (Context Snapshot, Protocol Extraction & Dry-Run Simulation)', () => {
@@ -194,5 +196,113 @@ describe('Local BYOK AI Ledger Bridge (Context Snapshot, Protocol Extraction & D
     // Expired share code rejected cleanly
     const expiredRes = await decryptAiShareCode(code, pass, new Date('2027-02-01T00:00:00.000Z'));
     expect(expiredRes).toEqual({ ok: false, code: 'expired' });
+  });
+
+  it('6. auto-consolidates consecutive yearly oneoffs into a single yearly recurring entry & chains multi-turn Builder drafts cumulatively', () => {
+    // Turn 1: initial draft (startingCash 5000, salary 10000, rent+living 4500)
+    const turn1 = `已生成初版草稿：
+\`\`\`yuliu-actions
+{
+  "summary": "个人5年现金流基线草稿",
+  "mode": "create_ledger",
+  "ledgerDraft": {
+    "name": "个人规划草稿",
+    "startDate": "2026-12-30",
+    "startingCash": "5000",
+    "paydayDay": 5,
+    "horizonMonths": 60,
+    "prePeriodSpend": "500"
+  },
+  "actions": [
+    { "type": "add_entry", "kind": "income", "name": "月薪", "payload": { "subKind": "salary", "amount": "10000", "frequency": "monthly", "dayOfMonth": 5 } },
+    { "type": "add_entry", "kind": "recurring", "name": "房租生活费", "payload": { "subKind": "living", "amount": "4500", "frequency": "monthly", "dayOfMonth": 5 } }
+  ]
+}
+\`\`\``;
+
+    // Turn 2: LLM erroneously splits 2028-2031 Spring Festival travel into 4 oneoffs AND forgets mode=mutate_ledger
+    const turn2 = `补充春节交通费：
+\`\`\`yuliu-actions
+{
+  "summary": "补充每年春节往返交通",
+  "mode": "create_ledger",
+  "actions": [
+    { "type": "add_entry", "kind": "oneoff", "name": "2028年春节往返票及期间交通", "payload": { "subKind": "transport", "amount": "1200", "date": "2028-01-15" } },
+    { "type": "add_entry", "kind": "oneoff", "name": "2029年春节往返票及期间交通", "payload": { "subKind": "transport", "amount": "1200", "date": "2029-01-15" } },
+    { "type": "add_entry", "kind": "oneoff", "name": "2030年春节往返票及期间交通", "payload": { "subKind": "transport", "amount": "1200", "date": "2030-01-15" } },
+    { "type": "add_entry", "kind": "oneoff", "name": "2031年春节往返票及期间交通", "payload": { "subKind": "transport", "amount": "1200", "date": "2031-01-15" } }
+  ]
+}
+\`\`\``;
+
+    // Turn 3: User says transition period is already pre-reserved -> only set_pre_period_spend = 0
+    const turn3 = `已将过渡期设为 0：
+\`\`\`yuliu-actions
+{
+  "summary": "过渡期额外支出设为 0",
+  "mode": "mutate_ledger",
+  "actions": [
+    { "type": "set_pre_period_spend", "amount": "0" }
+  ]
+}
+\`\`\``;
+
+    // Verify auto-consolidation turns 4 oneoffs into 1 yearly recurring entry
+    const ex2 = extractAiActionBundleFromText(turn2);
+    expect(ex2.actionBundle?.actions).toHaveLength(1);
+    const mergedAct = ex2.actionBundle!.actions[0];
+    expect(mergedAct.type).toBe('add_entry');
+    if (mergedAct.type === 'add_entry') {
+      expect(mergedAct.kind).toBe('recurring');
+      expect(mergedAct.name).toBe('春节往返票及期间交通');
+      expect(mergedAct.payload.frequency).toBe('yearly');
+      expect(mergedAct.payload.chargeMonth).toBe(1);
+      expect(mergedAct.payload.dayOfMonth).toBe(15);
+      expect(mergedAct.payload.startMonth).toBe('2028-01');
+    }
+
+    // Verify multi-turn builder chain accumulates Turn 1 -> Turn 2 -> Turn 3 cleanly (NEVER resets to ¥0 / 0 entries!)
+    const chain = resolveBuilderDraftChain(
+      [
+        { id: 'a1', role: 'assistant', rawContent: turn1 },
+        { id: 'a2', role: 'assistant', rawContent: turn2 },
+        { id: 'a3', role: 'assistant', rawContent: turn3 },
+      ],
+      '2026-12-30',
+    );
+    expect(chain.baseByMsgId.get('a1')).toBeNull();
+    expect(chain.baseByMsgId.get('a2')?.entries).toHaveLength(2);
+    expect(chain.baseByMsgId.get('a3')?.entries).toHaveLength(3);
+    expect(chain.latestDraft).not.toBeNull();
+    expect(chain.latestDraft!.ledger.startingCash).toBe('5000.00');
+    expect(chain.latestDraft!.ledger.horizonMonths).toBe(60);
+    expect(chain.latestDraft!.prePeriod.actualSpent).toBe('0.00');
+    expect(chain.latestDraft!.entries).toHaveLength(3);
+    const yearlyEntry = chain.latestDraft!.entries.find((e) => e.name === '春节往返票及期间交通');
+    expect(yearlyEntry?.kind).toBe('recurring');
+
+    // Verify builder system prompt includes live draft snapshot & yearly recurring rule
+    const draftSnap = buildLedgerAiContextSnapshot(
+      chain.latestDraft!.ledger,
+      chain.latestDraft!.prePeriod,
+      chain.latestDraft!.entries,
+    );
+    const promptTurn4 = buildAiCopilotSystemPrompt({
+      mode: 'builder',
+      lang: 'zh-CN',
+      todayIso: '2026-12-30',
+      snapshot: draftSnap,
+    });
+    expect(promptTurn4).toContain('Refining Active Draft');
+    expect(promptTurn4).toContain('chargeMonth');
+    expect(promptTurn4).toContain('5000.00');
+    expect(promptTurn4).not.toContain('"ledgerDraft"');
+
+    // Also test direct helper preserves distinct non-consecutive oneoffs untouched
+    const kept = consolidateRepeatedAnnualOneoffs([
+      { type: 'add_entry', kind: 'oneoff', name: '买手机', payload: { amount: '5000', date: '2027-06-18' } },
+      { type: 'add_entry', kind: 'oneoff', name: '买电脑', payload: { amount: '9000', date: '2028-06-18' } },
+    ]);
+    expect(kept).toHaveLength(2);
   });
 });

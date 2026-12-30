@@ -4520,6 +4520,12 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '合言葉が違うかコードが破損しています。友人に確認してください。',
     '암호가 틀렸거나 코드가 손상되었습니다. 친구에게 암호를 다시 확인해 주세요.',
   ],
+  'AI 建账草稿（基于上轮累计）· 本地精准预演': [
+    'AI 建帳草稿（基於上輪累計）· 本機精準預演',
+    'AI Builder Draft (Cumulative Update) · Exact Dry-Run',
+    'AI帳簿ドラフト（前ターンから累積更新）・精密試算',
+    'AI 장부 초안 (이전 턴 누적 반영) · 정밀 시뮬레이션',
+  ],
   'AI 建账草稿 · 本地精准预演': ['AI 建帳草稿 · 本地精準預演', 'AI Ledger Draft · Local Dry-Run', 'AI 建帳ドラフト・ローカル検証済', 'AI 가계부 초안 · 로컬 정밀 검증'],
   'AI 优化方案 · 本地精准预演': ['AI 優化方案 · 本地精準預演', 'AI Optimization Plan · Local Dry-Run', 'AI 最適化プラン・ローカル検証済', 'AI 최적화 방안 · 로컬 정밀 검증'],
   '恒等式 100% 核平': ['恆等式 100% 核平', 'Identity 100% Verified', '恒等式 100% 整合', '항등식 100% 일치'],
@@ -9146,6 +9152,20 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `Synced exact math: ${n} entries · Min buffer ${minB} · Survival floor ${floor}`,
       `高精度演算同期済：${n}件・最低余力 ${minB}・生活防衛月収 ${floor}`,
       `정밀 연산 동기화됨: ${n}개 항목 · 최저 버퍼 ${minB} · 생존 월급선 ${floor}`,
+    ];
+    return out[idx];
+  }
+  if (
+    (m = trimmed.match(
+      /^当前累计草稿：(\d+)\s*条明细\s*·\s*起算\s*([^·]+?)\s*·\s*最低可花\s*(.+)$/,
+    ))
+  ) {
+    const [, n, startCash, minB] = m;
+    const out: Quad = [
+      `目前累計草稿：${n} 條明細 · 起算 ${startCash} · 最低可花 ${minB}`,
+      `Live cumulative draft: ${n} entries · Start ${startCash} · Min buffer ${minB}`,
+      `現在の累積ドラフト：${n}件・開始 ${startCash}・最低余力 ${minB}`,
+      `현재 누적 초안: ${n}개 항목 · 시작 ${startCash} · 최저 버퍼 ${minB}`,
     ];
     return out[idx];
   }

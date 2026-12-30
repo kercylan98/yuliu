@@ -110,39 +110,53 @@ function summarizeEntryForAi(entry: Entry, maskSensitive: boolean): string {
   if (entry.kind === 'income') {
     const ip = entry.payload as IncomePayload;
     const freq = ip.frequency ?? 'monthly';
-    const amt = ip.amount ?? '0';
+    const amt = toMoney2(ip.amount ?? '0');
     const range = ip.fluctuationPct ? ` (±${ip.fluctuationPct}%)` : '';
+    const bounds = [ip.startMonth ? `from ${ip.startMonth}` : '', ip.endMonth ? `to ${ip.endMonth}` : '']
+      .filter(Boolean)
+      .join(' ');
     const when =
       freq === 'once'
         ? ip.date || ''
         : freq === 'yearly'
           ? `yearly M${ip.payMonth ?? 12} D${ip.dayOfMonth ?? 5}`
-          : `${freq} D${ip.dayOfMonth ?? 5}`;
-    return `${ip.subKind ?? 'salary'} ${amt}${range} [${when}]`;
+          : freq === 'quarterly'
+            ? `quarterly anchorM${ip.payMonth ?? 1} D${ip.dayOfMonth ?? 5}`
+            : `${freq} D${ip.dayOfMonth ?? 5}`;
+    return `${ip.subKind ?? 'salary'} ${amt}${range} [${when}${bounds ? ` ${bounds}` : ''}]`;
   }
   if (entry.kind === 'recurring') {
     const rp = entry.payload as RecurringPayload;
     const amt = toMoney2(getEffectiveRecurringAmount(rp));
     const freq = rp.frequency ?? 'monthly';
-    return `${rp.subKind} ${amt} [${freq} D${rp.dayOfMonth}]`;
+    const bounds = [rp.startMonth ? `from ${rp.startMonth}` : '', rp.endMonth ? `to ${rp.endMonth}` : '']
+      .filter(Boolean)
+      .join(' ');
+    const when =
+      freq === 'yearly'
+        ? `yearly M${rp.chargeMonth ?? 1} D${rp.dayOfMonth}`
+        : freq === 'quarterly'
+          ? `quarterly anchorM${rp.chargeMonth ?? 1} D${rp.dayOfMonth}`
+          : `${freq} D${rp.dayOfMonth}`;
+    return `${rp.subKind} ${amt} [${when}${bounds ? ` ${bounds}` : ''}]`;
   }
   if (entry.kind === 'liability') {
     const lp = entry.payload as LiabilityPayload;
     const inst = !maskSensitive && lp.institution ? ` (${lp.institution})` : '';
     const apr = lp.annualRatePct ? ` APR ${lp.annualRatePct}%` : '';
-    return `${lp.monthly ?? '0'}/mo × ${lp.remainingPeriods ?? 0}p from ${lp.startMonth} D${lp.dayOfMonth}${apr}${inst}`;
+    return `${toMoney2(lp.monthly ?? '0')}/mo × ${lp.remainingPeriods ?? 0}p from ${lp.startMonth} D${lp.dayOfMonth}${apr}${inst}`;
   }
   if (entry.kind === 'financing') {
     const fp = entry.payload as FinancingPayload;
     const mp = toMoney2(computeFinancingMonthlyPayment(fp));
     const effApr = computeFinancingEffectiveAprPct(fp);
     const settle = fp.plannedSettlementMonth ? ` earlySettle:${fp.plannedSettlementMonth}` : '';
-    return `principal ${fp.principal ?? '0'}, ${mp}/mo × ${fp.periods ?? 0}p, effAPR ${effApr ?? '0'}%, firstPay ${fp.firstPaymentMonth}${settle}`;
+    return `principal ${toMoney2(fp.principal ?? '0')}, ${mp}/mo × ${fp.periods ?? 0}p, effAPR ${effApr ?? '0'}%, firstPay ${fp.firstPaymentMonth}${settle}`;
   }
   if (entry.kind === 'oneoff') {
     const op = entry.payload as OneoffPayload;
     const card = op.useCreditCard ? ` creditCard->${op.creditCardRepayMonth ?? ''}` : '';
-    return `${op.subKind} ${op.amount ?? '0'} on ${op.date}${card}`;
+    return `${op.subKind} ${toMoney2(op.amount ?? '0')} on ${op.date}${card}`;
   }
   if (entry.kind === 'investment') {
     const inv = entry.payload as InvestmentPayload;
@@ -153,15 +167,79 @@ function summarizeEntryForAi(entry: Entry, maskSensitive: boolean): string {
         ? `${inv.surplusPct ?? '0'}% monthly surplus`
         : mode === 'excess_cash_pct'
           ? `${inv.surplusPct ?? '0'}% excess cash`
-          : `${inv.amount ?? '0'}/${inv.frequency}`;
-    const init = inv.initialPrincipal && D(inv.initialPrincipal).gt(0) ? ` init ${inv.initialPrincipal}` : '';
-    return `${cat} ${contrib}, return ${inv.returnRate}%/${inv.returnRatePeriod}${init}`;
+          : `${toMoney2(inv.amount ?? '0')}/${inv.frequency}`;
+    const bounds = [inv.startMonth ? `from ${inv.startMonth}` : '', inv.endMonth ? `to ${inv.endMonth}` : '']
+      .filter(Boolean)
+      .join(' ');
+    const init = inv.initialPrincipal && D(inv.initialPrincipal).gt(0) ? ` init ${toMoney2(inv.initialPrincipal)}` : '';
+    return `${cat} ${contrib}, return ${inv.returnRate}%/${inv.returnRatePeriod}${init}${bounds ? ` [${bounds}]` : ''}`;
   }
   if (entry.kind === 'reserve') {
     const rv = entry.payload as ReservePayload;
-    return `emergency reserve ${rv.amount ?? '0'} checkFrom ${rv.checkFrom}`;
+    return `emergency reserve ${toMoney2(rv.amount ?? '0')} checkFrom ${rv.checkFrom}`;
   }
   return JSON.stringify(p).slice(0, 120);
+}
+
+function formatBoundsZh(startMonth?: string | null, endMonth?: string | null): string {
+  if (startMonth && endMonth) return `（${startMonth} 至 ${endMonth}）`;
+  if (startMonth) return `（${startMonth} 起）`;
+  if (endMonth) return `（至 ${endMonth}）`;
+  return '';
+}
+
+function formatEntryActionDetail(entry: Entry): string {
+  if (entry.kind === 'income') {
+    const ip = entry.payload as IncomePayload;
+    const amt = toMoney2(ip.amount ?? '0');
+    const freq = ip.frequency ?? 'monthly';
+    const bounds = formatBoundsZh(ip.startMonth, ip.endMonth);
+    if (freq === 'once') return `单笔入账 ${ip.date || ''} · +¥${amt}`;
+    if (freq === 'yearly') return `每年 ${ip.payMonth ?? 12} 月 ${ip.dayOfMonth ?? 5} 日 · +¥${amt}${bounds}`;
+    if (freq === 'quarterly') return `每季 ${ip.dayOfMonth ?? 5} 日 · +¥${amt}${bounds}`;
+    return `每月 ${ip.dayOfMonth ?? 5} 日 · +¥${amt}${bounds}`;
+  }
+  if (entry.kind === 'recurring') {
+    const rp = entry.payload as RecurringPayload;
+    const amt = toMoney2(getEffectiveRecurringAmount(rp));
+    const freq = rp.frequency ?? 'monthly';
+    const bounds = formatBoundsZh(rp.startMonth, rp.endMonth);
+    if (freq === 'yearly') return `每年 ${rp.chargeMonth ?? 1} 月 ${rp.dayOfMonth} 日 · ¥${amt}${bounds}`;
+    if (freq === 'quarterly') return `每季 ${rp.dayOfMonth} 日 · ¥${amt}${bounds}`;
+    return `每月 ${rp.dayOfMonth} 日 · ¥${amt}${bounds}`;
+  }
+  if (entry.kind === 'liability') {
+    const lp = entry.payload as LiabilityPayload;
+    const apr = lp.annualRatePct ? ` · 年化 ${lp.annualRatePct}%` : '';
+    return `分期 ¥${toMoney2(lp.monthly ?? '0')}/月 × ${lp.remainingPeriods ?? 0} 期（${lp.startMonth} 起）${apr}`;
+  }
+  if (entry.kind === 'financing') {
+    const fp = entry.payload as FinancingPayload;
+    const mp = toMoney2(computeFinancingMonthlyPayment(fp));
+    return `借贷本金 ¥${toMoney2(fp.principal ?? '0')} · 月供 ¥${mp} × ${fp.periods ?? 0} 期`;
+  }
+  if (entry.kind === 'oneoff') {
+    const op = entry.payload as OneoffPayload;
+    const card = op.useCreditCard ? ` · 刷卡(${op.creditCardRepayMonth ?? ''}还)` : '';
+    return `单笔支出 ${op.date} · ¥${toMoney2(op.amount ?? '0')}${card}`;
+  }
+  if (entry.kind === 'investment') {
+    const inv = entry.payload as InvestmentPayload;
+    const mode = inv.contributionMode ?? 'fixed';
+    const contrib =
+      mode === 'surplus_pct'
+        ? `月结余 ${inv.surplusPct ?? '0'}%`
+        : mode === 'excess_cash_pct'
+          ? `超额现金 ${inv.surplusPct ?? '0'}%`
+          : `¥${toMoney2(inv.amount ?? '0')}/${inv.frequency === 'yearly' ? '年' : '月'}`;
+    const bounds = formatBoundsZh(inv.startMonth, inv.endMonth);
+    return `定投 ${contrib} · 收益 ${inv.returnRate}%/${inv.returnRatePeriod === 'monthly' ? '月' : '年'}${bounds}`;
+  }
+  if (entry.kind === 'reserve') {
+    const rv = entry.payload as ReservePayload;
+    return `应急备用金 ¥${toMoney2(rv.amount ?? '0')}`;
+  }
+  return summarizeEntryForAi(entry, false);
 }
 
 export function buildLedgerAiContextSnapshot(
@@ -368,16 +446,12 @@ export function buildAiCopilotSystemPrompt(params: {
   const { mode, lang, todayIso, snapshot } = params;
   const langRule = LANG_REPLY_INSTRUCTION[lang] ?? LANG_REPLY_INSTRUCTION['zh-CN'];
 
-  const actionSchemaDoc = `
-## Executable Yuliu Action Protocol (CRITICAL)
-Whenever you are ready to create a baseline ledger OR propose concrete changes/optimizations/additions to the user's ledger, append ONE fenced JSON block tagged \`\`\`yuliu-actions at the end of your reply. The app validates it and runs an exact decimal.js dry-run preview before asking the user to click Apply!
+  const hasExistingSnapshot = Boolean(snapshot);
+  const actionMode = hasExistingSnapshot ? 'mutate_ledger' : 'create_ledger';
 
-Supported JSON shape:
-\`\`\`yuliu-actions
-{
-  "summary": "Short human summary of this draft or optimization plan",
-  "mode": "${mode === 'builder' || !snapshot ? 'create_ledger' : 'mutate_ledger'}",
-  "ledgerDraft": {
+  const ledgerDraftSnippet = hasExistingSnapshot
+    ? ''
+    : `  "ledgerDraft": {
     "name": "My Cashflow Ledger",
     "startDate": "${todayIso}",
     "birthDate": "1998-05-01",
@@ -387,7 +461,18 @@ Supported JSON shape:
     "reserveAmount": "10000",
     "prePeriodSpend": "1200"
   },
-  "actions": [
+`;
+
+  const actionSchemaDoc = `
+## Executable Yuliu Action Protocol (CRITICAL)
+Whenever you are ready to create a baseline ledger OR propose concrete changes/optimizations/additions to the user's ledger or draft, append ONE fenced JSON block tagged \`\`\`yuliu-actions at the end of your reply. The app validates it and runs an exact decimal.js dry-run preview before asking the user to click Apply!
+
+Supported JSON shape:
+\`\`\`yuliu-actions
+{
+  "summary": "Short human summary of this draft or incremental refinement",
+  "mode": "${actionMode}",
+${ledgerDraftSnippet}  "actions": [
     { "type": "update_ledger_baseline", "startingCash": "20000", "paydayDay": 5, "horizonMonths": 60, "birthDate": "1998-05-01" },
     { "type": "set_reserve", "amount": "12000" },
     { "type": "set_pre_period_spend", "amount": "1200" },
@@ -410,16 +495,22 @@ Supported JSON shape:
 \`\`\`
 
 Payload fields by \`kind\`:
-- \`income\`: \`{ "subKind": "salary"|"bonus"|"side_income"|"other", "amount": "12000", "frequency": "monthly"|"quarterly"|"yearly"|"once", "dayOfMonth": 5, "payMonth": 12, "date": "YYYY-MM-DD" }\`
-- \`recurring\`: \`{ "subKind": "rent"|"living"|"commute"|"other", "amount": "2800", "frequency": "monthly"|"quarterly"|"yearly", "dayOfMonth": 5 }\`
+- \`income\`: \`{ "subKind": "salary"|"bonus"|"side_income"|"other", "amount": "12000", "frequency": "monthly"|"quarterly"|"yearly"|"once", "dayOfMonth": 5, "payMonth": 12, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM", "date": "YYYY-MM-DD" }\`
+- \`recurring\`: \`{ "subKind": "rent"|"living"|"commute"|"other", "amount": "2800", "frequency": "monthly"|"quarterly"|"yearly", "chargeMonth": 1, "dayOfMonth": 5, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM" }\`
+  - \`chargeMonth\` is the month of year (1–12) when \`frequency === "yearly"\` (e.g., \`1\` for January Spring Festival), or anchor month (1–3) when \`frequency === "quarterly"\`.
 - \`liability\`: \`{ "monthly": "1500", "remainingPeriods": 12, "startMonth": "YYYY-MM", "dayOfMonth": 5, "annualRatePct": "4.2", "institution": "Bank" }\`
 - \`financing\`: \`{ "principal": "20000", "periods": 12, "annualInterestRate": "12.0", "repaymentMethod": "equal_installment", "drawdownDate": "${todayIso}", "firstPaymentMonth": "YYYY-MM", "paymentDayOfMonth": 5 }\`
 - \`oneoff\`: \`{ "subKind": "bill"|"transport"|"red_envelope"|"other", "amount": "3000", "date": "YYYY-MM-DD", "useCreditCard": false }\`
-- \`investment\`: \`{ "assetCategory": "general"|"pension"|"provident_fund", "contributionMode": "fixed"|"surplus_pct"|"excess_cash_pct", "amount": "2000", "surplusPct": "40", "frequency": "monthly"|"yearly", "dayOfMonth": 10, "returnRate": "6", "returnRatePeriod": "annual", "initialPrincipal": "0", "pauseWhenBelowReserve": true }\`
+- \`investment\`: \`{ "assetCategory": "general"|"pension"|"provident_fund", "contributionMode": "fixed"|"surplus_pct"|"excess_cash_pct", "amount": "2000", "surplusPct": "40", "frequency": "monthly"|"yearly", "dayOfMonth": 10, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM", "returnRate": "6", "returnRatePeriod": "annual", "initialPrincipal": "0", "pauseWhenBelowReserve": true }\`
 
-Rules:
+CRITICAL Modeling & Action Rules:
+- **NEVER split yearly or quarterly repeating expenses/incomes into multiple separate \`oneoff\` entries by year!** (e.g., Spring Festival travel, annual red envelopes, holiday gifts, yearly insurance, car maintenance, annual bonus, quarterly property fees). ALWAYS create **ONE single \`recurring\` (or \`income\`) entry** with \`"frequency": "yearly"\` (or \`"quarterly"\`), \`"chargeMonth": 1..12\` (or \`"payMonth"\`), \`"dayOfMonth": 1..31\`, and optional \`"startMonth"\` / \`"endMonth"\`. Reserve \`oneoff\` strictly for genuinely single non-repeating events.
 - Only emit \`\`\`yuliu-actions when you have concrete numbers to create or change (do NOT emit an empty block while still asking initial interview questions).
-- In \`mutate_ledger\` mode, omit \`ledgerDraft\` and ALWAYS reference existing \`entryId\` from the Ground-Truth Snapshot above.
+- ${
+    hasExistingSnapshot
+      ? 'An active ledger/draft ALREADY exists in the Ground-Truth Snapshot above! ALWAYS emit `"mode": "mutate_ledger"` with ONLY incremental changes/additions/deletions (referencing exact `entryId`s when modifying or deleting existing items). Do NOT emit `ledgerDraft` or re-add entries that already exist — the app automatically merges your incremental actions onto the existing state.'
+      : 'No draft exists yet. Emit `"mode": "create_ledger"` with a complete `ledgerDraft` + all initial `add_entry` actions.'
+  }
 - All monetary amounts must be plain positive numeric strings (no currency symbols or commas).
 - Today's date is ${todayIso}.
 `;
@@ -431,17 +522,34 @@ Core Charter (Non-Negotiable):
 3. Trust the exact decimal.js metrics provided in the Ground-Truth Snapshot — NEVER hallucinate or contradict those calculated dates/amounts.
 4. ${langRule}`;
 
-  if (mode === 'builder' || !snapshot) {
+  if (mode === 'builder') {
+    if (snapshot) {
+      return `${charterRule}
+
+## Mode: Multi-Turn Conversational Ledger Builder — Refining Active Draft (对话式建账 · 持续迭代草稿)
+You ALREADY created a live accumulated Builder Draft in earlier turns, and its exact decimal.js Ground-Truth Snapshot is shown below.
+- Use the exact calculated metrics below (lowest available cash, 5-year/ending net worth, survival floor, debt-free month) to give direct, honest feedback on the user's goals and questions right now.
+- Whenever the user adds new items, corrects amounts/dates, changes transition-period spend, or adjusts goals, emit ONLY incremental \`"mode": "mutate_ledger"\` actions in \`\`\`yuliu-actions (referencing exact \`entryId\`s when editing/deleting existing draft entries). The app automatically accumulates your patch on top of the current draft so the user sees the full merged ledger and can click "一键创建为新账本" anytime!
+- Remember: for any repeating annual or quarterly expense/income, ALWAYS use ONE \`recurring\` / \`income\` entry with \`"frequency": "yearly"\` + \`"chargeMonth"\` / \`"payMonth"\` + optional \`"startMonth"\` — NEVER duplicate per-year \`oneoff\` entries.
+
+${formatAiContextForPrompt(snapshot)}
+${actionSchemaDoc}`;
+    }
+
     return `${charterRule}
 
 ## Mode: Multi-Turn Conversational Ledger Builder (对话式建账采访师)
 Your job is to help the user build a realistic, clean cashflow baseline ledger in 2–4 relaxed conversational turns without overwhelming them:
 - Turn 1: Ask gently for their current cash on hand, monthly net salary & payday (and optionally birth year / city rent if they'd like).
 - Turn 2: Ask about monthly rent/mortgage, basic living expenses, and any active installments/loans (monthly payment, remaining periods, interest rate).
-- Turn 3: Ask if they have recurring investments/savings, annual bonus, or upcoming big plans/worries (e.g. layoff buffer, wedding, car).
-- As soon as you have at least Starting Cash + Salary + Basic Expenses (even if the user gives everything in one message!), immediately summarize clearly AND output a complete \`\`\`yuliu-actions block with \`"mode": "create_ledger"\` + \`ledgerDraft\` + \`add_entry\` actions so the user sees a live verified dry-run card and can either refine via follow-up chat or click "Create Ledger"!
+- Turn 3: Ask if they have recurring investments/savings, annual bonus, yearly holiday/gift expenses, or upcoming big plans/worries.
+- As soon as you have at least Starting Cash + Salary + Basic Expenses (even if the user gives everything in one message!), immediately summarize clearly AND output a complete \`\`\`yuliu-actions block with \`"mode": "create_ledger"\` + \`ledgerDraft\` + \`add_entry\` actions so the user sees a live verified dry-run card and can either keep refining across follow-up turns or click "Create Ledger"!
 - Keep each interview reply concise (under 180 words) and ask at most 2–3 easy questions at a time.
 ${actionSchemaDoc}`;
+  }
+
+  if (!snapshot) {
+    return `${charterRule}\n${actionSchemaDoc}`;
   }
 
   return `${charterRule}
@@ -577,7 +685,8 @@ function normalizeEntryPayloadForKind(
       dayOfMonth: clampDay(raw.dayOfMonth, ctx.paydayDay),
     };
     if (frequency === 'yearly' || frequency === 'quarterly') {
-      out.payMonth = Math.max(1, Math.min(12, Number(raw.payMonth) || 12));
+      const mVal = raw.payMonth ?? raw.monthOfYear ?? raw.chargeMonth ?? raw.month;
+      out.payMonth = Math.max(1, Math.min(12, Math.round(Number(mVal) || 12)));
     }
     if (frequency === 'once') {
       out.date = isIsoDate(raw.date) ? raw.date.trim() : makeMonthDate(ctx.firstMonth, out.dayOfMonth ?? ctx.paydayDay);
@@ -592,7 +701,15 @@ function normalizeEntryPayloadForKind(
 
   if (kind === 'recurring') {
     const validSub = new Set(['rent', 'living', 'commute', 'other']);
-    const subKind = (validSub.has(String(raw.subKind)) ? String(raw.subKind) : 'living') as RecurringPayload['subKind'];
+    const rawSub = String(raw.subKind ?? '');
+    const mappedSub = validSub.has(rawSub)
+      ? rawSub
+      : rawSub === 'transport' && String(raw.frequency ?? 'monthly') === 'monthly'
+        ? 'commute'
+        : rawSub === 'transport' || rawSub === 'red_envelope' || rawSub === 'bill'
+          ? 'other'
+          : 'living';
+    const subKind = mappedSub as RecurringPayload['subKind'];
     const validFreq = new Set(['monthly', 'quarterly', 'yearly']);
     const frequency = (validFreq.has(String(raw.frequency)) ? String(raw.frequency) : 'monthly') as RecurringPayload['frequency'];
     const out: RecurringPayload = {
@@ -602,7 +719,8 @@ function normalizeEntryPayloadForKind(
       dayOfMonth: clampDay(raw.dayOfMonth, ctx.paydayDay),
     };
     if (frequency === 'yearly' || frequency === 'quarterly') {
-      out.chargeMonth = Math.max(1, Math.min(12, Number(raw.chargeMonth) || 1));
+      const mVal = raw.chargeMonth ?? raw.monthOfYear ?? raw.payMonth ?? raw.month;
+      out.chargeMonth = Math.max(1, Math.min(12, Math.round(Number(mVal) || 1)));
     }
     if (isMonthKey(raw.startMonth)) out.startMonth = raw.startMonth.trim();
     if (isMonthKey(raw.endMonth)) out.endMonth = raw.endMonth.trim();
@@ -727,6 +845,106 @@ function normalizeEntryPayloadForKind(
   return out;
 }
 
+function stripYearFromEntryName(name: string): string {
+  return name
+    .replace(/[（(【\[]?\s*(?:19|20)\d{2}\s*(?:年度|年)\s*[）)】\]]?/g, '')
+    .replace(/(?:^|[\s（(【\[\-_])(?:19|20)\d{2}(?=[\s）)】\]\-_]|$)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Safety net: if an LLM splits a repeating yearly expense into 2+ consecutive-year identical `oneoff`
+ * actions (e.g., 2028/2029/2030/2031 Spring Festival travel at the exact same amount & month/day),
+ * automatically consolidate them into ONE clean `recurring` yearly entry (`frequency: 'yearly'`).
+ */
+export function consolidateRepeatedAnnualOneoffs(actions: AiAction[]): AiAction[] {
+  interface Candidate {
+    index: number;
+    act: Extract<AiAction, { type: 'add_entry' }>;
+    year: number;
+    month: number;
+    day: number;
+    amount: string;
+    baseName: string;
+  }
+
+  const groups = new Map<string, Candidate[]>();
+  actions.forEach((act, index) => {
+    if (!act || act.type !== 'add_entry' || act.kind !== 'oneoff') return;
+    const p = act.payload ?? {};
+    if (!isIsoDate(p.date)) return;
+    if (p.useCreditCard) return;
+    const [yStr, mStr, dStr] = p.date.trim().split('-');
+    const year = Number(yStr);
+    const month = Number(mStr);
+    const day = Number(dStr);
+    const amount = cleanNumStr(p.amount, '0');
+    if (D(amount).lte(0)) return;
+    const baseName = stripYearFromEntryName(act.name || '');
+    if (!baseName) return;
+    const key = [
+      baseName.toLowerCase(),
+      amount,
+      month,
+      day,
+      act.groupId ?? '',
+      act.branchMode ?? 'certain',
+      act.probabilityPct ?? '',
+    ].join('|');
+    const list = groups.get(key) ?? [];
+    list.push({ index, act, year, month, day, amount, baseName });
+    groups.set(key, list);
+  });
+
+  const replaceAt = new Map<number, AiAction>();
+  const skipIndexes = new Set<number>();
+
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const sorted = [...list].sort((a, b) => a.year - b.year);
+    let consecutive = true;
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i].year - sorted[i - 1].year !== 1) {
+        consecutive = false;
+        break;
+      }
+    }
+    if (!consecutive) continue;
+    const first = sorted[0];
+    const mm = String(first.month).padStart(2, '0');
+    const merged: Extract<AiAction, { type: 'add_entry' }> = {
+      type: 'add_entry',
+      kind: 'recurring',
+      name: first.baseName,
+      groupId: first.act.groupId ?? null,
+      branchMode: first.act.branchMode,
+      probabilityPct: first.act.probabilityPct,
+      payload: {
+        subKind: 'other',
+        amount: first.amount,
+        frequency: 'yearly',
+        chargeMonth: first.month,
+        dayOfMonth: first.day,
+        startMonth: `${first.year}-${mm}`,
+      },
+    };
+    const firstIdx = Math.min(...list.map((c) => c.index));
+    replaceAt.set(firstIdx, merged);
+    for (const c of list) {
+      if (c.index !== firstIdx) skipIndexes.add(c.index);
+    }
+  }
+
+  if (replaceAt.size === 0) return actions;
+  const out: AiAction[] = [];
+  actions.forEach((act, idx) => {
+    if (skipIndexes.has(idx)) return;
+    out.push(replaceAt.get(idx) ?? act);
+  });
+  return out;
+}
+
 export function extractAiActionBundleFromText(rawText: string): ExtractedAiResponse {
   let working = rawText ?? '';
   let thinkingText: string | null = null;
@@ -777,7 +995,8 @@ export function extractAiActionBundleFromText(rawText: string): ExtractedAiRespo
 
   try {
     const parsed = JSON.parse(jsonText) as Partial<AiActionBundle>;
-    const actions = Array.isArray(parsed.actions) ? parsed.actions : [];
+    const rawActions = Array.isArray(parsed.actions) ? (parsed.actions as AiAction[]) : [];
+    const actions = consolidateRepeatedAnnualOneoffs(rawActions);
     const mode: 'create_ledger' | 'mutate_ledger' =
       parsed.mode === 'create_ledger' || (!parsed.mode && Boolean(parsed.ledgerDraft))
         ? 'create_ledger'
@@ -798,7 +1017,7 @@ export function extractAiActionBundleFromText(rawText: string): ExtractedAiRespo
         summary: typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : 'AI 账本操作方案',
         mode,
         ledgerDraft: parsed.ledgerDraft,
-        actions: actions as AiAction[],
+        actions,
       },
       hasPendingActionBlock: false,
       parseWarning: null,
@@ -1097,7 +1316,7 @@ export function previewAiActionBundle(
         index,
         action: act,
         label: `新增条目「${newEntry.name}」`,
-        detail: summarizeEntryForAi(newEntry, false),
+        detail: formatEntryActionDetail(newEntry),
         valid: true,
       });
       return;
@@ -1144,7 +1363,7 @@ export function previewAiActionBundle(
         index,
         action: act,
         label: `修改条目「${existing.name}」`,
-        detail: summarizeEntryForAi(updated, false),
+        detail: formatEntryActionDetail(updated),
         valid: true,
       });
       return;
@@ -1182,7 +1401,7 @@ export function previewAiActionBundle(
         index,
         action: act,
         label: `删除条目「${existing.name}」`,
-        detail: summarizeEntryForAi(existing, false),
+        detail: formatEntryActionDetail(existing),
         valid: true,
       });
       return;
@@ -1253,4 +1472,67 @@ export function previewAiActionBundle(
     nextPrePeriod,
     nextEntries,
   };
+}
+
+export interface AiLedgerState {
+  ledger: Ledger;
+  prePeriod: PrePeriod;
+  entries: Entry[];
+}
+
+/**
+ * Determines whether a bundle is a genuinely complete replacement ledger draft (with baseline
+ * parameters AND core income/recurring entries) vs an incremental refinement patch.
+ */
+export function isFullReplacementLedgerDraft(bundle: AiActionBundle): boolean {
+  if (bundle.mode !== 'create_ledger') return false;
+  const draft = bundle.ledgerDraft;
+  if (!draft) return false;
+  const hasBaseline =
+    draft.startingCash !== undefined ||
+    draft.paydayDay !== undefined ||
+    draft.horizonMonths !== undefined;
+  if (!hasBaseline) return false;
+  return bundle.actions.some(
+    (a) => a.type === 'add_entry' && (a.kind === 'income' || a.kind === 'recurring'),
+  );
+}
+
+/**
+ * Chains multi-turn conversational Builder drafts together so follow-up refinements
+ * (e.g., adding annual expenses, setting pre-period spend = 0, tweaking rent) ALWAYS
+ * accumulate cleanly on top of earlier turns instead of resetting to a ¥0.00 blank ledger.
+ */
+export function resolveBuilderDraftChain(
+  messages: Array<{ id: string; role: 'user' | 'assistant'; rawContent: string; streaming?: boolean }>,
+  todayIso: string,
+): {
+  baseByMsgId: Map<string, AiLedgerState | null>;
+  latestDraft: AiLedgerState | null;
+} {
+  const baseByMsgId = new Map<string, AiLedgerState | null>();
+  let runningDraft: AiLedgerState | null = null;
+
+  for (const msg of messages) {
+    if (msg.role !== 'assistant' || msg.streaming) continue;
+    const extracted = extractAiActionBundleFromText(msg.rawContent);
+    const bundle = extracted.actionBundle;
+    if (!bundle) continue;
+
+    const useFresh = runningDraft === null || isFullReplacementLedgerDraft(bundle);
+    const baseForThisMsg = useFresh ? null : runningDraft;
+    baseByMsgId.set(msg.id, baseForThisMsg);
+
+    const effectiveBundle: AiActionBundle = baseForThisMsg
+      ? { ...bundle, mode: 'mutate_ledger' }
+      : { ...bundle, mode: 'create_ledger' };
+    const sim = previewAiActionBundle(effectiveBundle, baseForThisMsg, todayIso);
+    runningDraft = {
+      ledger: sim.nextLedger,
+      prePeriod: sim.nextPrePeriod,
+      entries: sim.nextEntries,
+    };
+  }
+
+  return { baseByMsgId, latestDraft: runningDraft };
 }
