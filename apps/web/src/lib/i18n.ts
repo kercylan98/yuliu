@@ -6724,6 +6724,21 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     ];
     return out[idx];
   }
+  if ((m = trimmed.match(/^当月特殊支出：(.+?)\s*\((-[^)]+)\)$/))) {
+    const [, driver, amt] = m;
+    const cleaned = driver.trim().replace(/\s*等(\d+)项$/, (_, n) => {
+      const q: Quad = [` 等${n}項`, ` +${n} items`, ` 他${n}件`, ` 외 ${n}건`];
+      return q[idx];
+    });
+    const trDriver = translateText(cleaned, lang);
+    const out: Quad = [
+      `當月特殊支出：${trDriver} (${amt})`,
+      `Special outflow: ${trDriver} (${amt})`,
+      `当月の特別支出：${trDriver} (${amt})`,
+      `당월 특별 지출: ${trDriver} (${amt})`,
+    ];
+    return out[idx];
+  }
   if ((m = trimmed.match(/^第\s*(\d+)\s*月\s*\((\d{4}-\d{2})\s*·\s*(\d+)岁\)$/))) {
     const [, p, ym, age] = m;
     const out: Quad = [

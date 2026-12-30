@@ -307,11 +307,21 @@ export function MiniSparkline({
                       <span className="font-semibold">{fmtMoney(row.whatIf)}</span>
                     </div>
                   )}
-                  {row.dip && (
+                  {row.dip ? (
                     <div className="mt-1 rounded-lg bg-amber-50/90 px-2 py-1 text-[10px] font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
                       {`下探主因：${row.dip.driverTitle} (-${fmtMoney(row.dip.driverAmount)})`}
                     </div>
-                  )}
+                  ) : row.raw.notableOutflows && row.raw.notableOutflows.length > 0 ? (() => {
+                    const items = row.raw.notableOutflows!;
+                    const shown = items.slice(0, 2).map((x) => x.title).join(' + ');
+                    const suffix = items.length > 2 ? ` 等${items.length}项` : '';
+                    const sum = items.reduce((s, x) => s + Number(x.amount), 0);
+                    return (
+                      <div className="mt-1 rounded-lg bg-violet-50/85 px-2 py-1 text-[10px] font-medium text-violet-900 dark:bg-violet-500/15 dark:text-violet-200">
+                        {`当月特殊支出：${shown}${suffix} (-${fmtMoney(sum)})`}
+                      </div>
+                    );
+                  })() : null}
                   {onSelectPeriod && (
                     <button
                       type="button"

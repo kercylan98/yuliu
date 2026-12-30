@@ -530,11 +530,21 @@ export function BalanceCurveChart({
                         <span className="font-bold">{fmtMoney(pt.whatIfClosing)}</span>
                       </div>
                     )}
-                    {pt.dip && (
+                    {pt.dip ? (
                       <div className="mt-1 rounded-lg bg-amber-50/90 px-2 py-1 text-[11px] font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
                         {`下探主因：${pt.dip.driverTitle} (-${fmtMoney(pt.dip.driverAmount)})`}
                       </div>
-                    )}
+                    ) : mv.notableOutflows && mv.notableOutflows.length > 0 ? (() => {
+                      const items = mv.notableOutflows!;
+                      const shown = items.slice(0, 2).map((x) => x.title).join(' + ');
+                      const suffix = items.length > 2 ? ` 等${items.length}项` : '';
+                      const sum = items.reduce((s, x) => s + Number(x.amount), 0);
+                      return (
+                        <div className="mt-1 rounded-lg bg-violet-50/85 px-2 py-1 text-[11px] font-medium text-violet-900 dark:bg-violet-500/15 dark:text-violet-200">
+                          {`当月特殊支出：${shown}${suffix} (-${fmtMoney(sum)})`}
+                        </div>
+                      );
+                    })() : null}
                     {pt.pensionBalance !== null && (
                       <div className="mt-1 flex justify-between border-t border-zinc-100 pt-1.5 text-sky-600 dark:border-zinc-800 dark:text-sky-400">
                         <span>养老金账户余额</span>

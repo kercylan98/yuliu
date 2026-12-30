@@ -968,6 +968,7 @@ export function calculateCashflow(
   const activeEntries = [...entries]
     .filter((e) => e.isActive && (!e.groupId || !disabledGroupIds.has(e.groupId)))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
+  const activeEntryById = new Map(activeEntries.map((e) => [e.id, e]));
 
   // Resolve reserve rule (supports multiple reserve entries summed, earliest checkFrom)
   const reserveEntries = activeEntries.filter((e) => e.kind === 'reserve');
@@ -2742,6 +2743,41 @@ export function calculateCashflow(
       new Decimal(0),
     );
 
+    // Collect notable non-routine outflows (yearly/quarterly/oneoff/PlanGroup non-investment) so chart tooltips always show when annual/gift items fired even in positive-surplus months
+    const notableOutflowsRaw = monthEvents
+      .filter((ev) => {
+        if (ev.flowType !== 'outflow') return false;
+        if (
+          ev.tags.includes('investment') ||
+          ev.tags.includes('dca') ||
+          ev.tags.includes('daily_overspend')
+        ) {
+          return false;
+        }
+        const src = ev.entryId ? activeEntryById.get(ev.entryId) : null;
+        if (!src) return false;
+        if (src.kind === 'oneoff') return true;
+        if (src.kind === 'recurring') {
+          const freq = (src.payload as RecurringPayload).frequency;
+          if (freq && freq !== 'monthly') return true;
+        }
+        if (src.groupId != null && src.kind !== 'investment') return true;
+        return false;
+      })
+      .sort((a, b) => D(b.amount).minus(D(a.amount)).toNumber());
+
+    const notableOutflows =
+      notableOutflowsRaw.length > 0
+        ? notableOutflowsRaw.map((ev) => {
+            const src = ev.entryId ? activeEntryById.get(ev.entryId) : null;
+            return {
+              title: ev.title,
+              amount: toMoney2(D(ev.amount)),
+              fromPlanGroup: Boolean(src?.groupId),
+            };
+          })
+        : undefined;
+
     monthlyViews.push({
       periodIndex,
       monthKey,
@@ -2779,6 +2815,7 @@ export function calculateCashflow(
       hasAssumedEvents,
       minIntradayBalance: toExactStr(minIntraday),
       minIntradayDate,
+      ...(notableOutflows ? { notableOutflows } : {}),
       identityPassed: diff.abs().lte(new Decimal('0.000001')),
       identityDiff: toExactStr(diff),
     });

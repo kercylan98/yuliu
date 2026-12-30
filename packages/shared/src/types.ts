@@ -620,6 +620,12 @@ export interface MonthlyColumnMeta {
   entryCode?: string | null;
 }
 
+export interface NotableOutflowItem {
+  title: string;
+  amount: string;
+  fromPlanGroup: boolean;
+}
+
 export interface MonthlyView {
   periodIndex: number; // 0 = pre-period, 1..N = months
   monthKey: string; // 'PRE' | 'YYYY-MM'
@@ -660,6 +666,8 @@ export interface MonthlyView {
   hasAssumedEvents: boolean;
   minIntradayBalance: string;
   minIntradayDate: string;
+  /** Non-routine yearly/quarterly/oneoff/PlanGroup non-investment outflows firing in this month */
+  notableOutflows?: NotableOutflowItem[];
   identityPassed: boolean;
   identityDiff: string;
 }

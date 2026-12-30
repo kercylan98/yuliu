@@ -365,11 +365,21 @@ export function NetWorthWealthChart({
                         <span className="font-semibold">{fmtMoney(pt.whatIfWealth)}</span>
                       </div>
                     )}
-                    {pt.dip && (
+                    {pt.dip ? (
                       <div className="mt-1 rounded-lg bg-amber-50/90 px-2 py-1 text-[10px] font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
                         {`下探主因：${pt.dip.driverTitle} (-${fmtMoney(pt.dip.driverAmount)})`}
                       </div>
-                    )}
+                    ) : pt.raw.notableOutflows && pt.raw.notableOutflows.length > 0 ? (() => {
+                      const items = pt.raw.notableOutflows!;
+                      const shown = items.slice(0, 2).map((x) => x.title).join(' + ');
+                      const suffix = items.length > 2 ? ` 等${items.length}项` : '';
+                      const sum = items.reduce((s, x) => s + Number(x.amount), 0);
+                      return (
+                        <div className="mt-1 rounded-lg bg-violet-50/85 px-2 py-1 text-[10px] font-medium text-violet-900 dark:bg-violet-500/15 dark:text-violet-200">
+                          {`当月特殊支出：${shown}${suffix} (-${fmtMoney(sum)})`}
+                        </div>
+                      );
+                    })() : null}
                     {onSelectPeriod && (
                       <button
                         type="button"
@@ -749,6 +759,17 @@ export function MonthlyCashflowBarChart({
                         {fmtDelta(pt.net)}
                       </span>
                     </div>
+                    {pt.raw.notableOutflows && pt.raw.notableOutflows.length > 0 && (() => {
+                      const items = pt.raw.notableOutflows!;
+                      const shown = items.slice(0, 2).map((x) => x.title).join(' + ');
+                      const suffix = items.length > 2 ? ` 等${items.length}项` : '';
+                      const sum = items.reduce((s, x) => s + Number(x.amount), 0);
+                      return (
+                        <div className="mt-1 rounded-lg bg-violet-50/85 px-2 py-1 text-[10px] font-medium text-violet-900 dark:bg-violet-500/15 dark:text-violet-200">
+                          {`当月特殊支出：${shown}${suffix} (-${fmtMoney(sum)})`}
+                        </div>
+                      );
+                    })()}
                     {onSelectPeriod && (
                       <button
                         type="button"

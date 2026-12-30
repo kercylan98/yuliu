@@ -261,6 +261,10 @@ describe('Modular Overlay Plan Groups & Kill-Line Safety Audit', () => {
     expect(julyDip!.driverTitle).toContain('生日礼物');
     expect(julyDip!.fromPlanGroup).toBe(true);
     expect(julyDip!.highlighted).toBe(true);
+
+    // Year 2 (2028-07) still populates notableOutflows even when monthly net cashflow is positive!
+    const julyY2 = res.monthlyViews.find((m) => m.monthKey === '2028-07');
+    expect(julyY2?.notableOutflows?.some((x) => x.title === '生日礼物')).toBe(true);
   });
 
   it('supports 100-year (1200-month) lifetime cashflow projections with strict identity check', () => {
