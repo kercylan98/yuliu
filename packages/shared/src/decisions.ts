@@ -42,6 +42,10 @@ export type LifeDecisionSpec =
       durationMonths: number;
       incomeRatioPct: number; // 0 = full quit, 70 = 30% pay cut
       cutLivingPct: number; // e.g. 20 = cut recurring non-rent living expenses by 20%
+      /** Optional lump-sum severance / N+1 payout received in startMonth */
+      severanceAmount?: string;
+      /** Pause active DCA/investment contributions during the gap window (default true when incomeRatioPct === 0) */
+      pauseInvestments?: boolean;
     }
   | {
       kind: 'lump_sum_pk';
@@ -198,6 +202,35 @@ function buildDecisionState(
     const endIdx = startIdx + Math.max(1, spec.durationMonths) - 1;
     const ratio = Math.max(0, Math.min(100, spec.incomeRatioPct)) / 100;
     const cutLiving = Math.max(0, Math.min(90, spec.cutLivingPct)) / 100;
+    const pauseInv = spec.pauseInvestments ?? spec.incomeRatioPct === 0;
+    const severance = D(spec.severanceAmount || '0');
+
+    if (severance.gt(0)) {
+      entries.push({
+        id: mkId('sev'),
+        ledgerId: ledger.id,
+        code: `dec_sev_${Date.now().toString(36).slice(-4)}`,
+        kind: 'income',
+        name: '离职补偿 (N+1)',
+        source: '决策沙盘',
+        isActive: true,
+        confirmedStatus: 'assumed',
+        probability: 100,
+        altAmount: null,
+        effectiveDate: null,
+        endDate: null,
+        notes: '离职补偿金',
+        sortOrder: 890,
+        payload: {
+          subKind: 'windfall',
+          amount: toExactStr(severance),
+          frequency: 'once',
+          date: makeMonthDate(spec.startMonth, ledger.paydayDay),
+        } as IncomePayload,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
 
     for (const e of entries) {
       if (!e.isActive) continue;
@@ -250,6 +283,30 @@ function buildDecisionState(
             ];
           }
         }
+      } else if (e.kind === 'investment' && pauseInv) {
+        const ip = e.payload as InvestmentPayload;
+        const baseAmt = D(ip.amount || '0');
+        const existing = ip.contributionStages && ip.contributionStages.length > 0 ? [...ip.contributionStages] : [];
+        ip.contributionStages = [
+          ...(existing.length > 0
+            ? existing
+            : [
+                ...(startIdx > 1 && baseAmt.gt(0)
+                  ? [{ id: mkId('iv0'), fromMonth: 1, toMonth: startIdx - 1, mode: 'fixed' as const, amount: toExactStr(baseAmt) }]
+                  : []),
+                ...(baseAmt.gt(0)
+                  ? [{ id: mkId('iv2'), fromMonth: endIdx + 1, toMonth: null, mode: 'fixed' as const, amount: toExactStr(baseAmt) }]
+                  : []),
+              ]),
+          {
+            id: mkId('iv1'),
+            fromMonth: startIdx,
+            toMonth: endIdx,
+            mode: 'fixed',
+            amount: '0',
+            label: '空窗期暂停定投',
+          },
+        ];
       } else if (e.kind === 'recurring' && cutLiving > 0) {
         const p = e.payload as RecurringPayload;
         if (p.subKind !== 'rent') {

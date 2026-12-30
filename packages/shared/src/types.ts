@@ -189,6 +189,21 @@ export interface PlanGroup {
   createdAt: string;
 }
 
+/**
+ * Optional anchored wealth target on the Panorama chart (e.g. "35岁 攒到 ¥60万")
+ * used to reverse-solve safe, debt-aware investment pacing without breaching cashflow.
+ */
+export interface WealthGoalTarget {
+  /** Target total net worth (Decimal string, e.g. '600000') */
+  targetNetWorth: string;
+  /** Target owner age (used with Ledger.birthDate to derive exact targetMonth) */
+  targetAge?: number | null;
+  /** Explicit target month YYYY-MM (fallback when birthDate is unset) */
+  targetMonth?: string | null;
+  /** Optional custom label */
+  label?: string;
+}
+
 export interface Ledger {
   id: string;
   userId: string;
@@ -206,6 +221,8 @@ export interface Ledger {
   retirementProfile?: RetirementProfileConfig;
   /** Optional modular overlay plan packs (default ON; exclude in charts/tables or stress-check against Kill-Line) */
   planGroups?: PlanGroup[];
+  /** Optional anchored wealth milestone goal on Panorama chart + investment pacing solver */
+  wealthGoal?: WealthGoalTarget | null;
   /** Lightweight daily spending logs reconciled against the monthly living budget pool */
   dailyExpenses?: DailyExpenseItem[];
   /** Optional explicit monthly discretionary spending budget override (otherwise auto-linked to living/commute recurring entries) */
@@ -789,7 +806,9 @@ export interface ChartMilestone {
     | 'turning_point'
     | 'retirement_safe'
     | 'retirement_target'
-    | 'pension_claim';
+    | 'pension_claim'
+    | 'resignation_safe'
+    | 'wealth_goal';
   title: string;
   subtitle: string;
   amount?: string;

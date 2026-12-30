@@ -23,6 +23,7 @@ import {
   type MonteCarloPoint,
   type MonthlyColumnMeta,
   type MonthlyView,
+  type ResolvedWealthGoalPoint,
   type RetirementPlanReport,
   type RunSummary,
 } from '@yuliu/shared';
@@ -42,6 +43,7 @@ export function NetWorthWealthChart({
   reserveAmount,
   killLineFloor = '0',
   extraMilestones = [],
+  wealthGoalPoint = null,
   birthDate = null,
   compact = false,
   height = 345,
@@ -56,6 +58,7 @@ export function NetWorthWealthChart({
   reserveAmount?: string;
   killLineFloor?: string;
   extraMilestones?: ChartMilestone[];
+  wealthGoalPoint?: ResolvedWealthGoalPoint | null;
   birthDate?: string | null;
   compact?: boolean;
   height?: number | string;
@@ -141,6 +144,10 @@ export function NetWorthWealthChart({
             const dIdx = fullData.findIndex((r) => r.periodIndex === dp.periodIndex);
             if (dIdx >= 0) mustKeep.add(dIdx);
           }
+          if (wealthGoalPoint) {
+            const gIdx = fullData.findIndex((r) => r.periodIndex === wealthGoalPoint.targetPeriodIndex);
+            if (gIdx >= 0) mustKeep.add(gIdx);
+          }
           const step = Math.ceil(fullData.length / 200);
           return fullData.filter((_, idx) => mustKeep.has(idx) || idx % step === 0);
         })();
@@ -204,8 +211,21 @@ export function NetWorthWealthChart({
         d.stressBand ? d.stressBand[1] : 0,
       ),
     ),
+    wealthGoalPoint?.withinCurrentHorizon ? toChartNumber(wealthGoalPoint.targetNetWorth) : 0,
   );
   const linesClose = reserveVal > 0 && killVal > 0 && Math.abs(reserveVal - killVal) / maxY < 0.16;
+  const wealthGoalRender =
+    wealthGoalPoint && D(wealthGoalPoint.targetNetWorth).gt(0) && wealthGoalPoint.withinCurrentHorizon
+      ? {
+          value: toChartNumber(wealthGoalPoint.targetNetWorth),
+          slot: slotMap.get(wealthGoalPoint.targetPeriodIndex) ?? null,
+          label: tr(
+            wealthGoalPoint.targetAge
+              ? `★ 目标 ${wealthGoalPoint.targetAge}岁 ${fmtCompactMoney(toChartNumber(wealthGoalPoint.targetNetWorth))}`
+              : `★ 目标 ${wealthGoalPoint.targetMonthKey} ${fmtCompactMoney(toChartNumber(wealthGoalPoint.targetNetWorth))}`,
+          ),
+        }
+      : null;
 
   const pinnedPt =
     pinnedPeriod !== null ? data.find((d) => d.raw.periodIndex === pinnedPeriod) ?? null : null;
@@ -253,6 +273,7 @@ export function NetWorthWealthChart({
             dy={4}
           />
           <YAxis
+            domain={['auto', Math.ceil(maxY * 1.08)]}
             tickFormatter={(v) => fmtCompactMoney(v)}
             tick={{ fontSize: compact ? 10 : 11, fill: axisColor }}
             tickLine={false}
@@ -462,6 +483,34 @@ export function NetWorthWealthChart({
                 fontSize: 10,
                 fontWeight: 600,
               }}
+            />
+          )}
+
+          {wealthGoalRender && (
+            <ReferenceLine
+              y={wealthGoalRender.value}
+              stroke={amberColor}
+              strokeDasharray="5 4"
+              strokeWidth={1.5}
+              label={{
+                value: wealthGoalRender.label,
+                position: 'insideTopRight',
+                dy: 4,
+                fill: amberColor,
+                fontSize: compact ? 9 : 10,
+                fontWeight: 700,
+              }}
+            />
+          )}
+
+          {wealthGoalRender?.slot && (
+            <ReferenceDot
+              x={wealthGoalRender.slot.label}
+              y={wealthGoalRender.value}
+              r={compact ? 4.5 : 5.5}
+              fill={amberColor}
+              stroke={isDark ? '#141418' : '#FFFFFF'}
+              strokeWidth={2}
             />
           )}
 

@@ -24,7 +24,10 @@ import {
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
   diffDays,
+  evaluateSalaryShiftImpact,
+  monthKeyToPeriodIndex,
   normalizeAmountStages,
+  periodIndexToMonthKey,
   resolveEntryBranchMode,
   resolveInvestmentCategory,
   type AmountStage,
@@ -60,6 +63,7 @@ import {
   ONEOFF_SUBKIND_OPTIONS,
   RECURRING_SUBKIND_OPTIONS,
   fmtCompactMoney,
+  fmtDelta,
   fmtMoney,
   formatFluctuationSummary,
 } from '../../lib/format.js';
@@ -81,6 +85,245 @@ import {
   OneoffMilestonesEditor,
   RECURRING_STAGE_PRESETS,
 } from './StageTimelineEditor.js';
+
+/**
+ * Intuitive YYYY-MM Permanent Salary Shift / Policy Deduction panel right inside Income editing:
+ * lets users record e.g. "2027-07 社保基数上调 -¥500" or "+20% 跳槽涨薪" with live chain-reaction impact preview!
+ */
+function SalaryShiftQuickPanel({
+  entry,
+  allEntries,
+  ledger,
+  prePeriod,
+  firstMonthKey,
+  baseAmount,
+  stages,
+  disabled,
+  onChangeStages,
+}: {
+  entry: Entry;
+  allEntries?: Entry[];
+  ledger?: Ledger;
+  prePeriod?: PrePeriod;
+  firstMonthKey?: string;
+  baseAmount: string;
+  stages: AmountStage[];
+  disabled?: boolean;
+  onChangeStages: (next: AmountStage[]) => void;
+}) {
+  const { tr } = usePreferences();
+  const effectiveFirstMonth =
+    firstMonthKey ?? (prePeriod?.endDate ? prePeriod.endDate.slice(0, 7) : '2027-01');
+  const [open, setOpen] = useState(false);
+  const [effMonth, setEffMonth] = useState(() => addMonths(effectiveFirstMonth, 2));
+  const [deltaDraft, setDeltaDraft] = useState('-500');
+  const [reasonDraft, setReasonDraft] = useState(() => tr('社保/政策调整'));
+
+  const impact =
+    open && ledger && prePeriod && allEntries
+      ? evaluateSalaryShiftImpact(
+          ledger,
+          prePeriod,
+          allEntries,
+          entry.id,
+          deltaDraft || '0',
+          effMonth || effectiveFirstMonth,
+        )
+      : null;
+
+  const baseDec = D(baseAmount || '0');
+
+  const handleApplyShift = () => {
+    const delta = D(deltaDraft || '0');
+    if (delta.isZero()) return;
+    const fm = monthKeyToPeriodIndex(effectiveFirstMonth, effMonth || effectiveFirstMonth);
+    const nextAmt = Decimal.max(new Decimal(0), baseDec.plus(delta));
+    const filtered = stages.filter((s) => s.fromMonth !== fm);
+    const newStage: AmountStage = {
+      id: `shift_${Date.now().toString(36)}`,
+      fromMonth: fm,
+      toMonth: null,
+      mode: 'fixed',
+      amount: nextAmt.toFixed(2),
+      label: reasonDraft.trim() || (delta.lt(0) ? '政策/降薪变动' : '调薪变动'),
+    };
+    const next: AmountStage[] = [...filtered, newStage].sort((a, b) => a.fromMonth - b.fromMonth);
+    onChangeStages(next);
+    setOpen(false);
+  };
+
+  const applyRatePreset = (ratePct: string, label: string) => {
+    const fm = monthKeyToPeriodIndex(effectiveFirstMonth, effMonth || effectiveFirstMonth);
+    const filtered = stages.filter((s) => s.fromMonth !== fm);
+    const newStage: AmountStage = {
+      id: `shift_rate_${Date.now().toString(36)}`,
+      fromMonth: fm,
+      toMonth: null,
+      mode: 'rate',
+      rate: ratePct,
+      period: 'annual',
+      label,
+    };
+    const next: AmountStage[] = [...filtered, newStage].sort((a, b) => a.fromMonth - b.fromMonth);
+    onChangeStages(next);
+    setOpen(false);
+  };
+
+  return (
+    <div className="space-y-2 rounded-xl border border-zinc-200/80 bg-white/85 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
+          薪资政策变动 / 未来调薪
+        </div>
+        {!disabled && (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="btn-press inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            <Plus className="h-3 w-3" />
+            <span>{open ? '收起' : '记录调薪 / 社保变动'}</span>
+          </button>
+        )}
+      </div>
+
+      {stages.length > 0 && (
+        <div className="space-y-1 text-[11px] tabular-nums">
+          {stages.map((st) => {
+            const mk = periodIndexToMonthKey(effectiveFirstMonth, st.fromMonth);
+            const desc =
+              st.mode === 'fixed'
+                ? `月入 → ${fmtMoney(st.amount ?? '0')}`
+                : `${D(st.rate ?? '0').gte(0) ? '+' : ''}${st.rate ?? '0'}%/${st.period === 'monthly' ? '月' : '年'}`;
+            return (
+              <div
+                key={st.id}
+                className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-2.5 py-1.5 dark:bg-zinc-900"
+              >
+                <span className="truncate text-zinc-700 dark:text-zinc-200">
+                  {`${mk} 起 · ${st.label || '阶段变动'} · ${desc}`}
+                </span>
+                {!disabled && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeStages(stages.filter((s) => s.id !== st.id))}
+                    className="shrink-0 text-zinc-400 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {open && !disabled && (
+        <div className="space-y-2.5 border-t border-zinc-100 pt-2.5 text-[11px] dark:border-zinc-800">
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setDeltaDraft('-500');
+                setReasonDraft(tr('社保/个税上调'));
+              }}
+              className="btn-press rounded-md bg-amber-50 px-2 py-0.5 font-medium text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30"
+            >
+              社保上调 -¥500
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const cut = baseDec.mul('-0.15').div(50).round().mul(50).toFixed(0);
+                setDeltaDraft(cut);
+                setReasonDraft(tr('行业降薪 -15%'));
+              }}
+              className="btn-press rounded-md bg-rose-50 px-2 py-0.5 font-medium text-rose-700 ring-1 ring-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30"
+            >
+              降薪 -15%
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const bump = baseDec.mul('0.20').div(50).round().mul(50).toFixed(0);
+                setDeltaDraft(`+${bump}`);
+                setReasonDraft(tr('跳槽涨薪 +20%'));
+              }}
+              className="btn-press rounded-md bg-teal-50 px-2 py-0.5 font-medium text-teal-800 ring-1 ring-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30"
+            >
+              跳槽 +20%
+            </button>
+            <button
+              type="button"
+              onClick={() => applyRatePreset('5', tr('年度普调 +5%/年'))}
+              className="btn-press rounded-md bg-sky-50 px-2 py-0.5 font-medium text-sky-800 ring-1 ring-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30"
+            >
+              每年普调 +5%
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <span className="text-[10px] text-zinc-400">生效月份（保留历史月）</span>
+              <MonthPicker
+                size="sm"
+                value={effMonth}
+                onChange={setEffMonth}
+                className="mt-1 w-full"
+              />
+            </div>
+            <label className="block">
+              <span className="text-[10px] text-zinc-400">每月变动额（负=减少）</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={deltaDraft}
+                onChange={(e) => setDeltaDraft(e.target.value)}
+                placeholder="-500 或 +1500"
+                className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-bold tabular-nums focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+          </div>
+
+          <input
+            type="text"
+            value={reasonDraft}
+            onChange={(e) => setReasonDraft(e.target.value)}
+            placeholder="变动原因（如：7月社保基数上调 / 晋升调薪）"
+            className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+          />
+
+          {impact && (
+            <div
+              className={`rounded-lg px-2.5 py-2 text-[11px] tabular-nums ${
+                impact.triggersNewCashGap
+                  ? 'bg-rose-50 text-rose-800 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-500/30'
+                  : 'bg-zinc-50 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
+              }`}
+            >
+              <div>
+                {`${impact.effectiveMonthKey} 起月薪 → ${fmtMoney(impact.newMonthlyAmount)} · 最紧日 ${fmtDelta(impact.minAvailDelta)} · 期末净资产 ${fmtDelta(impact.finalNetWorthDelta)}`}
+              </div>
+              {impact.triggersNewCashGap && impact.firstNegativeDateAfter && (
+                <div className="mt-0.5 font-semibold text-rose-600 dark:text-rose-300">
+                  {`预警：此变动将导致 ${impact.firstNegativeDateAfter} 首次出现资金断层`}
+                </div>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleApplyShift}
+            className="btn-press w-full rounded-lg bg-zinc-900 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+          >
+            应用此薪资变动
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Compact monthly fluctuation range picker (feeds directly into Monte Carlo cash volatility bands!) */
 function FluctuationRangeControl({
@@ -1021,6 +1264,20 @@ export function EntryEditor({
                     fluctuationMax={p.fluctuationMax}
                     disabled={disabled}
                     onChange={(patch) => patchPayload(patch)}
+                  />
+
+                  <SalaryShiftQuickPanel
+                    entry={entry}
+                    allEntries={allEntries}
+                    ledger={ledger}
+                    prePeriod={prePeriod}
+                    firstMonthKey={firstMonthKey}
+                    baseAmount={p.amount ?? '0'}
+                    stages={unifiedStages}
+                    disabled={disabled}
+                    onChangeStages={(next) =>
+                      patchPayload({ amountStages: next, growthStages: undefined })
+                    }
                   />
 
                   <AdvancedPlanSection

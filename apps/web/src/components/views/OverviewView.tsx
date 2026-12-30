@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  Briefcase,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -25,12 +26,14 @@ import {
   D,
   analyzeDebtPayoffRoadmap,
   analyzeKillLineAndRescue,
+  analyzeResignationWindow,
   applyUnexpectedBufferToEntries,
   calculateCashflow,
   computeAutoKillLine,
   computeLedgerGlobalSnapshot,
   deflateByInflation,
   resolveEntryBranchMode,
+  resolveWealthGoalTargetMonth,
   toChartNumber,
   type AllPlanGroupsAnalysis,
   type ChartMilestone,
@@ -40,13 +43,14 @@ import {
   type EntryKind,
   type FullRunResponse,
   type Ledger,
+  type LifeDecisionSpec,
   type MonthlyView,
   type PrePeriod,
   type ProbabilityBranchReport,
   type UnexpectedBufferConfig,
 } from '@yuliu/shared';
 import { formatPosterAmount } from '../../lib/fateCopy.js';
-import { fmtDelta, fmtMoney } from '../../lib/format.js';
+import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { BalanceCurveChart } from '../charts/BalanceCurveChart.js';
 import {
@@ -107,7 +111,8 @@ interface OverviewViewProps {
   ) => void;
   onOpenQuickSpendCheck?: () => void;
   onOpenKillLineRescue?: () => void;
-  onOpenDecisionSandbox?: () => void;
+  onOpenDecisionSandbox?: (initialKind?: LifeDecisionSpec['kind']) => void;
+  onOpenWealthGoal?: () => void;
   onOpenStressCheckup?: () => void;
   onOpenRetirement?: () => void;
   onOpenFateQuiz?: (mode?: 'quiz' | 'ledger') => void;
@@ -154,6 +159,7 @@ export function OverviewView({
   onOpenQuickSpendCheck,
   onOpenKillLineRescue,
   onOpenDecisionSandbox,
+  onOpenWealthGoal,
   onOpenStressCheckup,
   onOpenRetirement,
   onOpenFateQuiz,
@@ -543,6 +549,21 @@ export function OverviewView({
         (d) => d.isHighInterest && d.earliestSafePayoffMonth && d.earliestSafeInterestSaved,
       ) ?? null,
     [debtRoadmap],
+  );
+
+  // Forward-looking safe resignation window (3-month job-switch gap, pauses DCA automatically)
+  const resignationWindow = useMemo(
+    () =>
+      activeNonReserveCount > 0
+        ? analyzeResignationWindow(ledger, prePeriod, entries, { gapMonths: 3 })
+        : null,
+    [ledger, prePeriod, entries, activeNonReserveCount],
+  );
+
+  const wealthGoalPoint = useMemo(
+    () =>
+      ledger.wealthGoal ? resolveWealthGoalTargetMonth(ledger, prePeriod, ledger.wealthGoal) : null,
+    [ledger, prePeriod],
   );
 
   // Live Inline What-If Spend Overlay (draws dashed comparison line directly on main balance chart!)
@@ -1666,6 +1687,7 @@ export function OverviewView({
                       reserveAmount={summary.reserveAmount}
                       killLineFloor={autoKill.killLineAmount}
                       extraMilestones={retirementChartMilestones}
+                      wealthGoalPoint={wealthGoalPoint}
                       birthDate={ledger.birthDate}
                       height="100%"
                       onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
@@ -1726,6 +1748,46 @@ export function OverviewView({
                 >
                   <TrendingUp className="h-3 w-3" />
                   <span>{`可停工维持 ${earliestRetireAge}岁`}</span>
+                </button>
+              )}
+
+              {/* Organic Milestone: Earliest Safe Resignation / 3-Month Job-Switch Window */}
+              {resignationWindow && (resignationWindow.canResignNow || resignationWindow.earliestSafeMonthKey) && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDecisionSandbox?.('career_break')}
+                  title="系统按当前账本扫描：最早从该月起裸辞空窗 3 个月仍不断流，点击可切换 3/6/12 个月或 N+1 赔偿"
+                  className="btn-press inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 tabular-nums dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                >
+                  <Briefcase className="h-3 w-3" />
+                  <span>
+                    {resignationWindow.canResignNow
+                      ? '随时可离职 · 扛3月空窗'
+                      : `可安全离职 ${resignationWindow.earliestSafeMonthKey!.slice(2)} (${resignationWindow.earliestSafePeriodIndex}月)`}
+                  </span>
+                </button>
+              )}
+
+              {/* Organic Milestone: Anchored Wealth Goal Pin & Investment Pacing Solver */}
+              {onOpenWealthGoal && (
+                <button
+                  type="button"
+                  onClick={onOpenWealthGoal}
+                  title="设定目标年龄与目标总资产，在全程不断流前提下反推可执行定投节奏"
+                  className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                    wealthGoalPoint
+                      ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/35'
+                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                  }`}
+                >
+                  <Target className="h-3 w-3" />
+                  <span>
+                    {wealthGoalPoint
+                      ? wealthGoalPoint.targetAge
+                        ? `目标 ${wealthGoalPoint.targetAge}岁 ${fmtCompactMoney(wealthGoalPoint.targetNetWorth)}`
+                        : `目标 ${wealthGoalPoint.targetMonthKey} ${fmtCompactMoney(wealthGoalPoint.targetNetWorth)}`
+                      : '设目标资产'}
+                  </span>
                 </button>
               )}
 
@@ -1864,7 +1926,7 @@ export function OverviewView({
                 {onOpenDecisionSandbox && (
                   <button
                     type="button"
-                    onClick={onOpenDecisionSandbox}
+                    onClick={() => onOpenDecisionSandbox()}
                     className="btn-press rounded-lg px-2 py-1 font-medium text-zinc-500 hover:bg-white hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
                     买车/裸辞沙盘

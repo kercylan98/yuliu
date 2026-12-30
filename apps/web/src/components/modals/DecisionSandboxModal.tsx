@@ -23,6 +23,7 @@ import {
 import {
   D,
   addMonths,
+  analyzeResignationWindow,
   evaluateDecisionSandbox,
   toChartNumber,
   type DecisionVerdict,
@@ -40,6 +41,7 @@ interface DecisionSandboxModalProps {
   ledger: Ledger;
   prePeriod: PrePeriod;
   entries: Entry[];
+  initialKind?: LifeDecisionSpec['kind'];
   onApplyDecision: (verdict: DecisionVerdict) => void;
   onClose: () => void;
 }
@@ -63,6 +65,7 @@ export function DecisionSandboxModal({
   ledger,
   prePeriod,
   entries,
+  initialKind = 'big_purchase',
   onApplyDecision,
   onClose,
 }: DecisionSandboxModalProps) {
@@ -73,7 +76,7 @@ export function DecisionSandboxModal({
   const firstMonth = prePeriod.endDate.slice(0, 7);
   const defaultActionMonth = addMonths(firstMonth, 3);
 
-  const [kind, setKind] = useState<DecisionPresetKind>('big_purchase');
+  const [kind, setKind] = useState<DecisionPresetKind>(initialKind);
   const [chartMetric, setChartMetric] = useState<'networth' | 'cash'>('cash');
 
   // Shared flexible inputs per decision preset (localized on open via active language!)
@@ -85,9 +88,21 @@ export function DecisionSandboxModal({
   const [bpApr, setBpApr] = useState('3.5');
 
   const [cbMonth, setCbMonth] = useState(defaultActionMonth);
-  const [cbMonths, setCbMonths] = useState('6');
+  const [cbMonths, setCbMonths] = useState('3');
   const [cbRatio, setCbRatio] = useState('0');
-  const [cbCutLiving, setCbCutLiving] = useState('20');
+  const [cbCutLiving, setCbCutLiving] = useState('15');
+  const [cbSeverance, setCbSeverance] = useState('0');
+  const [cbPauseInv, setCbPauseInv] = useState(true);
+
+  const resignationReport = useMemo(() => {
+    if (kind !== 'career_break') return null;
+    return analyzeResignationWindow(ledger, prePeriod, entries, {
+      gapMonths: Math.max(1, Number(cbMonths) || 3),
+      severanceAmount: cbSeverance || '0',
+      cutLivingPct: Math.max(0, Math.min(80, Number(cbCutLiving) || 0)),
+      pauseInvestments: cbPauseInv,
+    });
+  }, [kind, ledger, prePeriod, entries, cbMonths, cbSeverance, cbCutLiving, cbPauseInv]);
 
   const [pkMonth, setPkMonth] = useState(defaultActionMonth);
   const [pkCash, setPkCash] = useState('100000');
@@ -125,6 +140,8 @@ export function DecisionSandboxModal({
         durationMonths: Math.max(1, Number(cbMonths) || 1),
         incomeRatioPct: r,
         cutLivingPct: Math.max(0, Math.min(90, Number(cbCutLiving) || 0)),
+        severanceAmount: cbSeverance || '0',
+        pauseInvestments: cbPauseInv,
       };
     }
     if (kind === 'lump_sum_pk') {
@@ -361,49 +378,173 @@ export function DecisionSandboxModal({
             )}
 
             {kind === 'career_break' && (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="block">
-                  <span className="text-[11px] text-zinc-500">起始月份</span>
-                  <MonthPicker
-                    size="sm"
-                    value={cbMonth}
-                    onChange={setCbMonth}
-                    className="mt-1 w-full"
-                  />
+              <div className="space-y-3">
+                {/* Auto-Solved Earliest Safe Resignation Window Banner */}
+                {resignationReport && (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-[11px] tabular-nums ${
+                      resignationReport.canResignNow
+                        ? 'bg-teal-50/90 text-teal-900 ring-1 ring-teal-200/80 dark:bg-teal-500/15 dark:text-teal-200 dark:ring-teal-500/35'
+                        : resignationReport.earliestSafeMonthKey
+                          ? 'bg-sky-50/90 text-sky-900 ring-1 ring-sky-200/80 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-500/35'
+                          : 'bg-amber-50/90 text-amber-900 ring-1 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/35'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="font-bold">
+                        {resignationReport.canResignNow
+                          ? `现在即可安全离职 · 扛住 ${resignationReport.gapMonths} 个月空窗（最低仍余 ${fmtMoney(resignationReport.nowMinCashDuringGap)}）`
+                          : resignationReport.earliestSafeMonthKey
+                            ? `最早安全离职窗口：${resignationReport.earliestSafeMonthKey}${
+                                resignationReport.earliestSafeAge !== null
+                                  ? ` (${resignationReport.earliestSafeAge}岁)`
+                                  : ''
+                              } · 第 ${resignationReport.earliestSafePeriodIndex} 月`
+                            : `未来扫描期内暂无法仅靠现金扛住 ${resignationReport.gapMonths} 个月空窗`}
+                      </div>
+                      <div className="opacity-85">
+                        {resignationReport.canResignNow
+                          ? `当月手头现金可覆盖连续 ${resignationReport.gapMonths} 个月无薪开销且全程不断流`
+                          : resignationReport.earliestSafeMonthKey
+                            ? `若立刻离职还差 ${fmtMoney(resignationReport.nowShortfall)} 缓冲；到 ${resignationReport.earliestSafeMonthKey} 手头将有 ${fmtMoney(resignationReport.cashAtDeparture ?? '0')}，全程不断流`
+                            : `若今日离职空窗 ${resignationReport.gapMonths} 个月，现金缺口约 ${fmtMoney(resignationReport.nowShortfall)}，可勾选 N+1 赔偿或降低开支`}
+                      </div>
+                    </div>
+                    {resignationReport.earliestSafeMonthKey &&
+                      cbMonth !== resignationReport.earliestSafeMonthKey && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCbMonth(resignationReport.earliestSafeMonthKey!);
+                            setCbRatio('0');
+                          }}
+                          className="btn-press shrink-0 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+                        >
+                          填入该月验证
+                        </button>
+                      )}
+                  </div>
+                )}
+
+                {/* Quick Gap Duration & Severance Chips */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-zinc-400">空窗目标：</span>
+                    {[
+                      { m: '3', label: '3个月换工作' },
+                      { m: '6', label: '6个月休整' },
+                      { m: '12', label: '12个月 Gap' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.m}
+                        type="button"
+                        onClick={() => setCbMonths(opt.m)}
+                        className={`btn-press rounded-lg px-2 py-0.5 font-semibold transition ${
+                          cbMonths === opt.m
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-white text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setCbSeverance('0')}
+                      className={`btn-press rounded-lg px-2 py-0.5 font-medium ${
+                        D(cbSeverance || '0').lte(0)
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'bg-white text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                      }`}
+                    >
+                      主动裸辞
+                    </button>
+                    {resignationReport && D(resignationReport.monthlySalaryEstimate).gt(0) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCbSeverance(
+                            D(resignationReport.monthlySalaryEstimate).mul(2).toFixed(0),
+                          )
+                        }
+                        className={`btn-press rounded-lg px-2 py-0.5 font-medium ${
+                          D(cbSeverance || '0').gt(0)
+                            ? 'bg-teal-600 text-white'
+                            : 'bg-white text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700'
+                        }`}
+                      >
+                        含 N+1 赔偿
+                      </button>
+                    )}
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2 py-0.5 font-medium text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700">
+                      <input
+                        type="checkbox"
+                        checked={cbPauseInv}
+                        onChange={(e) => setCbPauseInv(e.target.checked)}
+                        className="h-3 w-3 accent-teal-600"
+                      />
+                      <span>空窗期暂停定投</span>
+                    </label>
+                  </div>
                 </div>
-                <label className="block">
-                  <span className="text-[11px] text-zinc-500">持续月数</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={cbMonths}
-                    onChange={(e) => setCbMonths(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] text-zinc-500">期间收入保留 % (0=裸辞)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={cbRatio}
-                    onChange={(e) => setCbRatio(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] text-zinc-500">非房租开支主动缩减 %</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={80}
-                    value={cbCutLiving}
-                    onChange={(e) => setCbCutLiving(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
-                  />
-                </label>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  <div className="block">
+                    <span className="text-[11px] text-zinc-500">离职起始月</span>
+                    <MonthPicker
+                      size="sm"
+                      value={cbMonth}
+                      onChange={setCbMonth}
+                      className="mt-1 w-full"
+                    />
+                  </div>
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">空窗月数</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={36}
+                      value={cbMonths}
+                      onChange={(e) => setCbMonths(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">离职补偿 / N+1</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      value={cbSeverance}
+                      onChange={(e) => setCbSeverance(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">期间收入保留 %</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={cbRatio}
+                      onChange={(e) => setCbRatio(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] text-zinc-500">非房租开支缩减 %</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={80}
+                      value={cbCutLiving}
+                      onChange={(e) => setCbCutLiving(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </label>
+                </div>
               </div>
             )}
 

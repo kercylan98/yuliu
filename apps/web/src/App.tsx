@@ -28,9 +28,11 @@ import {
   type DailyExpenseItem,
   type Entry,
   type EntryKind,
+  type LifeDecisionSpec,
   type QuizLedgerBundle,
   type SensitivityParamKey,
   type StressCheckupReport,
+  type WealthGoalTarget,
 } from '@yuliu/shared';
 import { useCloudAuth } from './hooks/useCloudAuth.js';
 import { useLedgerWorkspace } from './hooks/useLedgerWorkspace.js';
@@ -80,6 +82,11 @@ const AssumptionsAndRunsModal = lazy(() =>
 const DecisionSandboxModal = lazy(() =>
   import('./components/modals/DecisionSandboxModal.js').then((m) => ({
     default: m.DecisionSandboxModal,
+  })),
+);
+const WealthGoalModal = lazy(() =>
+  import('./components/modals/WealthGoalModal.js').then((m) => ({
+    default: m.WealthGoalModal,
   })),
 );
 const StressCheckupModal = lazy(() =>
@@ -238,7 +245,8 @@ function YuliuWorkspaceApp() {
   // Lazy-loaded Killer Value Engine Modals
   const [showQuickSpendCheck, setShowQuickSpendCheck] = useState(false);
   const [showKillLineRescue, setShowKillLineRescue] = useState(false);
-  const [showDecisionSandbox, setShowDecisionSandbox] = useState(false);
+  const [decisionSandboxKind, setDecisionSandboxKind] = useState<LifeDecisionSpec['kind'] | null>(null);
+  const [showWealthGoal, setShowWealthGoal] = useState(false);
   const [showStressCheckup, setShowStressCheckup] = useState(false);
   const [quickCmdTab, setQuickCmdTab] = useState<'nlp' | 'csv' | null>(null);
   const [showCheckIn, setShowCheckIn] = useState(false);
@@ -994,7 +1002,12 @@ function YuliuWorkspaceApp() {
           onOpenQuickSpendCheck={() => setShowQuickSpendCheck(true)}
           onOpenKillLineRescue={() => setShowKillLineRescue(true)}
           onSolidifyUnexpectedBuffer={isPreviewMode ? undefined : handleSolidifyUnexpectedBuffer}
-          onOpenDecisionSandbox={isStrictReadOnly ? undefined : () => setShowDecisionSandbox(true)}
+          onOpenDecisionSandbox={
+            isStrictReadOnly
+              ? undefined
+              : (k) => setDecisionSandboxKind(k ?? 'big_purchase')
+          }
+          onOpenWealthGoal={() => setShowWealthGoal(true)}
           onOpenStressCheckup={() => setShowStressCheckup(true)}
           onOpenQuickCommand={isPreviewMode ? undefined : (t = 'nlp') => setQuickCmdTab(t)}
           onOpenCheckIn={isPreviewMode ? undefined : () => setShowCheckIn(true)}
@@ -1080,8 +1093,9 @@ function YuliuWorkspaceApp() {
           />
         )}
 
-        {showDecisionSandbox && (
+        {decisionSandboxKind && (
           <DecisionSandboxModal
+            initialKind={decisionSandboxKind}
             ledger={ledger}
             prePeriod={prePeriod}
             entries={entries}
@@ -1091,7 +1105,34 @@ function YuliuWorkspaceApp() {
                 setUndoToast(`已写入决策：${verdict.spec.title}`);
               }
             }}
-            onClose={() => setShowDecisionSandbox(false)}
+            onClose={() => setDecisionSandboxKind(null)}
+          />
+        )}
+
+        {showWealthGoal && (
+          <WealthGoalModal
+            ledger={ledger}
+            prePeriod={prePeriod}
+            entries={entries}
+            readOnly={isPreviewMode}
+            onSaveGoal={(goal: WealthGoalTarget | null) => {
+              if (!isPreviewMode) {
+                ws.updateLedger({ wealthGoal: goal });
+                setUndoToast(goal ? '已钉上目标资产靶点' : '已清除目标资产靶点');
+              }
+            }}
+            onApplyPacing={(action) => {
+              if (!isPreviewMode) {
+                ws.applyWealthGoalPacing(action);
+                setUndoToast('已应用目标投资节奏到「投资规划」');
+              }
+            }}
+            onExtendHorizon={(months) => {
+              if (!isPreviewMode) {
+                ws.updateLedger({ horizonMonths: Math.min(1200, Math.max(ledger.horizonMonths, months)) });
+              }
+            }}
+            onClose={() => setShowWealthGoal(false)}
           />
         )}
 
@@ -1554,8 +1595,11 @@ function YuliuWorkspaceApp() {
                     onOpenQuickSpendCheck={() => setShowQuickSpendCheck(true)}
                     onOpenKillLineRescue={() => setShowKillLineRescue(true)}
                     onOpenDecisionSandbox={
-                      isStrictReadOnly ? undefined : () => setShowDecisionSandbox(true)
+                      isStrictReadOnly
+                        ? undefined
+                        : (k) => setDecisionSandboxKind(k ?? 'big_purchase')
                     }
+                    onOpenWealthGoal={() => setShowWealthGoal(true)}
                     onOpenStressCheckup={() => setShowStressCheckup(true)}
                     onOpenRetirement={() => setRetireModalState({})}
                     onOpenFateQuiz={(m = 'ledger') => setFateQuizState({ mode: m })}
@@ -1812,8 +1856,9 @@ function YuliuWorkspaceApp() {
           />
         )}
 
-        {showDecisionSandbox && (
+        {decisionSandboxKind && (
           <DecisionSandboxModal
+            initialKind={decisionSandboxKind}
             ledger={ledger}
             prePeriod={prePeriod}
             entries={entries}
@@ -1823,7 +1868,34 @@ function YuliuWorkspaceApp() {
                 setUndoToast(`已写入决策：${verdict.spec.title}`);
               }
             }}
-            onClose={() => setShowDecisionSandbox(false)}
+            onClose={() => setDecisionSandboxKind(null)}
+          />
+        )}
+
+        {showWealthGoal && (
+          <WealthGoalModal
+            ledger={ledger}
+            prePeriod={prePeriod}
+            entries={entries}
+            readOnly={isPreviewMode}
+            onSaveGoal={(goal: WealthGoalTarget | null) => {
+              if (!isPreviewMode) {
+                ws.updateLedger({ wealthGoal: goal });
+                setUndoToast(goal ? '已钉上目标资产靶点' : '已清除目标资产靶点');
+              }
+            }}
+            onApplyPacing={(action) => {
+              if (!isPreviewMode) {
+                ws.applyWealthGoalPacing(action);
+                setUndoToast('已应用目标投资节奏到「投资规划」');
+              }
+            }}
+            onExtendHorizon={(months) => {
+              if (!isPreviewMode) {
+                ws.updateLedger({ horizonMonths: Math.min(1200, Math.max(ledger.horizonMonths, months)) });
+              }
+            }}
+            onClose={() => setShowWealthGoal(false)}
           />
         )}
 

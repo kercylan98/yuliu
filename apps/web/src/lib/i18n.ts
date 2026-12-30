@@ -3496,6 +3496,103 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '初回給料日の生活費控除前で移行予算が0のため、記録ごとに開始残高から直接差し引かれます。',
     '첫 급여 생활비 차감 전이며 전환 예산이 0원이므로, 기록할 때마다 시작 현금에서 직접 차감됩니다.',
   ],
+  '随时可离职 · 扛3月空窗': ['隨時可離職 · 扛3月空窗', 'Resign-Ready · 3m Gap', 'いつでも退職可・3ヶ月耐性', '퇴사 가능 · 3개월 버팀'],
+  '设目标资产': ['設目標資產', 'Set Wealth Goal', '目標資産を設定', '목표 자산 설정'],
+  '空窗目标：': ['空窗目標：', 'Gap Target:', '無職期間：', '공백 기간:'],
+  '3个月换工作': ['3個月換工作', '3m Job Switch', '3ヶ月転職', '3개월 이직'],
+  '6个月休整': ['6個月休整', '6m Recharge', '6ヶ月休養', '6개월 휴식'],
+  '12个月 Gap': ['12個月 Gap', '12m Gap Year', '12ヶ月Gap', '12개월 갭이어'],
+  '主动裸辞': ['主動裸辭', 'Voluntary Quit', '自己都合退職', '자발적 퇴사'],
+  '含 N+1 赔偿': ['含 N+1 賠償', 'With N+1 Severance', '退職補償 N+1 あり', 'N+1 퇴직보상 포함'],
+  '空窗期暂停定投': ['空窗期暫停定投', 'Pause DCA During Gap', '無職期間は積立停止', '공백기 적립 일시중지'],
+  '离职起始月': ['離職起始月', 'Departure Month', '退職月', '퇴사 월'],
+  '空窗月数': ['空窗月數', 'Gap (mo)', '無職月数', '공백 개월'],
+  '离职补偿 / N+1': ['離職補償 / N+1', 'Severance / N+1', '退職補償 / N+1', '퇴직 보상 / N+1'],
+  '期间收入保留 %': ['期間收入保留 %', 'Income Kept %', '収入維持率 %', '소득 유지율 %'],
+  '非房租开支缩减 %': ['非房租開支縮減 %', 'Living Cut %', '生活費削減 %', '생활비 절감 %'],
+  '填入该月验证': ['填入該月驗證', 'Test This Month', 'この月で検証', '이 달로 검증'],
+  '薪资政策变动 / 未来调薪': ['薪資政策變動 / 未來調薪', 'Salary Shifts & Policy Changes', '給与改定・社会保険変動', '급여 변동 / 보험·세금 변경'],
+  '记录调薪 / 社保变动': ['記錄調薪 / 社保變動', 'Add Salary / Policy Shift', '昇給・社保変更を記録', '급여/보험 변동 기록'],
+  '社保上调 -¥500': ['社保上調 -500', 'Payroll Tax -500', '社保増 -500', '보험료 인상 -500'],
+  '降薪 -15%': ['降薪 -15%', 'Pay Cut -15%', '減給 -15%', '감봉 -15%'],
+  '跳槽 +20%': ['跳槽 +20%', 'Job Hop +20%', '転職 +20%', '이직 +20%'],
+  '每年普调 +5%': ['每年普調 +5%', 'Annual +5%/yr', '年率 +5%', '매년 +5%'],
+  '生效月份（保留历史月）': ['生效月份（保留歷史月）', 'Effective Month (Keeps Past)', '適用開始月（過去保持）', '적용 월 (과거 유지)'],
+  '每月变动额（负=减少）': ['每月變動額（負=減少）', 'Monthly Delta (- = Cut)', '月額変動（負＝減額）', '월 변동액 (- 감소)'],
+  '-500 或 +1500': ['-500 或 +1500', '-500 or +1500', '-500 または +1500', '-500 또는 +1500'],
+  '变动原因（如：7月社保基数上调 / 晋升调薪）': [
+    '變動原因（如：7月社保基數上調 / 晉升調薪）',
+    'Reason (e.g. Social security hike / Raise)',
+    '理由（例：社会保険料改定・昇給）',
+    '사유 (예: 4대보험 인상 / 연봉 인상)',
+  ],
+  '应用此薪资变动': ['套用此薪資變動', 'Apply Salary Shift', 'この給与変動を適用', '급여 변동 적용'],
+  '社保/政策调整': ['社保/政策調整', 'Payroll / Policy Shift', '社保・制度改定', '보험/정책 조정'],
+  '社保/个税上调': ['社保/個稅上調', 'Payroll Tax Hike', '社保・税率引上げ', '보험/세금 인상'],
+  '行业降薪 -15%': ['行業降薪 -15%', 'Pay Cut -15%', '減給 -15%', '감봉 -15%'],
+  '跳槽涨薪 +20%': ['跳槽漲薪 +20%', 'Job Hop +20%', '転職昇給 +20%', '이직 인상 +20%'],
+  '年度普调 +5%/年': ['年度普調 +5%/年', 'Annual Raise +5%/yr', '年次昇給 +5%/年', '연간 인상 +5%/년'],
+  '岁': ['歲', 'yrs', '歳', '세'],
+  '目标资产导航 · 投资节奏反推': ['目標資產導航 · 投資節奏反推', 'Wealth Goal Navigator · Pacing Solver', '目標資産ナビ・投資ペース逆算', '목표 자산 내비게이터 · 투자 페이스 역산'],
+  '基于真实日级账本与债务周期，在全程不断流前提下反推可达标的投资节奏': [
+    '基於真實日級帳本與債務週期，在全程不斷流前提下反推可達標的投資節奏',
+    'Reverse-solves cashflow-safe investment pacing around your real debts and living bills.',
+    '実際の債務や生活費を踏まえ、資金ショートなしで目標達成する投資ペースを逆算します。',
+    '실제 부채와 생활비 흐름을 반영해 자금 공백 없이 목표에 도달하는 투자 페이스를 역산합니다.',
+  ],
+  '预期达成年龄': ['預期達成年齡', 'Target Age', '目標年齢', '목표 연령'],
+  '预期达成月份（在起算设置填生日可按岁数）': [
+    '預期達成月份（在起算設定填生日可按歲數）',
+    'Target Month (Add birth date in Baseline for age)',
+    '目標月（初期設定で生年月日を入れると年齢指定可）',
+    '목표 월 (기준 설정에 생일 입력 시 나이 지정 가능)',
+  ],
+  '预期总净资产目标': ['預期總淨資產目標', 'Target Total Net Worth', '目標純資産額', '목표 총순자산'],
+  '现金 + 投资 − 负债': ['現金 + 投資 − 負債', 'Cash + Investments − Debt', '現金＋投資−負債', '현금 + 투자 − 부채'],
+  '目标总资产': ['目標總資產', 'Target Net Worth', '目標純資産', '목표 총자산'],
+  '当前轨迹预计': ['目前軌跡預計', 'Current Trajectory', '現ペース予測', '현재 추이 예상'],
+  '自然达标时点': ['自然達標時點', 'Natural Reach', '自然達成時期', '자연 달성 시점'],
+  '超出推演': ['超出推演', 'Beyond Horizon', '予測範囲外', '예측 범위 초과'],
+  '需调节奏': ['需調節奏', 'Needs Pacing', 'ペース調整要', '페이스 조정 필요'],
+  '方案 A · 债务感知阶梯定投': ['方案 A · 債務感知階梯定投', 'Plan A · Debt-Aware Staged DCA', '案A・債務連動ステップ積立', '안 A · 부채 연동 단계별 적립'],
+  '全程不断流': ['全程不斷流', 'Always Solvent', 'ショートなし', '전 기간 흑자'],
+  '需补缓冲': ['需補緩衝', 'Needs Buffer', '緩衝が必要', '버퍼 필요'],
+  '一键应用到「投资规划」': ['一鍵套用到「投資規劃」', 'Apply to Investment Plan', '「投資計画」へ一括反映', '「투자 계획」에 일괄 적용'],
+  '方案 B · 结余比例动态定投': ['方案 B · 結餘比例動態定投', 'Plan B · Dynamic Surplus % DCA', '案B・余剰比率ダイナミック積立', '안 B · 월 잉여 비율 자동 투자'],
+  '随月结余自动伸缩': ['隨月結餘自動伸縮', 'Auto-Scales With Surplus', '余剰に応じて自動調整', '잉여에 따라 자동 조절'],
+  '建议月末结余投入比例': ['建議月末結餘投入比例', 'Recommended Surplus Ratio', '推奨する月末余剰の積立比率', '권장 월말 잉여 투자 비율'],
+  '方案 C · 调整投资组合年化': ['方案 C · 調整投資組合年化', 'Plan C · Target Annual Return', '案C・期待利回りの見直し', '안 C · 목표 연 수익률 조정'],
+  '当前投入下所需年化': ['目前投入下所需年化', 'Required Annual Return', '現積立で必要な年率', '현재 적립 기준 필요 연율'],
+  '稳健固收': ['穩健固收', 'Conservative', '堅実・債券型', '안정 채권형'],
+  '股债宽基平衡': ['股債寬基平衡', 'Balanced Index', '株債バランス', '주식·채권 균형'],
+  '进取权益 · 波动较大': ['進取權益 · 波動較大', 'Growth · Volatile', '積極株式・変動大', '성장주 · 변동성 큼'],
+  '高风险 · 不建议单靠收益硬赌': ['高風險 · 不建議單靠收益硬賭', 'High Risk · Do Not Chase Yield', '高リスク・利回り頼み非推奨', '고위험 · 수익률 의존 비권장'],
+  '方案 D · 稳健收益 + 增收/节流': ['方案 D · 穩健收益 + 增收/節流', 'Plan D · Steady Return + Boost Savings', '案D・堅実利回り＋増収/節約', '안 D · 안정 수익 + 저축 증액'],
+  '每月需多留出结余': ['每月需多留出結餘', 'Extra Monthly Savings Needed', '毎月さらに必要な余剰', '월 추가 저축 필요액'],
+  '当前收支结余已足够支撑该目标': ['目前收支結餘已足夠支撐該目標', 'Your current cashflow already supports this goal', '現在の収支で目標達成可能です', '현재 현금흐름으로 충분히 달성 가능합니다'],
+  '建议组合提升收入与适当延长目标年限': ['建議組合提升收入與適當延長目標年限', 'Combine income growth with a longer timeline', '収入増と目標時期の調整を併用推奨', '소득 증대와 목표 기간 연장을 병행 권장'],
+  '清除目标靶点': ['清除目標靶點', 'Clear Goal Pin', '目標ピンを削除', '목표 핀 제거'],
+  '钉上目标后，全貌主图会实时显示金色靶点与达成进度': [
+    '釘上目標後，全貌主圖會即時顯示金色靶點與達成進度',
+    'Pinning adds a gold target marker directly on your Panorama chart.',
+    'ピン留めすると全体像チャート上に金色ターゲットが表示されます。',
+    '고정하면 전체 현황 차트에 골드 목표 마커가 표시됩니다.',
+  ],
+  '钉在全貌主图上': ['釘在全貌主圖上', 'Pin on Panorama Chart', '全体像チャートに固定', '전체 현황 차트에 고정'],
+  '清债高压期': ['清債高壓期', 'Debt-Payoff Phase', '返済集中期', '부채 상환 집중기'],
+  '减负爬坡期': ['減負爬坡期', 'Debt-Relief Phase', '返済軽減期', '부채 완화기'],
+  '无债冲刺期': ['無債衝刺期', 'Debt-Free Sprint', '無借金加速期', '무부채 가속기'],
+  '清债后冲刺期': ['清債後衝刺期', 'Post-Debt Sprint', '完済後加速期', '상환 후 가속기'],
+  '分期过渡期': ['分期過渡期', 'Installment Phase', '分割払い期', '할부 전환기'],
+  '全程定投期': ['全程定投期', 'Full-Horizon DCA', '全期間積立', '전 기간 적립'],
+  '已钉上目标资产靶点': ['已釘上目標資產靶點', 'Wealth goal pinned to Panorama chart', '目標資産ピンを設定しました', '목표 자산 핀이 고정되었습니다'],
+  '已清除目标资产靶点': ['已清除目標資產靶點', 'Wealth goal pin removed', '目標資産ピンを削除しました', '목표 자산 핀이 해제되었습니다'],
+  '已应用目标投资节奏到「投资规划」': [
+    '已套用目標投資節奏到「投資規劃」',
+    'Applied goal investment pacing to Investment Plan',
+    '目標投資ペースを「投資計画」に反映しました',
+    '목표 투자 페이스가 「투자 계획」에 적용되었습니다',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -6729,6 +6826,259 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `カード「${trTag}」・超過 ${amt} は翌月引落`,
       `카드 '${trTag}' · 초과 ${amt} 익월 결제`,
     ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^可安全离职\s*([\d-]+)\s*\((\d+)月\)$/))) {
+    const [, ym, mo] = m;
+    const out: Quad = [
+      `可安全離職 ${ym} (${mo}月)`,
+      `Safe Quit ${ym} (M${mo})`,
+      `安全退職 ${ym} (${mo}ヶ月目)`,
+      `안전 퇴사 ${ym} (${mo}개월)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^现在即可安全离职\s*·\s*扛住\s*(\d+)\s*个月空窗[（(]最低仍余\s*([^）)]+)[）)]$/))) {
+    const [, mo, min] = m;
+    const out: Quad = [
+      `現在即可安全離職 · 扛住 ${mo} 個月空窗（最低仍餘 ${min}）`,
+      `Resign-ready now · Survives ${mo}-mo gap (min ${min} left)`,
+      `今すぐ安全退職可・${mo}ヶ月無職でも最低 ${min} 残存`,
+      `지금 안전 퇴사 가능 · ${mo}개월 공백 버팀 (최저 ${min} 잔여)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^最早安全离职窗口：(\d{4}-\d{2})(?:\s*\((\d+)岁\))?\s*·\s*第\s*(\d+)\s*月$/))) {
+    const [, ym, age, mo] = m;
+    const out: Quad = [
+      `最早安全離職窗口：${ym}${age ? ` (${age}歲)` : ''} · 第 ${mo} 月`,
+      `Earliest safe quit: ${ym}${age ? ` (Age ${age})` : ''} · M${mo}`,
+      `最短安全退職：${ym}${age ? ` (${age}歳)` : ''}・${mo}ヶ月目`,
+      `최단 안전 퇴사: ${ym}${age ? ` (${age}세)` : ''} · ${mo}개월`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^未来扫描期内暂无法仅靠现金扛住\s*(\d+)\s*个月空窗$/))) {
+    const [, mo] = m;
+    const out: Quad = [
+      `未來掃描期內暫無法僅靠現金扛住 ${mo} 個月空窗`,
+      `Cash alone cannot cover a ${mo}-mo gap within scan horizon yet`,
+      `対象期間内では現金のみで ${mo}ヶ月無職を賄えません`,
+      `탐색 기간 내 현금만으로 ${mo}개월 공백을 버티기 어렵습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当月手头现金可覆盖连续\s*(\d+)\s*个月无薪开销且全程不断流$/))) {
+    const [, mo] = m;
+    const out: Quad = [
+      `當月手頭現金可覆蓋連續 ${mo} 個月無薪開銷且全程不斷流`,
+      `Current cash covers ${mo} consecutive unpaid months without running dry`,
+      `手元資金で連続 ${mo}ヶ月分の無収入支出をショートなしで賄えます`,
+      `현재 현금으로 ${mo}개월 무급 지출을 자금 공백 없이 버틸 수 있습니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^若立刻离职还差\s*([^\s]+)\s*缓冲；到\s*(\d{4}-\d{2})\s*手头将有\s*([^，]+)，全程不断流$/))) {
+    const [, gap, ym, cash] = m;
+    const out: Quad = [
+      `若立刻離職還差 ${gap} 緩衝；到 ${ym} 手頭將有 ${cash}，全程不斷流`,
+      `Short ${gap} if quitting today; by ${ym} you hold ${cash} and stay fully solvent`,
+      `今日退職だと ${gap} 不足・${ym} には ${cash} 保有で全期間ショートなし`,
+      `오늘 퇴사 시 ${gap} 부족 · ${ym}에는 ${cash} 보유로 전 기간 흑자 유지`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^若今日离职空窗\s*(\d+)\s*个月，现金缺口约\s*([^，]+)，可勾选 N\+1 赔偿或降低开支$/))) {
+    const [, mo, gap] = m;
+    const out: Quad = [
+      `若今日離職空窗 ${mo} 個月，現金缺口約 ${gap}，可勾選 N+1 賠償或降低開支`,
+      `Quitting today for ${mo} mo leaves a ~${gap} gap — try adding N+1 severance or trimming spend`,
+      `今日退職し ${mo}ヶ月空けると約 ${gap} 不足・N+1補償や支出削減を試してください`,
+      `오늘 퇴사해 ${mo}개월 공백 시 약 ${gap} 부족 · N+1 보상이나 지출 절감을 반영해 보세요`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*起月薪\s*→\s*([^·]+)\s*·\s*最紧日\s*([^·]+)\s*·\s*期末净资产\s*(.+)$/))) {
+    const [, ym, amt, dMin, dNw] = m;
+    const out: Quad = [
+      `${ym} 起月薪 → ${amt.trim()} · 最緊日 ${dMin.trim()} · 期末淨資產 ${dNw.trim()}`,
+      `From ${ym}: ${amt.trim()}/mo · Tightest ${dMin.trim()} · Ending NW ${dNw.trim()}`,
+      `${ym}〜 月給 ${amt.trim()}・最逼迫 ${dMin.trim()}・期末純資産 ${dNw.trim()}`,
+      `${ym}부터 월급 ${amt.trim()} · 최저일 ${dMin.trim()} · 기말 순자산 ${dNw.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^预警：此变动将导致\s*([\d-]+)\s*首次出现资金断层$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `預警：此變動將導致 ${dt} 首次出現資金斷層`,
+      `Alert: This shift triggers a cash gap on ${dt}`,
+      `警戒：この変動により ${dt} に資金ショートが発生します`,
+      `경고: 이 변동으로 ${dt}에 최초 자금 공백이 발생합니다`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*起\s*·\s*(.+?)\s*·\s*月入\s*→\s*(.+)$/))) {
+    const [, ym, lbl, amt] = m;
+    const trLbl = translateText(lbl.trim(), lang);
+    const out: Quad = [
+      `${ym} 起 · ${trLbl} · 月入 → ${amt.trim()}`,
+      `From ${ym} · ${trLbl} · → ${amt.trim()}/mo`,
+      `${ym}〜・${trLbl}・月 ${amt.trim()}`,
+      `${ym}부터 · ${trLbl} · 월 ${amt.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*起\s*·\s*(.+?)\s*·\s*([+-]?[\d.]+%\/(?:年|月))$/))) {
+    const [, ym, lbl, rate] = m;
+    const trLbl = translateText(lbl.trim(), lang);
+    const trRate = rate.replace('/年', lang === 'en-US' ? '/yr' : lang === 'ko-KR' ? '/년' : '/年').replace('/月', lang === 'en-US' ? '/mo' : lang === 'ko-KR' ? '/월' : '/月');
+    const out: Quad = [
+      `${ym} 起 · ${trLbl} · ${trRate}`,
+      `From ${ym} · ${trLbl} · ${trRate}`,
+      `${ym}〜・${trLbl}・${trRate}`,
+      `${ym}부터 · ${trLbl} · ${trRate}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(★\s*)?目标\s*(\d+)岁\s*(.+)$/))) {
+    const [, star, age, amt] = m;
+    const s = star ? '★ ' : '';
+    const out: Quad = [
+      `${s}目標 ${age}歲 ${amt.trim()}`,
+      `${s}Goal Age ${age} ${amt.trim()}`,
+      `${s}目標 ${age}歳 ${amt.trim()}`,
+      `${s}목표 ${age}세 ${amt.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(★\s*)?目标\s*(\d{4}-\d{2})\s*(.+)$/))) {
+    const [, star, ym, amt] = m;
+    const s = star ? '★ ' : '';
+    const out: Quad = [
+      `${s}目標 ${ym} ${amt.trim()}`,
+      `${s}Goal ${ym} ${amt.trim()}`,
+      `${s}目標 ${ym} ${amt.trim()}`,
+      `${s}목표 ${ym} ${amt.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^对应\s*(\d{4}-\d{2})[（(]第\s*(\d+)\s*月[）)]$/))) {
+    const [, ym, mo] = m;
+    const out: Quad = [
+      `對應 ${ym}（第 ${mo} 月）`,
+      `Maps to ${ym} (M${mo})`,
+      `${ym}（${mo}ヶ月目）`,
+      `${ym} (${mo}개월)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^按当前账本节奏，(\d+)岁\s*可顺利达标$/))) {
+    const [, age] = m;
+    const out: Quad = [
+      `按目前帳本節奏，${age}歲 可順利達標`,
+      `On track to hit target by Age ${age}`,
+      `現ペースで ${age}歳 までに達成見込み`,
+      `현재 페이스로 ${age}세 달성 가능`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^按当前账本节奏，(\d{4}-\d{2})\s*可顺利达标$/))) {
+    const [, ym] = m;
+    const out: Quad = [
+      `按目前帳本節奏，${ym} 可順利達標`,
+      `On track to hit target by ${ym}`,
+      `現ペースで ${ym} までに達成見込み`,
+      `현재 페이스로 ${ym} 달성 가능`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前节奏距目标尚有缺口\s*(.+)$/))) {
+    const [, gap] = m;
+    const out: Quad = [
+      `目前節奏距目標尚有缺口 ${gap}`,
+      `Current pace is ${gap} short of goal`,
+      `現ペースでは目標まで ${gap} 不足`,
+      `현재 페이스 기준 목표까지 ${gap} 부족`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^延展推演至\s*(\d{4}-\d{2})$/))) {
+    const [, ym] = m;
+    const out: Quad = [`延展推演至 ${ym}`, `Extend to ${ym}`, `${ym}まで延長`, `${ym}까지 연장`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^预计届时净资产\s*([^·]+)\s*·\s*(顺利达标|已达安全定投上限)$/))) {
+    const [, nw, st] = m;
+    const hit = st === '顺利达标';
+    const out: Quad = [
+      `預計屆時淨資產 ${nw.trim()} · ${hit ? '順利達標' : '已達安全定投上限'}`,
+      `Est. Net Worth ${nw.trim()} · ${hit ? 'Hits goal' : 'Max safe DCA cap'}`,
+      `予測純資産 ${nw.trim()}・${hit ? '達成可' : '安全積立上限'}`,
+      `예상 순자산 ${nw.trim()} · ${hit ? '목표 달성' : '안전 적립 한도'}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*起按月余自动投\s*·\s*届时预计\s*(.+)$/))) {
+    const [, ym, nw] = m;
+    const out: Quad = [
+      `${ym} 起按月餘自動投 · 屆時預計 ${nw}`,
+      `Auto-invest surplus from ${ym} · Est. ${nw}`,
+      `${ym}から余剰自動積立・予測 ${nw}`,
+      `${ym}부터 잉여 자동 투자 · 예상 ${nw}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^设为结余\s*(\d+)%\s*定投$/))) {
+    const [, pct] = m;
+    const out: Quad = [`設為結餘 ${pct}% 定投`, `Set ${pct}% Surplus DCA`, `余剰 ${pct}% 積立に設定`, `잉여 ${pct}% 투자 적용`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前基准\s*([\d.]+)%\s*·\s*200\s*次市场波动达成胜率约\s*(\d+)%$/))) {
+    const [, base, win] = m;
+    const out: Quad = [
+      `目前基準 ${base}% · 200 次市場波動達成勝率約 ${win}%`,
+      `Current ${base}% · ~${win}% odds across 200 market paths`,
+      `現基準 ${base}%・200回市場変動での達成確率 約${win}%`,
+      `현재 ${base}% · 200회 시장 변동 달성 승률 약 ${win}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前基准\s*([\d.]+)%\s*·\s*单靠收益率难度过高，建议结合加仓或涨薪$/))) {
+    const [, base] = m;
+    const out: Quad = [
+      `目前基準 ${base}% · 單靠收益率難度過高，建議結合加倉或漲薪`,
+      `Current ${base}% · Chasing yield alone is unrealistic — pair with higher savings`,
+      `現基準 ${base}%・利回り単独は非現実的、積立増額や昇給併用を推奨`,
+      `현재 ${base}% · 수익률만으로는 무리이므로 적립 증액·소득 증대 병행 권장`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^采用\s*([\d.]+)%\s*预期年化$/))) {
+    const [, r] = m;
+    const out: Quad = [`採用 ${r}% 預期年化`, `Apply ${r}% APR`, `期待年率 ${r}% を適用`, `연 ${r}% 수익률 적용`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^维持\s*([\d.]+)%\s*稳健$/))) {
+    const [, r] = m;
+    const out: Quad = [`維持 ${r}% 穩健`, `Keep ${r}% Steady`, `${r}% 堅実維持`, `${r}% 안정 유지`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^等效每年涨薪\s*\+([\d.]+)%，或通过控支\/副业补齐缺口$/))) {
+    const [, r] = m;
+    const out: Quad = [
+      `等效每年漲薪 +${r}%，或透過控支/副業補齊缺口`,
+      `Equivalent to +${r}%/yr raise, or trim spend / add side income`,
+      `毎年 +${r}% の昇給相当、または支出見直し・副業で補填`,
+      `매년 +${r}% 연봉 인상 상당, 또는 지출 절감·부업으로 보완`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([^\s()]+)\s*\((\d{4}-\d{2})(?:–(\d{4}-\d{2})|\s*起)\)$/))) {
+    const [, lbl, s, e] = m;
+    const trLbl = translateText(lbl, lang);
+    const span = e ? `${s}–${e}` : lang === 'en-US' ? `${s}+` : lang === 'ko-KR' ? `${s}부터` : `${s} 起`;
+    const out: Quad = [`${trLbl} (${span})`, `${trLbl} (${span})`, `${trLbl} (${span})`, `${trLbl} (${span})`];
     return out[idx];
   }
   if ((m = trimmed.match(/^叠加规划组后\s*([\d-]*)\s*将出现资金断层[（(]缺口\s*-([^）)]+)[）)]，可点上方规划组先排除排查$/))) {

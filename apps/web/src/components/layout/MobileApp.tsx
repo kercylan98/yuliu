@@ -3,6 +3,7 @@ import {
   Activity,
   Banknote,
   BookOpen,
+  Briefcase,
   CalendarDays,
   ChevronRight,
   Cloud,
@@ -33,6 +34,7 @@ import {
 import {
   D,
   analyzeKillLineAndRescue,
+  analyzeResignationWindow,
   applyPlanGroupFilter,
   applyUnexpectedBufferToEntries,
   calculateCashflow,
@@ -51,6 +53,7 @@ import {
   isEntryEffectivelyActive,
   resolveEntryBranchMode,
   resolveInvestmentCategory,
+  resolveWealthGoalTargetMonth,
   type AllPlanGroupsAnalysis,
   type ChartMilestone,
   type DailyExpenseCategory,
@@ -63,6 +66,7 @@ import {
   type IncomePayload,
   type InvestmentPayload,
   type Ledger,
+  type LifeDecisionSpec,
   type LifeTemplateMeta,
   type CheckInRecord,
   type EarlySettlementQuote,
@@ -196,7 +200,8 @@ interface MobileAppProps {
   onSolidifyUnexpectedBuffer?: (
     entryInput: Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>,
   ) => void;
-  onOpenDecisionSandbox?: () => void;
+  onOpenDecisionSandbox?: (initialKind?: LifeDecisionSpec['kind']) => void;
+  onOpenWealthGoal?: () => void;
   onOpenStressCheckup?: () => void;
   onOpenQuickCommand?: (tab?: 'nlp' | 'csv') => void;
   onOpenCheckIn?: () => void;
@@ -363,6 +368,7 @@ export function MobileApp({
   onOpenKillLineRescue,
   onSolidifyUnexpectedBuffer,
   onOpenDecisionSandbox,
+  onOpenWealthGoal,
   onOpenStressCheckup,
   onOpenCheckIn,
   onOpenPoster,
@@ -763,6 +769,20 @@ export function MobileApp({
         (e) => e.isActive && resolveEntryBranchMode(e) === 'probability',
       ),
     [cashflowEntries],
+  );
+
+  const mobileResignationWindow = useMemo(
+    () =>
+      cashflowEntries.some((e) => e.isActive)
+        ? analyzeResignationWindow(ledger, prePeriod, entries, { gapMonths: 3 })
+        : null,
+    [ledger, prePeriod, entries, cashflowEntries],
+  );
+
+  const mobileWealthGoalPoint = useMemo(
+    () =>
+      ledger.wealthGoal ? resolveWealthGoalTargetMonth(ledger, prePeriod, ledger.wealthGoal) : null,
+    [ledger, prePeriod],
   );
 
   const timelineGroups = useMemo(() => {
@@ -1415,6 +1435,41 @@ export function MobileApp({
                   <span>{`可停工维持 ${mobileEarliestRetireAge}岁`}</span>
                 </button>
               )}
+              {mobileResignationWindow &&
+                (mobileResignationWindow.canResignNow || mobileResignationWindow.earliestSafeMonthKey) && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDecisionSandbox?.('career_break')}
+                    className="btn-press inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 tabular-nums"
+                  >
+                    <Briefcase className="h-3.5 w-3.5" />
+                    <span>
+                      {mobileResignationWindow.canResignNow
+                        ? '随时可离职 · 扛3月空窗'
+                        : `可安全离职 ${mobileResignationWindow.earliestSafeMonthKey!.slice(2)} (${mobileResignationWindow.earliestSafePeriodIndex}月)`}
+                    </span>
+                  </button>
+                )}
+              {onOpenWealthGoal && (
+                <button
+                  type="button"
+                  onClick={onOpenWealthGoal}
+                  className={`btn-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums ${
+                    mobileWealthGoalPoint
+                      ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/35'
+                      : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200'
+                  }`}
+                >
+                  <Target className="h-3.5 w-3.5" />
+                  <span>
+                    {mobileWealthGoalPoint
+                      ? mobileWealthGoalPoint.targetAge
+                        ? `目标 ${mobileWealthGoalPoint.targetAge}岁 ${fmtCompactMoney(mobileWealthGoalPoint.targetNetWorth)}`
+                        : `目标 ${mobileWealthGoalPoint.targetMonthKey} ${fmtCompactMoney(mobileWealthGoalPoint.targetNetWorth)}`
+                      : '设目标资产'}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() =>
@@ -1542,7 +1597,7 @@ export function MobileApp({
                   {onOpenDecisionSandbox && (
                     <button
                       type="button"
-                      onClick={onOpenDecisionSandbox}
+                      onClick={() => onOpenDecisionSandbox()}
                       className="btn-press rounded-lg bg-zinc-100 px-2.5 py-1 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
                     >
                       买车/裸辞沙盘
@@ -1973,6 +2028,7 @@ export function MobileApp({
                     reserveAmount={summary.reserveAmount}
                     killLineFloor={mobileAutoKill.killLineAmount}
                     extraMilestones={mobileRetirementMilestones}
+                    wealthGoalPoint={mobileWealthGoalPoint}
                     birthDate={ledger.birthDate}
                     height={224}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}

@@ -2256,9 +2256,17 @@ export function calculateCashflow(
               p.frequency === 'monthly' || monthOfYear === (p.investMonth ?? 1);
 
             if (contribMode === 'surplus_pct' || contribMode === 'excess_cash_pct') {
+              const pausedByStage = contribStages.some(
+                (st) =>
+                  st.mode === 'fixed' &&
+                  D(st.amount ?? '0').lte(0) &&
+                  periodIndex >= st.fromMonth &&
+                  (st.toMonth === null || periodIndex <= st.toMonth),
+              );
               const rawPct = D(p.surplusPct ?? '0');
               const clampedPct = Decimal.min(new Decimal(100), Decimal.max(new Decimal(0), rawPct));
               if (
+                !pausedByStage &&
                 clampedPct.gt(0) &&
                 withinStart &&
                 withinEnd &&

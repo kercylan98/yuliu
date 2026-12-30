@@ -23,6 +23,7 @@ import {
   type ScenarioOverrides,
   type SensitivityParamKey,
   type SensitivityResult,
+  type WealthGoalTarget,
 } from '@yuliu/shared';
 import {
   decodeShareCode,
@@ -599,6 +600,142 @@ export function useLedgerWorkspace() {
         true,
       );
       return lastId;
+    },
+    [mutateActive],
+  );
+
+  /** Atomically pins a WealthGoalTarget and applies a chosen investment pacing plan into the 投资规划 PlanGroup (1 Undo step) */
+  const applyWealthGoalPacing = useCallback(
+    (action: {
+      kind: 'surplus_pct' | 'staged_dca' | 'return_rate';
+      targetEntryId: string | null;
+      surplusPct?: number;
+      stages?: import('@yuliu/shared').AmountStage[];
+      startMonthKey: string;
+      returnRatePct: string;
+      goal: WealthGoalTarget;
+    }) => {
+      mutateActive(
+        '应用目标资产投资节奏',
+        (cur) => {
+          const now = new Date().toISOString();
+          const existingGroups = cur.ledger.planGroups ?? [];
+          let invGroup = existingGroups.find((g) => /投资|理财|invest/i.test(g.name));
+          let nextGroups = existingGroups;
+          if (!invGroup) {
+            invGroup = {
+              id: genId('pg'),
+              name: '投资规划',
+              color: 'violet',
+              enabled: true,
+              createdAt: now,
+            };
+            nextGroups = [...existingGroups, invGroup];
+          } else if (!invGroup.enabled) {
+            nextGroups = existingGroups.map((g) =>
+              g.id === invGroup!.id ? { ...g, enabled: true } : g,
+            );
+          }
+
+          cur.ledger = {
+            ...cur.ledger,
+            wealthGoal: action.goal,
+            planGroups: nextGroups,
+            updatedAt: now,
+          };
+
+          const targetEntry = action.targetEntryId
+            ? cur.entries.find((e) => e.id === action.targetEntryId && e.kind === 'investment')
+            : null;
+
+          const buildPayload = (
+            prev?: import('@yuliu/shared').InvestmentPayload,
+          ): import('@yuliu/shared').InvestmentPayload => {
+            const base: import('@yuliu/shared').InvestmentPayload = prev
+              ? { ...prev }
+              : {
+                  amount: '0',
+                  initialPrincipal: '0',
+                  contributionMode: 'surplus_pct',
+                  surplusPct: '70',
+                  frequency: 'monthly',
+                  dayOfMonth: cur.ledger.paydayDay,
+                  returnRate: action.returnRatePct || '4',
+                  returnRatePeriod: 'annual',
+                  startMonth: action.startMonthKey,
+                  endMonth: null,
+                  pauseWhenBelowReserve: true,
+                  assetCategory: 'general',
+                };
+            if (action.kind === 'surplus_pct') {
+              return {
+                ...base,
+                contributionMode: 'surplus_pct',
+                surplusPct: String(action.surplusPct ?? 80),
+                contributionStages: undefined,
+                startMonth: base.startMonth ?? action.startMonthKey,
+                pauseWhenBelowReserve: true,
+              };
+            }
+            if (action.kind === 'staged_dca') {
+              return {
+                ...base,
+                contributionMode: 'fixed',
+                amount: action.stages?.[0]?.amount ?? '0',
+                contributionStages: action.stages ?? [],
+                startMonth: action.startMonthKey,
+                pauseWhenBelowReserve: true,
+              };
+            }
+            return {
+              ...base,
+              returnRate: action.returnRatePct,
+              returnStages: undefined,
+            };
+          };
+
+          if (targetEntry) {
+            cur.entries = cur.entries.map((e) =>
+              e.id === targetEntry.id
+                ? {
+                    ...e,
+                    isActive: true,
+                    groupId: e.groupId ?? invGroup!.id,
+                    payload: buildPayload(e.payload as import('@yuliu/shared').InvestmentPayload),
+                    updatedAt: now,
+                  }
+                : e,
+            );
+          } else {
+            const id = genId('entry');
+            const maxOrder = cur.entries.reduce((m, e) => Math.max(m, e.sortOrder), 0);
+            cur.entries.push({
+              id,
+              ledgerId: cur.ledger.id,
+              code: `goal_inv_${id.slice(-5)}`,
+              kind: 'investment',
+              name: '目标定投计划',
+              source: '目标反推',
+              groupId: invGroup.id,
+              isActive: true,
+              confirmedStatus: 'assumed',
+              branchMode: 'certain',
+              probability: 100,
+              altAmount: null,
+              effectiveDate: null,
+              endDate: null,
+              notes: '由目标资产导航自动生成',
+              sortOrder: maxOrder + 10,
+              payload: buildPayload(),
+              createdAt: now,
+              updatedAt: now,
+            });
+          }
+
+          return cur;
+        },
+        true,
+      );
     },
     [mutateActive],
   );
@@ -1354,6 +1491,7 @@ export function useLedgerWorkspace() {
     mergeCashIncomeToStartingCash,
     restoreEntriesBatch,
     calibrateLivingBudget,
+    applyWealthGoalPacing,
     cloneEntry,
     deleteEntry,
     resetScenarioItem,
