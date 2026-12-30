@@ -89,7 +89,7 @@ function ChangeDiffModal({
   onClose: () => void;
 }) {
   const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
-    useDismissTransition(onClose);
+    useDismissTransition(onClose, { allowDesktopBackdropClose: true });
 
   // Prioritize key headline cards (lowest spendable + final balance if present)
   const priorityKeys = ['globalMinAvailableBuffer', 'finalBalance', 'globalMinBalance', 'prePeriodEnd'];

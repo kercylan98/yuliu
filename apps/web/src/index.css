@@ -344,6 +344,25 @@
   animation: modalPopOut 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
+@keyframes modalNudge {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.012);
+  }
+  70% {
+    transform: scale(0.996);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-modal-nudge {
+  animation: modalNudge 220ms cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
 @keyframes viewEnter {
   from {
     opacity: 0;

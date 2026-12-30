@@ -61,11 +61,18 @@ export function unlockBackgroundScroll(): void {
  */
 export function useDismissTransition(
   onClose: () => void,
-  options?: { durationMs?: number; active?: boolean; enableSwipeDown?: boolean },
+  options?: {
+    durationMs?: number;
+    active?: boolean;
+    enableSwipeDown?: boolean;
+    /** On PC mouse viewports, clicking the empty backdrop is blocked by default to prevent losing half-filled forms! */
+    allowDesktopBackdropClose?: boolean;
+  },
 ) {
   const durationMs = options?.durationMs ?? 220;
   const active = options?.active ?? true;
   const enableSwipeDown = options?.enableSwipeDown ?? true;
+  const allowDesktopBackdropClose = options?.allowDesktopBackdropClose ?? false;
 
   const [closing, setClosing] = useState(false);
   const [dragY, setDragY] = useState(0);
@@ -122,6 +129,33 @@ export function useDismissTransition(
     const backdrop = backdropRef.current;
     const panel = panelRef.current;
 
+    // Track whether pointerdown genuinely began on the dim backdrop itself (prevents text-drag-selection release outside modal from closing!)
+    let pointerDownOnBackdrop = false;
+    const onBackdropPointerDown = (e: PointerEvent) => {
+      pointerDownOnBackdrop = e.target === backdrop;
+    };
+    const onBackdropClickCapture = (e: MouseEvent) => {
+      if (e.target !== backdrop) return;
+      const startedOutside = pointerDownOnBackdrop;
+      pointerDownOnBackdrop = false;
+      if (!startedOutside) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        return;
+      }
+      if (!isTouchLikeViewport() && !allowDesktopBackdropClose) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        if (panel) {
+          panel.classList.remove('animate-modal-nudge');
+          void panel.offsetWidth;
+          panel.classList.add('animate-modal-nudge');
+        }
+      }
+    };
+    backdrop?.addEventListener('pointerdown', onBackdropPointerDown, true);
+    backdrop?.addEventListener('click', onBackdropClickCapture, true);
+
     // Prevent any touch-scroll on the empty dim backdrop from leaking to background page
     const onBackdropTouchMove = (e: TouchEvent) => {
       if (panel && panel.contains(e.target as Node)) return;
@@ -131,6 +165,8 @@ export function useDismissTransition(
 
     if (!enableSwipeDown || !panel) {
       return () => {
+        backdrop?.removeEventListener('pointerdown', onBackdropPointerDown, true);
+        backdrop?.removeEventListener('click', onBackdropClickCapture, true);
         backdrop?.removeEventListener('touchmove', onBackdropTouchMove);
       };
     }
@@ -289,13 +325,15 @@ export function useDismissTransition(
     panel.addEventListener('touchcancel', finishDrag, { passive: true });
 
     return () => {
+      backdrop?.removeEventListener('pointerdown', onBackdropPointerDown, true);
+      backdrop?.removeEventListener('click', onBackdropClickCapture, true);
       backdrop?.removeEventListener('touchmove', onBackdropTouchMove);
       panel.removeEventListener('touchstart', onTouchStart);
       panel.removeEventListener('touchmove', onTouchMove);
       panel.removeEventListener('touchend', finishDrag);
       panel.removeEventListener('touchcancel', finishDrag);
     };
-  }, [active, enableSwipeDown, requestClose]);
+  }, [active, enableSwipeDown, allowDesktopBackdropClose, requestClose]);
 
   const panelStyle: CSSProperties | undefined =
     !closing && dragY > 0

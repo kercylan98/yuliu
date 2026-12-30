@@ -411,9 +411,9 @@ export function MobileApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ledger.id]);
   const [drilldownPeriod, setDrilldownPeriod] = useState<number | null>(null);
-  const [mobileChartMode, setMobileChartMode] = useState<'balance' | 'networth' | 'pension' | 'cashflow' | 'breakdown'>('balance');
+  const [mobileChartMode, setMobileChartMode] = useState<'panorama' | 'balance' | 'pension' | 'cashflow' | 'breakdown'>('panorama');
   const [showMobileStressBand, setShowMobileStressBand] = useState(false);
-  const [showMobileBaseOverlay, setShowMobileBaseOverlay] = useState(false);
+  const [showMobileBaseOverlay, setShowMobileBaseOverlay] = useState(true);
   const [mobileWhatIfAmount, setMobileWhatIfAmount] = useState('');
   const [showMobileUnexpected, setShowMobileUnexpected] = useState(false);
   const [readOnlyUnexpected, setReadOnlyUnexpected] = useState<UnexpectedBufferConfig>({
@@ -446,7 +446,8 @@ export function MobileApp({
     if (
       !showMobileBaseOverlay ||
       !mobilePlanGroupsAnalysis.hasPlanGroups ||
-      !mobilePlanGroupsAnalysis.pureBaseCalc
+      !mobilePlanGroupsAnalysis.pureBaseCalc ||
+      (mobilePlanGroupsAnalysis.combined?.includedGroupCount ?? 0) === 0
     ) {
       return null;
     }
@@ -455,6 +456,11 @@ export function MobileApp({
       ? views.map((mv) => ({
           ...mv,
           closingBalance: deflateByInflation(mv.closingBalance, mv.periodIndex, infRate),
+          endingNetWorth: deflateByInflation(
+            mv.endingNetWorth ?? mv.closingBalance,
+            mv.periodIndex,
+            infRate,
+          ),
         }))
       : views;
   }, [showMobileBaseOverlay, mobilePlanGroupsAnalysis, infOn, infRate]);
@@ -977,7 +983,9 @@ export function MobileApp({
                 onTogglePureBaseOverlay={() => {
                   setShowMobileBaseOverlay((v) => !v);
                   if (overviewSubView !== 'chart') setOverviewSubView('chart');
-                  if (mobileChartMode !== 'balance') setMobileChartMode('balance');
+                  if (mobileChartMode !== 'panorama' && mobileChartMode !== 'balance') {
+                    setMobileChartMode('panorama');
+                  }
                 }}
                 onJumpToDate={(d) => {
                   setSelectedTimelineDate(d);
@@ -1459,7 +1467,9 @@ export function MobileApp({
                     value={mobileWhatIfAmount}
                     onValueChange={(v) => {
                       setMobileWhatIfAmount(v);
-                      if (mobileChartMode !== 'balance') setMobileChartMode('balance');
+                      if (mobileChartMode !== 'panorama' && mobileChartMode !== 'balance') {
+                        setMobileChartMode('panorama');
+                      }
                     }}
                     placeholder="输入金额或算式，实时叠虚线"
                     className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-6 pr-2.5 text-sm font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
@@ -1753,15 +1763,15 @@ export function MobileApp({
                   value={mobileChartMode}
                   onChange={setMobileChartMode}
                   items={[
+                    { id: 'panorama', label: '全貌' },
                     { id: 'balance', label: '余额' },
-                    { id: 'networth', label: '净资产' },
                     { id: 'pension', label: '养老金' },
                     { id: 'cashflow', label: '收支' },
                     { id: 'breakdown', label: '去向' },
                   ]}
                 />
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {(mobileChartMode === 'balance' || mobileChartMode === 'networth') && (
+                  {(mobileChartMode === 'panorama' || mobileChartMode === 'balance') && (
                     <button
                       type="button"
                       onClick={() => setShowMobileStressBand((v) => !v)}
@@ -1949,6 +1959,22 @@ export function MobileApp({
               )}
 
               <div key={mobileChartMode} className="animate-field-swap">
+                {mobileChartMode === 'panorama' && (
+                  <NetWorthWealthChart
+                    compact
+                    monthlyViews={mobileChartViews}
+                    summary={summary}
+                    stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
+                    pureBaseOverlayViews={mobilePureBaseViews}
+                    whatIfOverlayViews={mobileInlineWhatIf?.views ?? null}
+                    whatIfLabel="假设支出后"
+                    reserveAmount={summary.reserveAmount}
+                    killLineFloor={mobileAutoKill.killLineAmount}
+                    extraMilestones={mobileRetirementMilestones}
+                    height={224}
+                    onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
+                  />
+                )}
                 {mobileChartMode === 'balance' && (
                   <MiniSparkline
                     monthlyViews={mobileChartViews}
@@ -1966,17 +1992,9 @@ export function MobileApp({
                     }
                     stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
                     milestones={[...(summary.milestones ?? []), ...mobileRetirementMilestones]}
+                    cashDips={summary.cashDips}
                     globalMinPeriodIndex={summary.globalMinPeriodIndex}
                     height={224}
-                    onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
-                  />
-                )}
-                {mobileChartMode === 'networth' && (
-                  <NetWorthWealthChart
-                    monthlyViews={mobileChartViews}
-                    summary={summary}
-                    stressBandSeries={showMobileStressBand ? mobileGlobalSnapshot.stressSeries : null}
-                    height={200}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
                   />
                 )}

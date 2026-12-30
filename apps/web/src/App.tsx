@@ -1656,7 +1656,23 @@ function YuliuWorkspaceApp() {
         {!isPreviewMode && selectedEntryId && (
           <>
             <div
-              onClick={() => setSelectedEntryId(null)}
+              onClick={(e) => {
+                const isTouchLike =
+                  typeof window !== 'undefined' &&
+                  (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ||
+                    window.innerWidth < 768);
+                if (isTouchLike) {
+                  setSelectedEntryId(null);
+                  return;
+                }
+                const drawer = e.currentTarget.nextElementSibling as HTMLElement | null;
+                if (drawer) {
+                  drawer.classList.remove('animate-slide-in-right', 'animate-modal-nudge');
+                  void drawer.offsetWidth;
+                  drawer.classList.add('animate-modal-nudge');
+                  window.setTimeout(() => drawer.classList.remove('animate-modal-nudge'), 260);
+                }
+              }}
               className="animate-backdrop-in absolute inset-0 z-20 bg-zinc-950/25 backdrop-blur-[1.5px]"
             />
             <aside className="animate-slide-in-right surface-elevated absolute inset-y-0 right-0 z-30 w-[432px] max-w-full pr-[env(safe-area-inset-right)]">

@@ -398,10 +398,12 @@ export function PlanGroupsSection({
                         {report.verdict === 'cash_gap'
                           ? `加入此组后 ${report.firstRiskDate ?? ''} 将触发资金断层（缺口 -${fmtMoney(report.cashGapShortfall)}），可能导致资金见底`
                           : report.verdict === 'below_survival'
-                            ? `加入此组后 ${report.firstRiskDate ?? ''} 现金压低至月生存斩杀线以下（余 ${fmtMoney(report.minCashWithGroup)} < ${fmtMoney(report.monthlySurvivalFloor)}）`
+                            ? `加入此组后 ${report.firstRiskDate ?? ''} 现金触及严格压测底线（余 ${fmtMoney(report.minCashWithGroup)} < ${fmtMoney(report.monthlySurvivalFloor)}）`
                             : report.verdict === 'caution_reserve'
                               ? `加入此组后 ${report.firstRiskDate ?? ''} 将挤压应急备用金（最低可花 ${fmtMoney(report.minAvailWithGroup)}）`
-                              : `安全叠加 · 不断流不破生存线 · 最紧日 ${formatSignedDelta(report.minCashDelta)} · 期末净资产 ${formatSignedDelta(report.finalNetWorthDelta)}`}
+                              : report.belowSurvivalReference
+                                ? `安全叠加 · 当月必付已扣全程不断流（最紧日余 ${fmtMoney(report.minCashWithGroup)} · 期末净资产 ${formatSignedDelta(report.finalNetWorthDelta)}）`
+                                : `安全叠加 · 不断流不破底线 · 最紧日 ${formatSignedDelta(report.minCashDelta)} · 期末净资产 ${formatSignedDelta(report.finalNetWorthDelta)}`}
                       </span>
                     </div>
                     {report.firstRiskDate && onJumpToDate && report.verdict !== 'safe' && (

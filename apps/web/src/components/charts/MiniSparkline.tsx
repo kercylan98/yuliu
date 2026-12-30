@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import {
   toChartNumber,
+  type CashDipPoint,
   type ChartMilestone,
   type MonteCarloPoint,
   type MonthlyView,
@@ -32,6 +33,7 @@ export function MiniSparkline({
   whatIfLabel = '假设支出后',
   stressBandSeries = null,
   milestones = [],
+  cashDips = [],
   globalMinPeriodIndex,
   height = 196,
   onSelectPeriod,
@@ -45,6 +47,7 @@ export function MiniSparkline({
   whatIfLabel?: string;
   stressBandSeries?: MonteCarloPoint[] | null;
   milestones?: ChartMilestone[];
+  cashDips?: CashDipPoint[];
   globalMinPeriodIndex?: number;
   height?: number;
   onSelectPeriod?: (mv: MonthlyView) => void;
@@ -53,6 +56,7 @@ export function MiniSparkline({
   const isDark = resolvedTheme === 'dark';
   const [pinnedPeriod, setPinnedPeriod] = useState<number | null>(null);
 
+  const dipByPeriod = new Map(cashDips.map((d) => [d.periodIndex, d]));
   const isUltraLong = monthlyViews.length > 361;
   const rawData = monthlyViews.map((mv, idx) => ({
     periodIndex: mv.periodIndex,
@@ -65,6 +69,7 @@ export function MiniSparkline({
     label: mv.label,
     closing: toChartNumber(mv.closingBalance),
     available: toChartNumber(mv.availableBuffer),
+    dip: dipByPeriod.get(mv.periodIndex) ?? null,
     unexpected: unexpectedOverlayViews?.[idx]
       ? toChartNumber(unexpectedOverlayViews[idx].closingBalance)
       : null,
@@ -101,6 +106,11 @@ export function MiniSparkline({
     for (const ms of milestones) {
       const mIdx = rawData.findIndex((r) => r.periodIndex === ms.periodIndex);
       if (mIdx >= 0) mustKeep.add(mIdx);
+    }
+    for (const dp of cashDips) {
+      if (!dp.highlighted) continue;
+      const dIdx = rawData.findIndex((r) => r.periodIndex === dp.periodIndex);
+      if (dIdx >= 0) mustKeep.add(dIdx);
     }
     if (pinnedPeriod !== null) {
       const pIdx = rawData.findIndex((r) => r.periodIndex === pinnedPeriod);
@@ -294,6 +304,11 @@ export function MiniSparkline({
                       <span className="font-semibold">{fmtMoney(row.whatIf)}</span>
                     </div>
                   )}
+                  {row.dip && (
+                    <div className="mt-1 rounded-lg bg-amber-50/90 px-2 py-1 text-[10px] font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+                      {`下探主因：${row.dip.driverTitle} (-${fmtMoney(row.dip.driverAmount)})`}
+                    </div>
+                  )}
                   {onSelectPeriod && (
                     <button
                       type="button"
@@ -461,6 +476,20 @@ export function MiniSparkline({
               />
             );
           })}
+          {/* Highlight downward cash dip inflection dots directly on the curve (skipping globalMin so it never collides!) */}
+          {data
+            .filter((d) => d.dip?.highlighted && d.periodIndex !== globalMinPeriodIndex)
+            .map((d) => (
+              <ReferenceDot
+                key={`dip-${d.periodIndex}`}
+                x={d.shortLabel}
+                y={d.closing}
+                r={3.4}
+                fill={isDark ? '#141418' : '#FFFFFF'}
+                stroke={d.dip?.fromPlanGroup ? roseStroke : amberStroke}
+                strokeWidth={1.8}
+              />
+            ))}
           {minRow && (
             <ReferenceDot
               x={minRow.shortLabel}

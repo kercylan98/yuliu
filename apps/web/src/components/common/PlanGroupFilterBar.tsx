@@ -102,7 +102,9 @@ export function PlanGroupFilterBar({
         <div className="flex flex-wrap items-center gap-2">
           {combined && combined.includedGroupCount > 0 && combined.verdict === 'safe' && !compact && (
             <span className="text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
-              {`叠加影响：最紧日 ${fmtSigned(combined.minCashDelta)} · 净资产 ${fmtSigned(combined.finalNetWorthDelta)}`}
+              {combined.belowSurvivalReference
+                ? `安全叠加（全程不断流 · 最紧日 ${fmtSigned(combined.minCashDelta)} · 净资产 ${fmtSigned(combined.finalNetWorthDelta)}）`
+                : `叠加影响：最紧日 ${fmtSigned(combined.minCashDelta)} · 净资产 ${fmtSigned(combined.finalNetWorthDelta)}`}
             </span>
           )}
           {onTogglePureBaseOverlay && combined && combined.includedGroupCount > 0 && (
@@ -141,7 +143,7 @@ export function PlanGroupFilterBar({
               <span>
                 {combined.verdict === 'cash_gap'
                   ? `叠加规划组后 ${combined.firstRiskDate ?? ''} 将出现资金断层（缺口 -${fmtMoney(combined.cashGapShortfall)}），可点上方规划组先排除排查`
-                  : `叠加规划组后 ${combined.firstRiskDate ?? ''} 现金跌破月生存斩杀线（${fmtMoney(combined.monthlySurvivalFloor)}），可点上方规划组对比基础底盘`}
+                  : `叠加规划组后 ${combined.firstRiskDate ?? ''} 现金触及严格压测底线（${fmtMoney(combined.monthlySurvivalFloor)}），可点上方规划组对比基础底盘`}
               </span>
             </div>
             {combined.firstRiskDate && onJumpToDate && (

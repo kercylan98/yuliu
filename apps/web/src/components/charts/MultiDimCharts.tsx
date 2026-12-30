@@ -8,6 +8,7 @@ import {
   Line,
   Pie,
   PieChart,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -17,6 +18,7 @@ import {
 import {
   D,
   toChartNumber,
+  type ChartMilestone,
   type MonteCarloPoint,
   type MonthlyColumnMeta,
   type MonthlyView,
@@ -33,16 +35,30 @@ export function NetWorthWealthChart({
   monthlyViews,
   summary,
   stressBandSeries = null,
+  pureBaseOverlayViews = null,
+  whatIfOverlayViews = null,
+  whatIfLabel = '假设支出后总资产',
+  reserveAmount,
+  killLineFloor = '0',
+  extraMilestones = [],
+  compact = false,
   height = 345,
   onSelectPeriod,
 }: {
   monthlyViews: MonthlyView[];
   summary: RunSummary;
   stressBandSeries?: MonteCarloPoint[] | null;
+  pureBaseOverlayViews?: MonthlyView[] | null;
+  whatIfOverlayViews?: MonthlyView[] | null;
+  whatIfLabel?: string;
+  reserveAmount?: string;
+  killLineFloor?: string;
+  extraMilestones?: ChartMilestone[];
+  compact?: boolean;
   height?: number | string;
   onSelectPeriod?: (mv: MonthlyView) => void;
 }) {
-  const { resolvedTheme } = usePreferences();
+  const { resolvedTheme, tr } = usePreferences();
   const isDark = resolvedTheme === 'dark';
   const [pinnedPeriod, setPinnedPeriod] = useState<number | null>(null);
 
@@ -51,6 +67,9 @@ export function NetWorthWealthChart({
   const overallTarget = summary.investmentSummary?.overallTargetAmount
     ? toChartNumber(summary.investmentSummary.overallTargetAmount)
     : null;
+  const reserveVal = Math.max(0, toChartNumber(reserveAmount ?? summary.reserveAmount ?? '0'));
+  const killVal = Math.max(0, toChartNumber(killLineFloor));
+  const dipByPeriod = new Map((summary.cashDips ?? []).map((d) => [d.periodIndex, d]));
 
   const useYearLabels = monthlyViews.length > 360;
   const fullData = monthlyViews.map((mv, idx) => {
@@ -61,8 +80,16 @@ export function NetWorthWealthChart({
     const invGain = toChartNumber(mv.endingInvestmentGain ?? '0');
     const debt = toChartNumber(mv.endingFinancingDebt);
     const netWorth = toChartNumber(mv.endingNetWorth ?? mv.closingBalance);
+    const grossWealth = Math.max(0, cash) + invBal;
+    const baseMv = pureBaseOverlayViews?.[idx] ?? null;
+    const pureBaseWealth = baseMv
+      ? toChartNumber(baseMv.endingNetWorth ?? baseMv.closingBalance)
+      : null;
+    const wiMv = whatIfOverlayViews?.[idx] ?? null;
+    const whatIfWealth = wiMv ? toChartNumber(wiMv.endingNetWorth ?? wiMv.closingBalance) : null;
     const mcPt = stressBandSeries?.[idx];
     return {
+      periodIndex: mv.periodIndex,
       shortLabel:
         mv.periodIndex === 0
           ? '过渡'
@@ -78,19 +105,81 @@ export function NetWorthWealthChart({
       invGain,
       debt,
       netWorth,
+      grossWealth,
+      pureBaseWealth,
+      whatIfWealth,
+      dip: dipByPeriod.get(mv.periodIndex) ?? null,
       stressBand: mcPt
         ? ([Math.min(mcPt.p10NetWorth, mcPt.p90NetWorth), Math.max(mcPt.p10NetWorth, mcPt.p90NetWorth)] as [number, number])
         : null,
       raw: mv,
     };
   });
+  const combinedMilestones: ChartMilestone[] = [];
+  const seenMs = new Set<string>();
+  for (const ms of [...(summary.milestones ?? []), ...extraMilestones]) {
+    if (ms.kind === 'min_cash') continue;
+    const k = `${ms.periodIndex}-${ms.kind}`;
+    if (seenMs.has(k)) continue;
+    seenMs.add(k);
+    combinedMilestones.push(ms);
+  }
   const data =
     fullData.length <= 260
       ? fullData
       : (() => {
+          const mustKeep = new Set<number>([0, fullData.length - 1]);
+          for (const ms of combinedMilestones) {
+            const mIdx = fullData.findIndex((r) => r.periodIndex === ms.periodIndex);
+            if (mIdx >= 0) mustKeep.add(mIdx);
+          }
+          for (const dp of summary.cashDips ?? []) {
+            if (!dp.highlighted) continue;
+            const dIdx = fullData.findIndex((r) => r.periodIndex === dp.periodIndex);
+            if (dIdx >= 0) mustKeep.add(dIdx);
+          }
           const step = Math.ceil(fullData.length / 200);
-          return fullData.filter((_, idx) => idx === 0 || idx === fullData.length - 1 || idx % step === 0);
+          return fullData.filter((_, idx) => mustKeep.has(idx) || idx % step === 0);
         })();
+
+  const slotMap = new Map(data.map((d, pos) => [d.periodIndex, { label: d.shortLabel, pos }]));
+  const positionedMilestones = (() => {
+    const valid = combinedMilestones
+      .filter((ms) => slotMap.has(ms.periodIndex))
+      .sort((a, b) => a.periodIndex - b.periodIndex);
+    const totalSlots = Math.max(1, data.length - 1);
+    const lanes = compact ? [-1, -1] : [-1, -1, -1];
+    return valid.map((ms) => {
+      const slot = slotMap.get(ms.periodIndex)!;
+      const posFrac = slot.pos / totalSlots;
+      const placeLeft = posFrac > (compact ? 0.62 : 0.72);
+      const rawLabel = ms.kind === 'investment_goal' ? '定投达标' : ms.title;
+      const localized = tr(rawLabel);
+      const isCjk = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(localized);
+      const maxChars = compact ? (isCjk ? 6 : 11) : isCjk ? 10 : 18;
+      const shortText = localized.length > maxChars ? `${localized.slice(0, maxChars)}…` : localized;
+      const estW = compact
+        ? Math.min(0.32, Math.max(0.16, shortText.length * 0.028))
+        : Math.min(0.24, Math.max(0.11, shortText.length * 0.015));
+      const startF = placeLeft ? Math.max(0, posFrac - estW) : posFrac;
+      const endF = placeLeft ? posFrac : Math.min(1, posFrac + estW);
+      let lane = -1;
+      for (let i = 0; i < lanes.length; i++) {
+        if (startF >= lanes[i] + 0.02) {
+          lane = i;
+          lanes[i] = endF;
+          break;
+        }
+      }
+      return {
+        ms,
+        xLabel: slot.label,
+        placeLeft,
+        dy: lane >= 0 ? lane * (compact ? 13 : 14) : 0,
+        shortText: lane >= 0 ? shortText : '',
+      };
+    });
+  })();
 
   const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';
   const axisColor = isDark ? '#71717A' : '#A1A1AA';
@@ -98,6 +187,22 @@ export function NetWorthWealthChart({
   const cashColor = isDark ? '#2DD4BF' : '#0F766E';
   const invColor = isDark ? '#A78BFA' : '#7C3AED';
   const amberColor = isDark ? '#FBBF24' : '#D97706';
+  const roseColor = isDark ? '#FB7185' : '#DC2626';
+  const skyColor = isDark ? '#38BDF8' : '#0284C7';
+  const maxY = Math.max(
+    1000,
+    ...data.map((d) =>
+      Math.max(
+        d.grossWealth,
+        d.netWorth,
+        d.rawCash,
+        d.pureBaseWealth ?? 0,
+        d.whatIfWealth ?? 0,
+        d.stressBand ? d.stressBand[1] : 0,
+      ),
+    ),
+  );
+  const linesClose = reserveVal > 0 && killVal > 0 && Math.abs(reserveVal - killVal) / maxY < 0.16;
 
   const pinnedPt =
     pinnedPeriod !== null ? data.find((d) => d.raw.periodIndex === pinnedPeriod) ?? null : null;
@@ -137,18 +242,19 @@ export function NetWorthWealthChart({
           <XAxis
             dataKey="shortLabel"
             minTickGap={26}
+            padding={{ left: 6, right: 6 }}
             interval="preserveStartEnd"
-            tick={{ fontSize: 11, fill: axisColor }}
+            tick={{ fontSize: compact ? 10 : 11, fill: axisColor }}
             tickLine={false}
             axisLine={{ stroke: gridStroke }}
             dy={4}
           />
           <YAxis
             tickFormatter={(v) => fmtCompactMoney(v)}
-            tick={{ fontSize: 11, fill: axisColor }}
+            tick={{ fontSize: compact ? 10 : 11, fill: axisColor }}
             tickLine={false}
             axisLine={false}
-            width={64}
+            width={compact ? 54 : 64}
           />
 
           <Tooltip
@@ -221,6 +327,25 @@ export function NetWorthWealthChart({
                         <span className="font-medium text-rose-500">-{fmtMoney(pt.debt)}</span>
                       </div>
                     )}
+                    {pt.pureBaseWealth !== null && (
+                      <div className="flex justify-between border-t border-zinc-100 pt-1.5 text-sky-700 dark:border-zinc-800 dark:text-sky-300">
+                        <span>纯基础底盘</span>
+                        <span className="font-semibold">
+                          {`${fmtMoney(pt.pureBaseWealth)} (${fmtDelta((pt.netWorth - pt.pureBaseWealth).toFixed(2))})`}
+                        </span>
+                      </div>
+                    )}
+                    {pt.whatIfWealth !== null && (
+                      <div className="flex justify-between text-sky-700 dark:text-sky-300">
+                        <span>{whatIfLabel}</span>
+                        <span className="font-semibold">{fmtMoney(pt.whatIfWealth)}</span>
+                      </div>
+                    )}
+                    {pt.dip && (
+                      <div className="mt-1 rounded-lg bg-amber-50/90 px-2 py-1 text-[10px] font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+                        {`下探主因：${pt.dip.driverTitle} (-${fmtMoney(pt.dip.driverAmount)})`}
+                      </div>
+                    )}
                     {onSelectPeriod && (
                       <button
                         type="button"
@@ -239,6 +364,86 @@ export function NetWorthWealthChart({
               );
             }}
           />
+
+          {positionedMilestones.map(({ ms, xLabel, placeLeft, dy, shortText }) => {
+            const msColor =
+              ms.kind === 'investment_goal'
+                ? invColor
+                : ms.kind === 'withdrawal_start' ||
+                    ms.kind === 'retirement_safe' ||
+                    ms.kind === 'retirement_target' ||
+                    ms.kind === 'pension_claim'
+                  ? skyColor
+                  : ms.kind === 'loan_settled'
+                    ? amberColor
+                    : cashColor;
+            return (
+              <ReferenceLine
+                key={ms.id}
+                x={xLabel}
+                stroke={msColor}
+                strokeOpacity={0.5}
+                strokeDasharray="3 3"
+                strokeWidth={1.15}
+                label={
+                  shortText
+                    ? (props: { viewBox?: { x?: number; y?: number } }) => {
+                        const bx = props?.viewBox?.x ?? 0;
+                        const by = props?.viewBox?.y ?? 0;
+                        return (
+                          <text
+                            x={placeLeft ? bx - 4 : bx + 4}
+                            y={by + (compact ? 10 : 12) + dy}
+                            textAnchor={placeLeft ? 'end' : 'start'}
+                            fill={msColor}
+                            fontSize={compact ? 9 : 10}
+                            fontWeight={600}
+                          >
+                            {shortText}
+                          </text>
+                        );
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
+
+          {reserveVal > 0 && (
+            <ReferenceLine
+              y={reserveVal}
+              stroke={amberColor}
+              strokeOpacity={0.75}
+              strokeDasharray="3 3"
+              strokeWidth={1.1}
+              label={{
+                value: `备用线 ${fmtCompactMoney(reserveVal)}`,
+                position: 'insideBottomRight',
+                dy: linesClose && reserveVal >= killVal ? -18 : -4,
+                fill: amberColor,
+                fontSize: compact ? 9 : 10,
+                fontWeight: 500,
+              }}
+            />
+          )}
+
+          {killVal > 0 && (
+            <ReferenceLine
+              y={killVal}
+              stroke={roseColor}
+              strokeOpacity={0.8}
+              strokeDasharray="5 3"
+              strokeWidth={1.1}
+              label={{
+                value: `斩杀线 ${fmtCompactMoney(killVal)}`,
+                position: 'insideBottomRight',
+                dy: linesClose && killVal > reserveVal ? -18 : -4,
+                fill: roseColor,
+                fontSize: compact ? 9 : 10,
+                fontWeight: 600,
+              }}
+            />
+          )}
 
           {overallTarget !== null && overallTarget > 0 && (
             <ReferenceLine
@@ -293,6 +498,32 @@ export function NetWorthWealthChart({
             />
           )}
 
+          {pureBaseOverlayViews && pureBaseOverlayViews.length > 0 && (
+            <Line
+              type="monotone"
+              dataKey="pureBaseWealth"
+              stroke={skyColor}
+              strokeWidth={2}
+              strokeDasharray="6 4"
+              dot={false}
+              activeDot={{ r: 4, fill: skyColor, stroke: isDark ? '#141418' : '#FFFFFF', strokeWidth: 1.5 }}
+              isAnimationActive={false}
+            />
+          )}
+
+          {whatIfOverlayViews && whatIfOverlayViews.length > 0 && (
+            <Line
+              type="monotone"
+              dataKey="whatIfWealth"
+              stroke={amberColor}
+              strokeWidth={2}
+              strokeDasharray="5 3"
+              dot={false}
+              activeDot={{ r: 4, fill: amberColor, stroke: isDark ? '#141418' : '#FFFFFF', strokeWidth: 1.5 }}
+              isAnimationActive={false}
+            />
+          )}
+
           <Line
             type="monotone"
             dataKey="netWorth"
@@ -302,6 +533,22 @@ export function NetWorthWealthChart({
             activeDot={{ r: 5, fill: mainLineColor, stroke: isDark ? '#141418' : '#FFFFFF', strokeWidth: 2 }}
             isAnimationActive={false}
           />
+
+          {/* Downward cash dip inflection markers right on the cash layer so small dips are immediately visible! */}
+          {data
+            .filter((d) => d.dip?.highlighted)
+            .map((d) => (
+              <ReferenceDot
+                key={`nw-dip-${d.periodIndex}`}
+                x={d.shortLabel}
+                y={hasInv ? d.cash : d.netWorth}
+                r={compact ? 3.5 : 4.2}
+                fill={isDark ? '#141418' : '#FFFFFF'}
+                stroke={d.dip?.fromPlanGroup ? roseColor : amberColor}
+                strokeWidth={2}
+              />
+            ))}
+
           {pinnedPt && (
             <ReferenceLine
               x={pinnedPt.shortLabel}

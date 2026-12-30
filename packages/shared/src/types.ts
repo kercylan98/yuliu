@@ -795,6 +795,24 @@ export interface ChartMilestone {
   amount?: string;
 }
 
+export interface CashDipPoint {
+  periodIndex: number;
+  monthKey: string;
+  date: string;
+  /** Signed monthly net cash change (negative string) */
+  netDelta: string;
+  closingBalance: string;
+  minIntradayBalance: string;
+  /** Primary spending cause(s), e.g. '生日礼物' or '春节红包 + 父亲礼物' */
+  driverTitle: string;
+  /** Combined outflow magnitude of top driver(s) */
+  driverAmount: string;
+  /** True when caused or amplified by an active overlay PlanGroup entry */
+  fromPlanGroup: boolean;
+  /** True for the most significant dips marked directly as inflection dots on curves */
+  highlighted: boolean;
+}
+
 export interface EntryPreviewPoint {
   periodIndex: number;
   monthKey: string;
@@ -841,6 +859,8 @@ export interface RunSummary {
   turningPoints: TurningPoint[];
   /** Key financial milestones along the timeline */
   milestones?: ChartMilestone[];
+  /** Downward cashflow inflection / dip points with primary spending drivers */
+  cashDips?: CashDipPoint[];
   /** Assumptions */
   assumptions: AssumptionsSummary;
 }

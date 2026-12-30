@@ -449,7 +449,7 @@ export function LegalDocsModal({
   const { prefs } = usePreferences();
   const [tab, setTab] = useState<LegalDocTab>(initialTab);
   const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
-    useDismissTransition(onClose);
+    useDismissTransition(onClose, { allowDesktopBackdropClose: true });
   const bundle = LEGAL_CONTENT[prefs.lang] ?? LEGAL_CONTENT['zh-CN'];
 
   useEffect(() => {

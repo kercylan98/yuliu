@@ -43,7 +43,7 @@ export function MonthDrilldownModal({
   const hasInv = D(mv.endingInvestmentBalance ?? '0').gt(0);
   const isAvailNeg = D(mv.availableBuffer).lt(0);
   const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
-    useDismissTransition(onClose);
+    useDismissTransition(onClose, { allowDesktopBackdropClose: true });
 
   return (
     <div

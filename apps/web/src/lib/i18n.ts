@@ -3469,6 +3469,10 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '加载后台数据失败': ['載入後台數據失敗', 'Failed to load admin analytics', '管理データの取得に失敗しました', '관리자 데이터 로드 실패'],
   '一键合并现金至起算现金': ['一鍵合併現金至起算現金', 'Merge cash into Starting Cash', '現金を開始残高へ統合', '현금을 시작 현금으로 병합'],
   '更新过渡期花费': ['更新過渡期花費', 'Update Pre-Period Spend', '移行期支出を更新', '전환기 지출 업데이트'],
+  '全貌': ['全貌', 'Panorama', '全体像', '전체 현황'],
+  '纯基础底盘': ['純基礎底盤', 'Base Only', '基礎推移', '기본 생활선'],
+  '下探拐点': ['下探拐點', 'Cash Dip', '下降ポイント', '하락 변곡점'],
+  '假设支出后总资产': ['假設支出後總資產', 'Wealth After What-If', '仮定支出後の総資産', '가정 지출 후 총자산'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -6535,13 +6539,66 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     ];
     return out[idx];
   }
-  if ((m = trimmed.match(/^安全叠加\s*·\s*不断流不破生存线\s*·\s*最紧日\s*([^·]+)\s*·\s*期末净资产\s*(.+)$/))) {
+  if ((m = trimmed.match(/^安全叠加\s*·\s*不断流不破(?:生存线|底线)\s*·\s*最紧日\s*([^·]+)\s*·\s*期末净资产\s*(.+)$/))) {
     const [, dMin, dNw] = m;
     const out: Quad = [
-      `安全疊加 · 不斷流不破生存線 · 最緊日 ${dMin.trim()} · 期末淨資產 ${dNw.trim()}`,
+      `安全疊加 · 不斷流不破底線 · 最緊日 ${dMin.trim()} · 期末淨資產 ${dNw.trim()}`,
       `Safe overlay · No cash gap · Tightest ${dMin.trim()} · Ending Net Worth ${dNw.trim()}`,
       `安全に重畳可能・ショートなし・最逼迫 ${dMin.trim()}・期末純資産 ${dNw.trim()}`,
       `안전 중첩 · 자금 공백 없음 · 최저일 ${dMin.trim()} · 기말 순자산 ${dNw.trim()}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^安全叠加\s*·\s*当月必付已扣全程不断流[（(]最紧日余\s*([^·]+)\s*·\s*期末净资产\s*([^）)]+)[）)]$/))) {
+    const [, minBal, dNw] = m;
+    const out: Quad = [
+      `安全疊加 · 當月必付已扣全程不斷流（最緊日餘 ${minBal.trim()} · 期末淨資產 ${dNw.trim()}）`,
+      `Safe overlay · Bills covered, always solvent (tightest ${minBal.trim()} · Net Worth ${dNw.trim()})`,
+      `安全重畳・必須支出控除後もショートなし（最逼迫残 ${minBal.trim()}・期末純資産 ${dNw.trim()}）`,
+      `안전 중첩 · 필수 지출 차감 후 전 기간 흑자 (최저 잔액 ${minBal.trim()} · 기말 순자산 ${dNw.trim()})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^安全叠加[（(]全程不断流\s*·\s*最紧日\s*([^·]+)\s*·\s*净资产\s*([^）)]+)[）)]$/))) {
+    const [, dMin, dNw] = m;
+    const out: Quad = [
+      `安全疊加（全程不斷流 · 最緊日 ${dMin.trim()} · 淨資產 ${dNw.trim()}）`,
+      `Safe overlay (always solvent · Tightest ${dMin.trim()} · Net Worth ${dNw.trim()})`,
+      `安全重畳（ショートなし・最逼迫 ${dMin.trim()}・純資産 ${dNw.trim()}）`,
+      `안전 중첩 (전 기간 흑자 · 최저일 ${dMin.trim()} · 순자산 ${dNw.trim()})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^加入此组后\s*([\d-]*)\s*现金触及严格压测底线[（(]余\s*([^<]+)\s*<\s*([^）)]+)[）)]$/))) {
+    const [, dt, bal, floor] = m;
+    const d = dt.trim();
+    const out: Quad = [
+      `加入此組後 ${d} 現金觸及嚴格壓測底線（餘 ${bal.trim()} < ${floor.trim()}）`,
+      `Adding this group breaches strict stress floor${d ? ` on ${d}` : ''} (${bal.trim()} < ${floor.trim()})`,
+      `この組を加えると${d ? ` ${d} に` : ''}厳格ストレステスト下限を下回ります（残 ${bal.trim()} < ${floor.trim()}）`,
+      `이 그룹을 추가하면${d ? ` ${d}에` : ''} 엄격 스트레스 하한선을 하회합니다 (${bal.trim()} < ${floor.trim()})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^叠加规划组后\s*([\d-]*)\s*现金触及严格压测底线[（(]([^）)]+)[）)]，可点上方规划组对比基础底盘$/))) {
+    const [, dt, floor] = m;
+    const d = dt.trim();
+    const out: Quad = [
+      `疊加規劃組後 ${d} 現金觸及嚴格壓測底線（${floor}），可點上方規劃組對比基礎底盤`,
+      `Included plan groups breach strict stress floor (${floor})${d ? ` on ${d}` : ''} — click a group above to compare baseline`,
+      `計画グループ重畳により${d ? ` ${d} に` : ''}厳格テスト下限（${floor}）割れ・上のタグで基礎推移と比較可能`,
+      `계획 그룹 중첩 시${d ? ` ${d}에` : ''} 엄격 스트레스 하한선(${floor}) 하회 · 위 그룹으로 비교하세요`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^下探主因：(.+?)\s*\((-[^)]+)\)$/))) {
+    const [, driver, amt] = m;
+    const trDriver = translateText(driver.trim(), lang);
+    const out: Quad = [
+      `下探主因：${trDriver} (${amt})`,
+      `Dip driver: ${trDriver} (${amt})`,
+      `下降主因：${trDriver} (${amt})`,
+      `하락 주원인: ${trDriver} (${amt})`,
     ];
     return out[idx];
   }

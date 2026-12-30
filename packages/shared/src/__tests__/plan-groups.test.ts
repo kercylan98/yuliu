@@ -171,8 +171,43 @@ describe('Modular Overlay Plan Groups & Kill-Line Safety Audit', () => {
     expect(D(mildReport.finalNetWorthDelta).gt(0)).toBe(true);
 
     const sqReport = all.perGroup.find((g) => g.groupId === squeezeGroup.id)!;
-    expect(['below_survival', 'cash_gap', 'caution_reserve']).toContain(sqReport.verdict);
-    expect(sqReport.firstRiskDate).not.toBeNull();
+    // In default auto_survival mode, post-bills trough >= ¥0 with reserve=¥1,500 triggers caution_reserve or cash_gap,
+    // NEVER a misleading below_survival alarm when bills are already paid and reserve isn't breached!
+    expect(['cash_gap', 'caution_reserve', 'safe']).toContain(sqReport.verdict);
+
+    // When reserve is 0 and cash stays > 0 yet < monthlySurvivalFloor, default auto_survival verdict MUST be 'safe' (with informational belowSurvivalReference = true)
+    const noResEntries = entries.filter((e) => e.kind !== 'reserve');
+    const safeCheck = evaluatePlanGroupImpact(
+      { ...seed.ledger, startingCash: '16000' },
+      seed.prePeriod,
+      noResEntries,
+      squeezeGroup,
+    );
+    expect(safeCheck.verdict).toBe('safe');
+    expect(safeCheck.belowSurvivalReference).toBe(true);
+
+    // Whereas explicit strict custom Kill-Line floor DOES trigger 'below_survival'
+    const strictCheck = evaluatePlanGroupImpact(
+      {
+        ...seed.ledger,
+        startingCash: '16000',
+        liquidityPool: {
+          killLineMode: 'custom',
+          customKillLineFloor: '5000',
+          housingFund: {
+            enabled: false,
+            withdrawableBalance: '0',
+            monthlyAccrual: '0',
+            cadence: 'quarterly',
+          },
+          liquidAssets: [],
+        },
+      },
+      seed.prePeriod,
+      noResEntries,
+      squeezeGroup,
+    );
+    expect(strictCheck.verdict).toBe('below_survival');
 
     // View-excluding squeezeGroup returns combined verdict to safe!
     const excludedAll = evaluateAllPlanGroupsImpact(seed.ledger, seed.prePeriod, entries, {
@@ -180,6 +215,52 @@ describe('Modular Overlay Plan Groups & Kill-Line Safety Audit', () => {
     });
     expect(excludedAll.combined!.includedGroupCount).toBe(1);
     expect(excludedAll.combined!.verdict).toBe('safe');
+  });
+
+  it('detects downward cashflow dip inflection points and attributes them to incremental PlanGroup/annual spending', () => {
+    const seed = createSeedBundle('pg-dips', 'u1');
+    seed.ledger.startingCash = '10000';
+    const giftGroup: PlanGroup = {
+      id: 'grp-gifts',
+      name: '礼尚往来',
+      enabled: true,
+      color: 'rose',
+      createdAt: '2026-12-25T00:00:00Z',
+    };
+    seed.ledger.planGroups = [giftGroup];
+    const birthdayGift: Entry = {
+      id: 'gift-bday',
+      ledgerId: seed.ledger.id,
+      code: 'gift_bday',
+      kind: 'recurring',
+      name: '生日礼物',
+      source: '礼尚往来',
+      isActive: true,
+      groupId: giftGroup.id,
+      confirmedStatus: 'confirmed',
+      branchMode: 'certain',
+      probability: 100,
+      altAmount: null,
+      effectiveDate: null,
+      endDate: null,
+      notes: '',
+      sortOrder: 920,
+      payload: {
+        subKind: 'other',
+        amount: '3500',
+        frequency: 'yearly',
+        chargeMonth: 7,
+        dayOfMonth: 5,
+      },
+      createdAt: '2026-12-25T00:00:00Z',
+      updatedAt: '2026-12-25T00:00:00Z',
+    };
+    const res = calculateCashflow(seed.ledger, seed.prePeriod, [...seed.entries, birthdayGift]);
+    const julyDip = (res.summary.cashDips ?? []).find((d) => d.monthKey === '2027-07');
+    expect(julyDip).toBeDefined();
+    expect(julyDip!.driverTitle).toContain('生日礼物');
+    expect(julyDip!.fromPlanGroup).toBe(true);
+    expect(julyDip!.highlighted).toBe(true);
   });
 
   it('supports 100-year (1200-month) lifetime cashflow projections with strict identity check', () => {

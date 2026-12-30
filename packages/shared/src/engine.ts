@@ -4,6 +4,7 @@ import type {
   AssumptionItem,
   AssumptionsSummary,
   CalculationResult,
+  CashDipPoint,
   CashEvent,
   ChangeDiffItem,
   ChangeSummary,
@@ -3027,6 +3028,94 @@ export function calculateCashflow(
   // Sort milestones chronologically & deduplicate close collisions by keeping top 6 distinct markers
   milestones.sort((a, b) => a.periodIndex - b.periodIndex);
 
+  // ==================== Downward Cash Dip Inflection Points ====================
+  const entryMetaById = new Map(activeEntries.map((e) => [e.id, e]));
+  const eventsByPeriod = new Map<number, CashEvent[]>();
+  for (const ev of allEvents) {
+    const arr = eventsByPeriod.get(ev.periodIndex);
+    if (arr) arr.push(ev);
+    else eventsByPeriod.set(ev.periodIndex, [ev]);
+  }
+
+  const rawDips: CashDipPoint[] = [];
+  for (let i = 1; i < monthlyViews.length; i++) {
+    const mv = monthlyViews[i];
+    const prevMv = monthlyViews[i - 1];
+    const netDec = D(mv.netCashflow);
+    const closeDelta = D(mv.closingBalance).minus(D(prevMv.closingBalance));
+    if (netDec.gte('-0.01') && closeDelta.gte('-0.01')) continue;
+
+    const pEvents = eventsByPeriod.get(mv.periodIndex) ?? [];
+    const outflows = pEvents.filter((ev) => D(ev.signedCashDelta).lt('-0.01'));
+    const nonInvOutflows = outflows.filter((ev) => !ev.columnKey.startsWith('inv_'));
+    const pool = nonInvOutflows.length > 0 ? nonInvOutflows : outflows;
+    if (pool.length === 0) continue;
+
+    // Prioritize incremental / non-monthly / PlanGroup spending drivers over routine monthly fixed bills
+    const scored = pool
+      .map((ev) => {
+        const src = ev.entryId ? entryMetaById.get(ev.entryId) : undefined;
+        const absAmt = D(ev.signedCashDelta).abs();
+        const isGroup = Boolean(src?.groupId);
+        const isYearlyOrQuarterly =
+          src?.kind === 'recurring' &&
+          ((src.payload as RecurringPayload).frequency === 'yearly' ||
+            (src.payload as RecurringPayload).frequency === 'quarterly');
+        const isOneoffOrSpecial =
+          src?.kind === 'oneoff' ||
+          ev.tags.includes('oneoff') ||
+          ev.tags.includes('credit_card_repay') ||
+          ev.tags.includes('daily_overspend') ||
+          ev.tags.includes('early_settlement');
+        const isSpecial = isGroup || isYearlyOrQuarterly || isOneoffOrSpecial;
+        return {
+          ev,
+          absAmt,
+          isGroup,
+          isSpecial,
+          title: (src?.name || ev.title || ev.columnLabel || '').trim(),
+        };
+      })
+      .sort((a, b) => {
+        if (a.isSpecial !== b.isSpecial) return a.isSpecial ? -1 : 1;
+        return b.absAmt.comparedTo(a.absAmt);
+      });
+
+    const specialList = scored.filter((x) => x.isSpecial);
+    const chosen = (specialList.length > 0 ? specialList : scored).slice(0, 2);
+    const driverTitle = chosen
+      .map((c) => c.title)
+      .filter((v, idx, arr) => v && arr.indexOf(v) === idx)
+      .join(' + ');
+    const driverAmount = chosen.reduce((s, c) => s.plus(c.absAmt), new Decimal(0));
+    const fromPlanGroup = chosen.some((c) => c.isGroup);
+
+    rawDips.push({
+      periodIndex: mv.periodIndex,
+      monthKey: mv.monthKey,
+      date: mv.minIntradayDate || mv.endDate,
+      netDelta: toMoney2(netDec.lt(0) ? netDec : closeDelta),
+      closingBalance: mv.closingBalance,
+      minIntradayBalance: mv.minIntradayBalance,
+      driverTitle: driverTitle || '大额支出',
+      driverAmount: toMoney2(driverAmount),
+      fromPlanGroup,
+      highlighted: false,
+    });
+  }
+
+  const maxDipMarkers = horizonMonths <= 36 ? 8 : 4;
+  const topDipPeriods = new Set(
+    [...rawDips]
+      .sort((a, b) => D(b.netDelta).abs().comparedTo(D(a.netDelta).abs()))
+      .slice(0, maxDipMarkers)
+      .map((d) => d.periodIndex),
+  );
+  const cashDips: CashDipPoint[] = rawDips.map((d) => ({
+    ...d,
+    highlighted: topDipPeriods.has(d.periodIndex),
+  }));
+
   const summary: RunSummary = {
     startingCash: toExactStr(D(ledger.startingCash)),
     reserveAmount: toExactStr(reserveAmount),
@@ -3055,6 +3144,7 @@ export function calculateCashflow(
     checkpoints,
     turningPoints,
     milestones,
+    cashDips,
     assumptions,
   };
 

@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import {
   toChartNumber,
+  type CashDipPoint,
   type ChartMilestone,
   type MonteCarloPoint,
   type MonthlyView,
@@ -73,6 +74,7 @@ interface ChartPoint {
   isGlobalMin: boolean;
   isTurningPoint: boolean;
   turningPointRelease?: string;
+  dip: CashDipPoint | null;
   raw: MonthlyView;
 }
 
@@ -105,6 +107,7 @@ export function BalanceCurveChart({
       : null;
 
   const tpMap = new Map(summary.turningPoints.map((tp) => [tp.periodIndex, tp]));
+  const dipMap = new Map((summary.cashDips ?? []).map((d) => [d.periodIndex, d]));
   const reserveVal = toChartNumber(summary.reserveAmount);
   const killVal = Math.max(0, toChartNumber(killLineFloor));
   const useYearLabels = monthlyViews.length > 360;
@@ -182,17 +185,21 @@ export function BalanceCurveChart({
       isGlobalMin: mv.periodIndex === summary.globalMinPeriodIndex,
       isTurningPoint: Boolean(tp),
       turningPointRelease: tp?.releasedAmount,
+      dip: dipMap.get(mv.periodIndex) ?? null,
       raw: mv,
     };
   });
 
   // Smart downsampling for 50–100 year (600–1200 mo) curves so charts stay silky 60fps
-  // while ALWAYS preserving Period 0, Global Min, every Turning Point, every Milestone, and Final Period!
+  // while ALWAYS preserving Period 0, Global Min, every Turning Point, every Milestone, Highlighted Dips, and Final Period!
   const data: ChartPoint[] = (() => {
     if (fullData.length <= 260) return fullData;
     const mustKeep = new Set<number>([0, fullData.length - 1]);
     for (const ms of [...(summary.milestones ?? []), ...extraMilestones]) {
       mustKeep.add(ms.periodIndex);
+    }
+    for (const dp of summary.cashDips ?? []) {
+      if (dp.highlighted) mustKeep.add(dp.periodIndex);
     }
     const step = Math.ceil(fullData.length / 200);
     return fullData.filter(
@@ -520,6 +527,11 @@ export function BalanceCurveChart({
                         <span className="font-bold">{fmtMoney(pt.whatIfClosing)}</span>
                       </div>
                     )}
+                    {pt.dip && (
+                      <div className="mt-1 rounded-lg bg-amber-50/90 px-2 py-1 text-[11px] font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+                        {`下探主因：${pt.dip.driverTitle} (-${fmtMoney(pt.dip.driverAmount)})`}
+                      </div>
+                    )}
                     {pt.pensionBalance !== null && (
                       <div className="mt-1 flex justify-between border-t border-zinc-100 pt-1.5 text-sky-600 dark:border-zinc-800 dark:text-sky-400">
                         <span>养老金账户余额</span>
@@ -825,6 +837,21 @@ export function BalanceCurveChart({
               }}
             />
           )}
+
+          {/* Highlight downward cash dip inflection dots directly on the curve (skipping globalMin) */}
+          {data
+            .filter((d) => d.dip?.highlighted && !d.isGlobalMin)
+            .map((d) => (
+              <ReferenceDot
+                key={`dip-${d.idx}`}
+                x={d.shortLabel}
+                y={hasBranches ? d.expectedClosing : d.closing}
+                r={4.2}
+                fill={isDark ? '#141418' : '#FFFFFF'}
+                stroke={d.dip?.fromPlanGroup ? roseColor : amberColor}
+                strokeWidth={2}
+              />
+            ))}
 
           {/* Highlight turning-point inflection dots on BOTH single-path AND branch charts */}
           {tpPoints.slice(0, 6).map((tp) => (

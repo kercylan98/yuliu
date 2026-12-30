@@ -54,7 +54,7 @@ export function PosterSaveLightbox({
 }: PosterSaveLightboxProps) {
   const c = COPY[lang] ?? COPY['zh-CN'];
   const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
-    useDismissTransition(onClose);
+    useDismissTransition(onClose, { allowDesktopBackdropClose: true });
 
   const handleFallbackDownload = () => {
     try {

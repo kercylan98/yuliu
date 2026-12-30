@@ -72,7 +72,7 @@ const MonthlyTableView = lazy(() =>
 );
 
 export type OverviewCanvasMode = 'chart' | 'timeline' | 'table';
-type ChartDimension = 'balance' | 'networth' | 'pension' | 'cashflow' | 'breakdown';
+type ChartDimension = 'panorama' | 'balance' | 'pension' | 'cashflow' | 'breakdown';
 
 const HORIZON_PRESETS = [6, 12, 24, 36, 60, 120, 180, 240, 360, 600, 1200];
 
@@ -200,10 +200,10 @@ export function OverviewView({
     formatPosterAmount(val, 'full_amount', prefs.lang, currencySymbol);
   const [highlightedBranchId, setHighlightedBranchId] = useState<string | null>(null);
   const [addBranchMode, setAddBranchMode] = useState<'choice' | 'probability'>('choice');
-  const [chartDim, setChartDim] = useState<ChartDimension>('balance');
+  const [chartDim, setChartDim] = useState<ChartDimension>('panorama');
   const [showStressBand, setShowStressBand] = useState(false);
   const [showPensionLine, setShowPensionLine] = useState(false);
-  const [showPureBaseOverlay, setShowPureBaseOverlay] = useState(false);
+  const [showPureBaseOverlay, setShowPureBaseOverlay] = useState(true);
   const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
   const [whatIfAmount, setWhatIfAmount] = useState('');
   const [whatIfDate, setWhatIfDate] = useState(ledger.startDate);
@@ -587,6 +587,11 @@ export function OverviewView({
       ? sliced.map((mv) => ({
           ...mv,
           closingBalance: deflateByInflation(mv.closingBalance, mv.periodIndex, infRate),
+          endingNetWorth: deflateByInflation(
+            mv.endingNetWorth ?? mv.closingBalance,
+            mv.periodIndex,
+            infRate,
+          ),
         }))
       : sliced;
     return {
@@ -615,7 +620,8 @@ export function OverviewView({
     if (
       !showPureBaseOverlay ||
       !planGroupsAnalysis?.hasPlanGroups ||
-      !planGroupsAnalysis.pureBaseCalc
+      !planGroupsAnalysis.pureBaseCalc ||
+      (planGroupsAnalysis.combined?.includedGroupCount ?? 0) === 0
     ) {
       return null;
     }
@@ -627,6 +633,11 @@ export function OverviewView({
       ? sliced.map((mv) => ({
           ...mv,
           closingBalance: deflateByInflation(mv.closingBalance, mv.periodIndex, infRate),
+          endingNetWorth: deflateByInflation(
+            mv.endingNetWorth ?? mv.closingBalance,
+            mv.periodIndex,
+            infRate,
+          ),
         }))
       : sliced;
   }, [showPureBaseOverlay, planGroupsAnalysis, activeViewport, infOn, infRate]);
@@ -748,7 +759,7 @@ export function OverviewView({
           onTogglePureBaseOverlay={() => {
             setShowPureBaseOverlay((v) => !v);
             if (canvasMode !== 'chart') setCanvasMode('chart');
-            if (chartDim !== 'balance') setChartDim('balance');
+            if (chartDim !== 'panorama' && chartDim !== 'balance') setChartDim('panorama');
           }}
           onJumpToDate={onJumpToDate}
         />
@@ -1056,8 +1067,8 @@ export function OverviewView({
                   value={chartDim}
                   onChange={setChartDim}
                   items={[
+                    { id: 'panorama', label: '全貌' },
                     { id: 'balance', label: hasBranches ? `余额 (${probabilityReport.branchCount})` : '余额' },
-                    { id: 'networth', label: '净资产' },
                     { id: 'pension', label: '养老金' },
                     { id: 'cashflow', label: '收支' },
                     { id: 'breakdown', label: '去向' },
@@ -1106,7 +1117,7 @@ export function OverviewView({
                         <X className="h-3 w-3 opacity-70" />
                       </button>
                     )}
-                    {showStressBand && (chartDim === 'balance' || chartDim === 'networth') && (
+                    {showStressBand && (chartDim === 'panorama' || chartDim === 'balance') && (
                       <button
                         type="button"
                         onClick={() => setShowStressBand(false)}
@@ -1138,7 +1149,10 @@ export function OverviewView({
                         <span>{`意外 -${fmtMoney(unexpectedAnalysis.monthlyAmount)}/月`}</span>
                       </button>
                     )}
-                    {showPureBaseOverlay && chartDim === 'balance' && planGroupsAnalysis?.hasPlanGroups && (
+                    {showPureBaseOverlay &&
+                      (chartDim === 'panorama' || chartDim === 'balance') &&
+                      planGroupsAnalysis?.hasPlanGroups &&
+                      (planGroupsAnalysis.combined?.includedGroupCount ?? 0) > 0 && (
                       <button
                         type="button"
                         onClick={() => setShowPureBaseOverlay(false)}
@@ -1174,7 +1188,7 @@ export function OverviewView({
                             </span>
                           </button>
 
-                          {(chartDim === 'balance' || chartDim === 'networth') && (
+                          {(chartDim === 'panorama' || chartDim === 'balance') && (
                             <button
                               type="button"
                               onClick={() => {
@@ -1231,7 +1245,7 @@ export function OverviewView({
                             </button>
                           )}
 
-                          {chartDim === 'balance' && planGroupsAnalysis?.hasPlanGroups && (
+                          {(chartDim === 'panorama' || chartDim === 'balance') && planGroupsAnalysis?.hasPlanGroups && (
                             <button
                               type="button"
                               onClick={() => {
@@ -1339,11 +1353,17 @@ export function OverviewView({
                     <span>{D(autoKill.killLineAmount).gt(0) ? '斩杀线' : '断流线'}</span>
                   </span>
                 )}
-                {chartDim === 'networth' && (
+                {chartDim === 'balance' && (summary.cashDips?.some((d) => d.highlighted) ?? false) && (
+                  <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
+                    <span className="h-2 w-2 rounded-full border-2 border-rose-500 bg-white dark:bg-zinc-950" />
+                    <span>下探拐点</span>
+                  </span>
+                )}
+                {chartDim === 'panorama' && (
                   <>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-[2px] w-3 bg-zinc-900 dark:bg-zinc-100" />
-                      净资产
+                      总资产
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2 w-2 rounded-[2px] bg-teal-600/50" />
@@ -1353,6 +1373,18 @@ export function OverviewView({
                       <span className="inline-flex items-center gap-1.5">
                         <span className="h-2 w-2 rounded-[2px] bg-violet-500/60" />
                         投资市值
+                      </span>
+                    )}
+                    {pureBaseOverlayViews && (
+                      <span className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-300">
+                        <span className="h-[2px] w-3 border-t-2 border-dashed border-sky-500" />
+                        <span>纯基础底盘</span>
+                      </span>
+                    )}
+                    {(summary.cashDips?.some((d) => d.highlighted) ?? false) && (
+                      <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
+                        <span className="h-2 w-2 rounded-full border-2 border-rose-500 bg-white dark:bg-zinc-950" />
+                        <span>下探拐点</span>
                       </span>
                     )}
                   </>
@@ -1619,11 +1651,17 @@ export function OverviewView({
                       onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
                     />
                   )}
-                  {chartDim === 'networth' && (
+                  {chartDim === 'panorama' && (
                     <NetWorthWealthChart
                       monthlyViews={chartMonthlyViews}
                       summary={summary}
                       stressBandSeries={chartStressSeries}
+                      pureBaseOverlayViews={pureBaseOverlayViews}
+                      whatIfOverlayViews={inlineWhatIf?.views ?? null}
+                      whatIfLabel={inlineWhatIf ? `假设花 ${fmtMoney(inlineWhatIf.amount)}` : undefined}
+                      reserveAmount={summary.reserveAmount}
+                      killLineFloor={autoKill.killLineAmount}
+                      extraMilestones={retirementChartMilestones}
                       height="100%"
                       onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
                     />
@@ -1727,7 +1765,7 @@ export function OverviewView({
                     value={whatIfAmount}
                     onValueChange={(v) => {
                       setWhatIfAmount(v);
-                      if (chartDim !== 'balance') setChartDim('balance');
+                      if (chartDim !== 'panorama' && chartDim !== 'balance') setChartDim('panorama');
                     }}
                     placeholder="输入金额或算式"
                     className="h-7 w-[144px] rounded-lg border border-zinc-200 bg-white pl-5 pr-2 text-xs font-semibold tabular-nums focus:border-sky-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
@@ -1795,7 +1833,7 @@ export function OverviewView({
                         type="button"
                         onClick={() => {
                           setWhatIfAmount(amt);
-                          if (chartDim !== 'balance') setChartDim('balance');
+                          if (chartDim !== 'panorama' && chartDim !== 'balance') setChartDim('panorama');
                         }}
                         className="rounded-md bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-500 ring-1 ring-zinc-200/80 hover:text-zinc-900 tabular-nums dark:bg-zinc-950 dark:ring-zinc-800 dark:hover:text-zinc-100"
                       >

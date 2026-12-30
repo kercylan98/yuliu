@@ -20,8 +20,10 @@ export interface PlanGroupImpactReport {
   verdict: PlanGroupSafetyVerdict;
   /** True when cash was >= 0 without this group, yet drops < 0 (actual cashflow gap / "没饭吃") AFTER adding this group! */
   causesNewCashGap: boolean;
-  /** True when cash stayed >= monthly survival Kill-Line without this group, yet drops below it AFTER adding this group! */
+  /** True when cash stayed >= active Kill-Line breach floor without this group, yet drops below it AFTER adding this group (strict mode)! */
   causesNewSurvivalDip: boolean;
+  /** Informational only: cash stays >= ¥0 (no cash gap), yet post-bills trough is below 1-month survival reference */
+  belowSurvivalReference: boolean;
   /** True when reserve stayed intact without this group, yet breaches reserve AFTER adding this group! */
   causesNewReserveBreach: boolean;
   /** True if cash < 0 with this group active */
@@ -53,6 +55,7 @@ export interface AllPlanGroupsAnalysis {
     verdict: PlanGroupSafetyVerdict;
     causesNewCashGap: boolean;
     causesNewSurvivalDip: boolean;
+    belowSurvivalReference: boolean;
     causesNewReserveBreach: boolean;
     firstRiskDate: string | null;
     cashGapShortfall: string;
@@ -78,11 +81,13 @@ function findFirstDateBelowThreshold(
 function comparePair(
   withoutCalc: CalculationResult,
   withCalc: CalculationResult,
+  breachFloor: Decimal,
   monthlySurvivalFloor: Decimal,
 ): {
   verdict: PlanGroupSafetyVerdict;
   causesNewCashGap: boolean;
   causesNewSurvivalDip: boolean;
+  belowSurvivalReference: boolean;
   causesNewReserveBreach: boolean;
   breachesCashGapWithGroup: boolean;
   firstRiskDate: string | null;
@@ -104,13 +109,18 @@ function comparePair(
     withCalc.summary.firstNegativeDate !== null || withAbsMin.lt('-0.005');
   const causesNewCashGap = !withoutHasGap && withHasGap;
 
-  const withoutBelowSurvival =
-    monthlySurvivalFloor.gt('0.01') &&
-    withoutMinCash.lt(monthlySurvivalFloor.minus('0.005'));
-  const withBelowSurvival =
+  // Strictly honor computeAutoKillLine().breachFloor (¥0 in default auto_survival so already-paid monthly bills never trigger false alarms!)
+  const withoutBelowBreach =
+    breachFloor.gt('0.01') && withoutMinCash.lt(breachFloor.minus('0.005'));
+  const withBelowBreach =
+    breachFloor.gt('0.01') && withMinCash.lt(breachFloor.minus('0.005'));
+  const causesNewSurvivalDip = !withoutBelowBreach && withBelowBreach;
+
+  // Informational-only reference check (e.g. post-bills trough ¥2,810 >= ¥0 safe, yet < ¥3,700 1-mo survival reference)
+  const belowSurvivalReference =
+    !withHasGap &&
     monthlySurvivalFloor.gt('0.01') &&
     withMinCash.lt(monthlySurvivalFloor.minus('0.005'));
-  const causesNewSurvivalDip = !withoutBelowSurvival && withBelowSurvival;
 
   const withoutBreachesRes = withoutMinAvail.lt('-0.005');
   const withBreachesRes = withMinAvail.lt('-0.005');
@@ -135,10 +145,10 @@ function comparePair(
       withCalc.summary.firstNegativeDate ??
       findFirstDateBelowThreshold(withCalc, new Decimal(0)) ??
       withCalc.summary.absoluteMinDate;
-  } else if (withBelowSurvival && (causesNewSurvivalDip || minCashDelta.lt('-0.01'))) {
+  } else if (withBelowBreach && (causesNewSurvivalDip || minCashDelta.lt('-0.01'))) {
     verdict = 'below_survival';
     firstRiskDate =
-      findFirstDateBelowThreshold(withCalc, monthlySurvivalFloor) ??
+      findFirstDateBelowThreshold(withCalc, breachFloor) ??
       withCalc.summary.globalMinDate;
   } else if (withBreachesRes && (causesNewReserveBreach || minAvailDelta.lt('-0.01'))) {
     verdict = 'caution_reserve';
@@ -149,6 +159,7 @@ function comparePair(
     verdict,
     causesNewCashGap,
     causesNewSurvivalDip,
+    belowSurvivalReference,
     causesNewReserveBreach,
     breachesCashGapWithGroup: withHasGap,
     firstRiskDate,
@@ -206,8 +217,9 @@ export function evaluatePlanGroupImpact(
     withoutCalc.monthlyViews,
     ledger.liquidityPool,
   );
+  const breachFloor = D(autoKill.breachFloor);
   const survivalFloor = D(autoKill.monthlySurvivalOutflow);
-  const cmp = comparePair(withoutCalc, withCalc, survivalFloor);
+  const cmp = comparePair(withoutCalc, withCalc, breachFloor, survivalFloor);
 
   return {
     groupId: group.id,
@@ -290,8 +302,9 @@ export function evaluateAllPlanGroupsImpact(
     pureBaseCalc.monthlyViews,
     ledger.liquidityPool,
   );
+  const breachFloor = D(baseKill.breachFloor);
   const survivalFloor = D(baseKill.monthlySurvivalOutflow);
-  const combinedCmp = comparePair(pureBaseCalc, activeCalc, survivalFloor);
+  const combinedCmp = comparePair(pureBaseCalc, activeCalc, breachFloor, survivalFloor);
 
   return {
     hasPlanGroups: true,
@@ -302,6 +315,7 @@ export function evaluateAllPlanGroupsImpact(
       verdict: hasAnyActiveGroupedEntry ? combinedCmp.verdict : 'safe',
       causesNewCashGap: hasAnyActiveGroupedEntry ? combinedCmp.causesNewCashGap : false,
       causesNewSurvivalDip: hasAnyActiveGroupedEntry ? combinedCmp.causesNewSurvivalDip : false,
+      belowSurvivalReference: hasAnyActiveGroupedEntry ? combinedCmp.belowSurvivalReference : false,
       causesNewReserveBreach: hasAnyActiveGroupedEntry ? combinedCmp.causesNewReserveBreach : false,
       firstRiskDate: hasAnyActiveGroupedEntry ? combinedCmp.firstRiskDate : null,
       cashGapShortfall: hasAnyActiveGroupedEntry ? combinedCmp.cashGapShortfall : '0.00',
