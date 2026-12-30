@@ -124,6 +124,20 @@ export function MobileTextSpotlight() {
     setSpot(null);
   };
 
+  const canQuickSubmit =
+    spot.el.dataset.spotlightSubmit === 'true' &&
+    Boolean(spot.el.closest('form')) &&
+    spot.value.trim().length > 0;
+
+  const submitForm = () => {
+    const form = spot.el.closest('form');
+    if (form instanceof HTMLFormElement) {
+      form.requestSubmit();
+    }
+    spot.el.blur();
+    setSpot(null);
+  };
+
   // Show live arithmetic result pill if user types an expression inside a quick-log input (e.g. "午饭 18+12")
   const mathSnippet = !spot.isPassword
     ? (() => {
@@ -162,14 +176,30 @@ export function MobileTextSpotlight() {
               <span>清空</span>
             </button>
           )}
+          {canQuickSubmit && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={submitForm}
+              className="btn-press inline-flex h-7 items-center gap-1 rounded-lg bg-teal-600 px-2.5 text-xs font-semibold text-white"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>保存</span>
+            </button>
+          )}
           <button
             type="button"
             tabIndex={-1}
             onMouseDown={(e) => e.preventDefault()}
             onClick={finishInput}
-            className="btn-press inline-flex h-6 items-center gap-1 rounded-lg bg-teal-600 px-2.5 text-[11px] font-semibold text-white"
+            className={`btn-press inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${
+              canQuickSubmit
+                ? 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200'
+                : 'bg-teal-600 text-white'
+            }`}
           >
-            <Check className="h-3 w-3" />
+            {!canQuickSubmit && <Check className="h-3.5 w-3.5" />}
             <span>完成</span>
           </button>
         </div>

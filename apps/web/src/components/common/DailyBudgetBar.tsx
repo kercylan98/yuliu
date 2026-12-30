@@ -237,15 +237,25 @@ export function DailyBudgetBar({
   };
 
   return (
-    <section className="surface-card rounded-2xl px-3.5 py-2.5 sm:px-4">
-      {/* Slim Cohesive 1-Row Status Capsule (Keeps Hero & Chart in the golden first screen!) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
+    <section className="surface-card rounded-2xl px-4 py-3">
+      {/* Cohesive Status + Uniform Action Pills (2 structured rows on mobile/compact so pills NEVER squeeze or overlap!) */}
+      <div
+        className={`flex gap-2.5 text-xs ${
+          compact
+            ? 'flex-col'
+            : 'flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between'
+        }`}
+      >
+        <div
+          className={`flex flex-wrap items-center gap-x-2 gap-y-1.5 ${
+            compact ? 'w-full' : 'w-full sm:min-w-0 sm:flex-1'
+          }`}
+        >
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
             <Wallet className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
             <span>{isPrePeriod ? '过渡期日常' : '本月日常'}</span>
             {isPrePeriod && !compact && (
-              <span className="text-[10px] font-normal text-zinc-400 tabular-nums">
+              <span className="text-[11px] font-normal text-zinc-400 tabular-nums">
                 {`(${preRangeText})`}
               </span>
             )}
@@ -267,7 +277,7 @@ export function DailyBudgetBar({
                 />
               </div>
             )}
-            <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+            <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
               {hasBudget
                 ? `${fmtMoney(summary.spentThisMonth)} / ${fmtMoney(summary.budgetMonthly)}`
                 : `已花 ${fmtMoney(summary.spentThisMonth)}`}
@@ -277,7 +287,7 @@ export function DailyBudgetBar({
           {/* Remaining / Overspend Status + Explicit Cash-Impact Badge */}
           {hasBudget ? (
             isOver ? (
-              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 tabular-nums dark:bg-rose-500/15 dark:text-rose-300">
+              <span className="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-rose-50 px-2.5 text-[11px] font-semibold text-rose-700 tabular-nums dark:bg-rose-500/15 dark:text-rose-300">
                 {hasCardOver && !hasCashOver
                   ? `已超支 ${fmtMoney(summary.overspend)} · 计入下月还卡`
                   : hasCardOver && hasCashOver
@@ -287,7 +297,7 @@ export function DailyBudgetBar({
             ) : (
               <>
                 <span
-                  className={`text-[11px] font-semibold tabular-nums ${
+                  className={`text-xs font-semibold tabular-nums ${
                     isNear
                       ? 'text-amber-700 dark:text-amber-300'
                       : 'text-teal-700 dark:text-teal-400'
@@ -303,7 +313,7 @@ export function DailyBudgetBar({
                       ? '过渡期预算内记账仅追踪剩余额度，不会二次扣减起算现金'
                       : '发薪日已预扣整月生活费，预算内记账仅追踪剩余额度，不会二次扣减可用余额'
                   }
-                  className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300"
+                  className="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-teal-50 px-2 text-[11px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300"
                 >
                   预算内 · 不重复扣余额
                 </span>
@@ -313,7 +323,7 @@ export function DailyBudgetBar({
             <>
               <span
                 title="尚未到首次发薪扣生活费日，且过渡期预算为 0，每笔消费会直接扣减起算现金"
-                className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30"
+                className="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-amber-50 px-2 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30"
               >
                 直扣现金（过渡预算 ¥0）
               </span>
@@ -326,28 +336,32 @@ export function DailyBudgetBar({
                 <button
                   type="button"
                   onClick={onOpenPrePeriodEditor}
-                  className="btn-press rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                  className="btn-press inline-flex h-6 items-center whitespace-nowrap rounded-lg bg-zinc-100 px-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
                 >
                   设过渡预算
                 </button>
               )}
             </>
           ) : (
-            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+            <span className="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-zinc-100 px-2 text-[11px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
               未设月生活费 · 记账直扣余额
             </span>
           )}
 
           {hasCardSpent && !compact && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 tabular-nums dark:bg-amber-500/15 dark:text-amber-300">
-              <CreditCard className="h-2.5 w-2.5" />
+            <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 text-[11px] font-medium text-amber-800 tabular-nums dark:bg-amber-500/15 dark:text-amber-300">
+              <CreditCard className="h-3 w-3" />
               <span>{`含刷卡 ${fmtMoney(summary.creditCardSpentThisMonth)}`}</span>
             </span>
           )}
         </div>
 
-        {/* Right Action Pills: + 记消费 | 复盘 | 明细 | 设置 */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        {/* Action Pills: Uniform h-8 (32px) across all controls */}
+        <div
+          className={`flex flex-wrap items-center gap-1.5 ${
+            compact ? 'w-full border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80' : 'shrink-0'
+          }`}
+        >
           {!readOnly && onAddDailyExpense && (
             <button
               type="button"
@@ -360,13 +374,13 @@ export function DailyBudgetBar({
                   return next;
                 });
               }}
-              className={`btn-press inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold ${
+              className={`btn-press inline-flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-semibold ${
                 composerOpen
                   ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                   : 'bg-teal-600 text-white hover:bg-teal-700'
               }`}
             >
-              {composerOpen ? <X className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+              {composerOpen ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
               <span>{composerOpen ? '收起' : '记消费'}</span>
             </button>
           )}
@@ -378,7 +392,7 @@ export function DailyBudgetBar({
                 setShowReview((v) => !v);
                 if (!showReview) setShowList(false);
               }}
-              className={`btn-press inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold ${
+              className={`btn-press inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold ${
                 showReview
                   ? 'bg-violet-600 text-white'
                   : reviewReport.suggestedLivingBudget
@@ -386,7 +400,7 @@ export function DailyBudgetBar({
                     : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300'
               }`}
             >
-              <BarChart3 className="h-3 w-3" />
+              <BarChart3 className="h-3.5 w-3.5" />
               <span>{reviewReport.suggestedLivingBudget ? '复盘 · 可校准' : '复盘'}</span>
             </button>
           )}
@@ -398,11 +412,11 @@ export function DailyBudgetBar({
                 setShowList((v) => !v);
                 if (!showList) setShowReview(false);
               }}
-              className="btn-press inline-flex h-7 items-center gap-0.5 rounded-lg bg-zinc-100 px-2 text-[11px] font-medium text-zinc-600 hover:bg-zinc-200/80 tabular-nums dark:bg-zinc-800 dark:text-zinc-300"
+              className="btn-press inline-flex h-8 items-center gap-1 rounded-xl bg-zinc-100 px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-200/80 tabular-nums dark:bg-zinc-800 dark:text-zinc-300"
             >
               <span>{`明细 ${summary.monthItems.length}笔`}</span>
               <ChevronDown
-                className={`h-3 w-3 transition-transform duration-200 ${showList ? 'rotate-180' : ''}`}
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${showList ? 'rotate-180' : ''}`}
               />
             </button>
           )}
@@ -418,7 +432,9 @@ export function DailyBudgetBar({
                 setEditingBudget((v) => !v);
               }}
               title="自定义本月日常预算上限"
-              className="btn-icon rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              className={`btn-icon inline-flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 ${
+                compact ? 'ml-auto' : ''
+              }`}
             >
               <Settings2 className="h-3.5 w-3.5" />
             </button>
@@ -478,12 +494,13 @@ export function DailyBudgetBar({
                     ref={quickInputRef}
                     type="text"
                     aria-label="记日常消费"
+                    data-spotlight-submit="true"
                     value={quickInput}
                     onFocus={() => setQuickFocused(true)}
                     onBlur={() => setQuickFocused(false)}
                     onChange={(e) => setQuickInput(e.target.value)}
                     placeholder="如：午饭 18+12 或 360/4 刷卡"
-                    className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none sm:h-8 sm:rounded-lg sm:text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                    className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none sm:h-8 sm:rounded-lg sm:text-xs dark:border-zinc-700 dark:bg-zinc-950"
                   />
                 </div>
                 <input
@@ -491,18 +508,29 @@ export function DailyBudgetBar({
                   value={logDate}
                   onChange={(e) => setLogDate(e.target.value || today)}
                   aria-label="消费日期"
-                  className="hidden h-8 w-[114px] shrink-0 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] tabular-nums focus:border-teal-500 focus:outline-none sm:block dark:border-zinc-700 dark:bg-zinc-950"
+                  className="hidden h-8 w-[114px] shrink-0 rounded-lg border border-zinc-200 bg-white px-2 text-xs tabular-nums focus:border-teal-500 focus:outline-none sm:block dark:border-zinc-700 dark:bg-zinc-950"
                 />
                 <button
                   type="submit"
                   disabled={!parsedPreview}
-                  className="btn-press inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 sm:h-8 sm:rounded-lg"
+                  className="btn-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 sm:h-8 sm:rounded-lg"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>
                     {parsedPreview?.hadExpression ? `= ${fmtMoney(parsedPreview.amount)}` : '记消费'}
                   </span>
                 </button>
+              </div>
+              {/* Mobile-visible date selector row so phone users can log yesterday/past spends cleanly */}
+              <div className="flex items-center justify-between gap-2 sm:hidden">
+                <span className="text-xs text-zinc-400">消费日期</span>
+                <input
+                  type="date"
+                  value={logDate}
+                  onChange={(e) => setLogDate(e.target.value || today)}
+                  aria-label="消费日期"
+                  className="h-8 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs tabular-nums focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                />
               </div>
 
               {/* Desktop-only floating math bar (touch devices use zero-jitter MobileTextSpotlight!) */}

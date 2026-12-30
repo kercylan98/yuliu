@@ -19,7 +19,6 @@ import {
   GitBranch,
   ImageDown,
   LifeBuoy,
-  MessageSquarePlus,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -30,6 +29,7 @@ import {
   Umbrella,
   User,
   Wallet,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -397,6 +397,7 @@ export function MobileApp({
   const lastTabTapRef = useRef<{ id: MobileTab; ts: number }>({ id: 'overview', ts: 0 });
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editingPre, setEditingPre] = useState(false);
+  const [quickSpendSheetOpen, setQuickSpendSheetOpen] = useState(false);
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
   const [showAllMonths, setShowAllMonths] = useState(false);
 
@@ -408,8 +409,24 @@ export function MobileApp({
     },
     { active: editorSheetActive },
   );
+  const quickSpendSheetActive = !(isPreviewMode || strictReadOnly) && quickSpendSheetOpen;
+  const quickSpendSheet = useDismissTransition(() => setQuickSpendSheetOpen(false), {
+    active: quickSpendSheetActive,
+  });
   const [ledgerFilter, setLedgerFilter] = useState<'all' | Exclude<EntryKind, 'reserve'>>('all');
   const todayIso = getLocalTodayIso();
+  const yesterdayIso = useMemo(() => {
+    const dt = new Date(`${todayIso}T00:00:00`);
+    dt.setDate(dt.getDate() - 1);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }, [todayIso]);
+  const [sheetSpendInput, setSheetSpendInput] = useState('');
+  const [sheetSpendDate, setSheetSpendDate] = useState(todayIso);
+  const [sheetSpendCat, setSheetSpendCat] = useState<DailyExpenseCategory>('food');
+  const [sheetSpendCatTouched, setSheetSpendCatTouched] = useState(false);
+  const [sheetSpendPay, setSheetSpendPay] = useState<DailyExpensePayMethod>('cash');
+  const [sheetSpendPayTouched, setSheetSpendPayTouched] = useState(false);
+  const [sheetSpendCardId, setSheetSpendCardId] = useState<string>('');
   const defaultMobileDate = useMemo(
     () => resolveDefaultCalendarDate(runData.monthlyViews, ledger.startDate),
     [runData.monthlyViews, ledger.startDate],
@@ -881,6 +898,32 @@ export function MobileApp({
     ],
   );
   const effectiveMobileDayPay = parsedMobileDaySpend?.payMethod ?? mobileDayPayMethod;
+  const parsedSheetSpend = useMemo(
+    () =>
+      parseQuickDailyExpense(
+        sheetSpendInput,
+        sheetSpendCat,
+        sheetSpendCatTouched,
+        sheetSpendPay,
+        sheetSpendPayTouched,
+      ),
+    [
+      sheetSpendInput,
+      sheetSpendCat,
+      sheetSpendCatTouched,
+      sheetSpendPay,
+      sheetSpendPayTouched,
+    ],
+  );
+  const effectiveSheetSpendPay = parsedSheetSpend?.payMethod ?? sheetSpendPay;
+  const enabledCreditCards = useMemo(
+    () => (ledger.creditCards ?? []).filter((c) => c.enabled),
+    [ledger.creditCards],
+  );
+  const openQuickSpendSheet = () => {
+    setSheetSpendDate(todayIso);
+    setQuickSpendSheetOpen(true);
+  };
 
   const tabTitle =
     tab === 'overview'
@@ -890,13 +933,13 @@ export function MobileApp({
         : '我的与设置';
 
   return (
-    <div className="min-h-app-screen flex flex-col bg-[var(--canvas)] pb-[calc(6rem+env(safe-area-inset-bottom))]">
-      {/* Spacious Native-Feel Mobile / Foldable / Duo Top Header (Notch & Dynamic Island safe-area aware) */}
+    <div className="min-h-app-screen flex flex-col bg-[var(--canvas)] pb-[calc(5.75rem+env(safe-area-inset-bottom))]">
+      {/* Uniform Native-Feel Mobile Top Header (Exact same height & 16px symmetric margins across all 3 tabs!) */}
       <header className="safe-top safe-x sticky top-0 z-30 border-b border-zinc-200/75 bg-white/92 pb-3 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/92">
-        <div className="duo-container mx-auto flex min-h-[36px] w-full max-w-[680px] items-center justify-between gap-3 md:max-w-[1040px]">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BrandMark size="md" />
-            <h1 className="truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+        <div className="duo-container mx-auto flex h-9 w-full max-w-[680px] items-center justify-between gap-2.5 md:max-w-[1040px]">
+          <div className="flex min-w-0 items-center gap-2">
+            <BrandMark size="sm" />
+            <h1 className="truncate text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
               {tabTitle}
             </h1>
           </div>
@@ -907,7 +950,7 @@ export function MobileApp({
                 <button
                   type="button"
                   onClick={onExportExcel}
-                  className="btn-press inline-flex h-9 items-center gap-1 rounded-xl bg-zinc-900 px-2.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  className="btn-press inline-flex h-9 items-center gap-1 rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
                   <span>Excel</span>
@@ -917,7 +960,7 @@ export function MobileApp({
                 <button
                   type="button"
                   onClick={onExportPdf}
-                  className="btn-press inline-flex h-9 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                  className="btn-press inline-flex h-9 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                 >
                   <FileText className="h-3.5 w-3.5 text-rose-600" />
                   <span>PDF</span>
@@ -933,7 +976,7 @@ export function MobileApp({
                     onClick={() => onOpenAiCopilot()}
                     title="本地 AI 财务副驾"
                     aria-label="本地 AI 财务副驾"
-                    className="btn-icon relative inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-violet-200/90 bg-violet-50/75 text-violet-700 hover:bg-violet-100/80 dark:border-violet-500/30 dark:bg-violet-500/12 dark:text-violet-300"
+                    className="btn-icon relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-violet-200/90 bg-violet-50/75 text-violet-700 hover:bg-violet-100/80 dark:border-violet-500/30 dark:bg-violet-500/12 dark:text-violet-300"
                   >
                     <Bot className="h-4 w-4" />
                     {aiConfigured && (
@@ -941,49 +984,52 @@ export function MobileApp({
                     )}
                   </button>
                 )}
-                {onOpenFeedback && (
-                  <button
-                    type="button"
-                    onClick={onOpenFeedback}
-                    title="意见反馈"
-                    aria-label="意见反馈"
-                    className="btn-icon inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 hover:text-teal-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-teal-300"
-                  >
-                    <MessageSquarePlus className="h-4 w-4" />
-                  </button>
-                )}
                 {cloudAuth && onOpenAuth && (
                   <button
                     type="button"
                     onClick={() => (cloudAuth.isSignedIn ? setTab('profile') : onOpenAuth('login'))}
-                    className={`btn-press inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium ${
+                    title={cloudAuth.isSignedIn ? '已同步云端' : '登录同步云端'}
+                    aria-label={cloudAuth.isSignedIn ? '已同步云端' : '登录同步云端'}
+                    className={`btn-press relative inline-flex h-9 items-center justify-center gap-1 rounded-xl text-xs font-semibold ${
                       cloudAuth.isSignedIn
-                        ? 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
-                        : 'border border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200'
+                        ? 'w-9 bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                        : 'border border-zinc-200 bg-zinc-50 px-2.5 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200'
                     }`}
                   >
                     {cloudAuth.syncStatus === 'offline' ? (
-                      <CloudOff className="h-3.5 w-3.5" />
+                      <CloudOff className="h-4 w-4" />
                     ) : (
                       <Cloud
-                        className={`h-3.5 w-3.5 ${cloudAuth.syncStatus === 'syncing' ? 'animate-pulse' : ''}`}
+                        className={`h-4 w-4 ${cloudAuth.syncStatus === 'syncing' ? 'animate-pulse' : ''}`}
                       />
                     )}
-                    <span>{cloudAuth.isSignedIn ? '已同步' : '登录'}</span>
+                    {!cloudAuth.isSignedIn && <span>登录</span>}
+                    {cloudAuth.isSignedIn && cloudAuth.syncStatus !== 'offline' && (
+                      <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-teal-500" />
+                    )}
                   </button>
                 )}
-                {tab !== 'profile' && (
+                {tab === 'overview' && onAddDailyExpense ? (
+                  <button
+                    type="button"
+                    onClick={openQuickSpendSheet}
+                    className="btn-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>记消费</span>
+                  </button>
+                ) : tab !== 'profile' ? (
                   <button
                     type="button"
                     onClick={() =>
                       onOpenNewEntry(tab === 'ledger' && ledgerFilter !== 'all' ? ledgerFilter : 'oneoff')
                     }
-                    className="btn-press inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+                    className="btn-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
                   >
-                    <Plus className="h-4 w-4" />
-                    <span>记一笔</span>
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>记条目</span>
                   </button>
-                )}
+                ) : null}
               </div>
             )
           )}
@@ -1246,15 +1292,17 @@ export function MobileApp({
                         <div className="flex items-center gap-1.5">
                           <input
                             type="text"
+                            aria-label="当日日常花销"
+                            data-spotlight-submit="true"
                             value={mobileDaySpendInput}
                             onChange={(e) => setMobileDaySpendInput(e.target.value)}
                             placeholder="如：午饭 18+12 或 260 刷卡"
-                            className="h-10 min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                            className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
                           />
                           <button
                             type="submit"
                             disabled={!parsedMobileDaySpend}
-                            className="btn-press inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white disabled:opacity-40"
+                            className="btn-press inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white disabled:opacity-40"
                           >
                             <Plus className="h-3.5 w-3.5" />
                             <span>
@@ -1397,7 +1445,7 @@ export function MobileApp({
               </div>
             ) : (() => {
             const mobileChartCard = (
-              <div className="surface-card rounded-2xl p-3.5 space-y-2.5">
+              <div className="surface-card rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <SegmentedTabs
                     variant="nav"
@@ -1684,15 +1732,15 @@ export function MobileApp({
                   )}
                 </div>
 
-                {/* Compact Trajectory Anchors (Max 2 + "+N 节点" Popover) */}
+                {/* Compact Trajectory Anchors (Uniform h-7 28px chips) */}
                 {mobilePrimaryMilestones.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
                     {mobilePrimaryMilestones.map((ms) => (
                       <button
                         key={ms.id}
                         type="button"
                         onClick={() => setDrilldownPeriod(ms.periodIndex)}
-                        className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                        className={`btn-press inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium tabular-nums ${
                           ms.kind === 'min_cash'
                             ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
                             : ms.kind === 'investment_goal'
@@ -1711,7 +1759,7 @@ export function MobileApp({
                         <button
                           type="button"
                           onClick={() => setShowMobileMoreMilestones((v) => !v)}
-                          className={`btn-press inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                          className={`btn-press inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-xs font-medium tabular-nums ${
                             showMobileMoreMilestones
                               ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                               : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
@@ -1835,11 +1883,11 @@ export function MobileApp({
                       )}
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <button
                         type="button"
                         onClick={() => setMobileWhatIfOpen(true)}
-                        className="btn-press inline-flex items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-200"
+                        className="btn-press inline-flex h-7 items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-200"
                       >
                         <Sparkles className="h-3.5 w-3.5 text-sky-500" />
                         <span>假设花一笔</span>
@@ -1853,7 +1901,7 @@ export function MobileApp({
                                 ? onOpenQuickSpendCheck()
                                 : onOpenDecisionSandbox?.()
                             }
-                            className="btn-press rounded-lg bg-white px-2 py-1 font-medium text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+                            className="btn-press inline-flex h-7 items-center rounded-lg bg-white px-2.5 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
                           >
                             消费/大额沙盘
                           </button>
@@ -1862,7 +1910,7 @@ export function MobileApp({
                           <button
                             type="button"
                             onClick={onOpenKillLineRescue}
-                            className="btn-press rounded-lg bg-white px-2 py-1 font-medium text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+                            className="btn-press inline-flex h-7 items-center rounded-lg bg-white px-2.5 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
                           >
                             防线缓冲
                           </button>
@@ -1954,16 +2002,34 @@ export function MobileApp({
               )}
             </div>
 
-            {/* On Phone Single-Column: Place Chart IMMEDIATELY after Hero so user sees Panorama above the fold! */}
+            {/* Daily Spending Budget Pool & 3-Sec Quick-Log — Promoted right beneath Hero so Mobile users see it immediately! */}
+            <DailyBudgetBar
+              compact
+              ledger={ledger}
+              prePeriod={prePeriod}
+              entries={entries}
+              readOnly={isReadOnly}
+              onAddDailyExpense={onAddDailyExpense}
+              onDeleteDailyExpense={onDeleteDailyExpense}
+              onSetDailyBudgetOverride={onSetDailyBudgetOverride}
+              onCalibrateLivingBudget={onCalibrateLivingBudget}
+              onOpenPrePeriodEditor={() => setEditingPre(true)}
+              onJumpToDate={(d) => {
+                setSelectedTimelineDate(d);
+                setOverviewSubView('timeline');
+              }}
+            />
+
+            {/* On Phone Single-Column: Panorama Chart right after Hero + Daily Budget */}
             {!isDuoWide && mobileChartCard}
 
-            {/* 4 Core Life Compass Lenses (Clean Single Role — Trajectory facts live on Chart card!) */}
+            {/* 4 Core Life Compass Lenses (Uniform h-7 28px pills) */}
             <div className="flex flex-wrap items-center gap-1.5">
               {(mobileHitsKillLine || !isBufferSafe) && onOpenKillLineRescue && (
                 <button
                   type="button"
                   onClick={onOpenKillLineRescue}
-                  className="btn-press inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/35"
+                  className="btn-press inline-flex h-7 items-center gap-1 rounded-full bg-rose-50 px-2.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/35"
                 >
                   <LifeBuoy className="h-3.5 w-3.5" />
                   <span>暗礁解危</span>
@@ -1973,7 +2039,7 @@ export function MobileApp({
                 <button
                   type="button"
                   onClick={onOpenWealthGoal}
-                  className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
+                  className={`btn-press inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold tabular-nums ${
                     mobileWealthGoalPoint
                       ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/35'
                       : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200'
@@ -1994,7 +2060,7 @@ export function MobileApp({
                   <button
                     type="button"
                     onClick={() => onOpenDecisionSandbox?.('career_break')}
-                    className="btn-press inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 tabular-nums"
+                    className="btn-press inline-flex h-7 items-center gap-1 rounded-full bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 tabular-nums"
                   >
                     <Briefcase className="h-3.5 w-3.5" />
                     <span>
@@ -2008,7 +2074,7 @@ export function MobileApp({
                 <button
                   type="button"
                   onClick={() => (onOpenRetirement ? onOpenRetirement() : setMobileChartMode('pension'))}
-                  className="btn-press inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 tabular-nums"
+                  className="btn-press inline-flex h-7 items-center gap-1 rounded-full bg-sky-50 px-2.5 text-xs font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 tabular-nums"
                 >
                   <TrendingUp className="h-3.5 w-3.5" />
                   <span>{`可停工维持 ${mobileEarliestRetireAge}岁`}</span>
@@ -2019,30 +2085,12 @@ export function MobileApp({
                 onClick={() =>
                   onOpenStressCheckup ? onOpenStressCheckup() : setShowMobileStressBand((v) => !v)
                 }
-                className="btn-press inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-300 tabular-nums"
+                className="btn-press inline-flex h-7 items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-300 tabular-nums"
               >
                 <Dice5 className="h-3.5 w-3.5" />
                 <span>{`抗压 ${mobileGlobalSnapshot.grade}级 · ${mobileGlobalSnapshot.runwayDays}天`}</span>
               </button>
             </div>
-
-            {/* Daily Spending Budget Pool & 3-Sec Quick-Log (Slim 1-Row Capsule + Monthly Review & Calibration!) */}
-            <DailyBudgetBar
-              compact
-              ledger={ledger}
-              prePeriod={prePeriod}
-              entries={entries}
-              readOnly={isReadOnly}
-              onAddDailyExpense={onAddDailyExpense}
-              onDeleteDailyExpense={onDeleteDailyExpense}
-              onSetDailyBudgetOverride={onSetDailyBudgetOverride}
-              onCalibrateLivingBudget={onCalibrateLivingBudget}
-              onOpenPrePeriodEditor={() => setEditingPre(true)}
-              onJumpToDate={(d) => {
-                setSelectedTimelineDate(d);
-                setOverviewSubView('timeline');
-              }}
-            />
 
             {/* Empty Quick-Add Prompt if user hasn't added any items yet */}
             {cashflowEntries.length === 0 && (
@@ -2909,52 +2957,54 @@ export function MobileApp({
           };
 
           return (
-            <div className="duo-bottom-nav relative mx-auto max-w-[680px] px-2 md:max-w-[1040px]">
-              {/* Hardware-accelerated sliding pill indicator */}
-              <div
-                aria-hidden="true"
-                className="duo-bottom-pill pointer-events-none absolute top-[10px] left-2 h-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)]"
-                style={{
-                  width: `calc((100% - 1rem) / ${navItems.length})`,
-                  transform: `translate3d(${activeIdx * 100}%, 0, 0)`,
-                }}
-              >
-                <div className="mx-auto h-full w-12 rounded-full bg-zinc-900/9 dark:bg-zinc-100/14" />
-              </div>
+            <div className="duo-bottom-nav safe-x mx-auto max-w-[680px] md:max-w-[1040px]">
+              <div className="relative">
+                {/* Hardware-accelerated sliding pill indicator aligned 100% symmetrically inside safe-x */}
+                <div
+                  aria-hidden="true"
+                  className="duo-bottom-pill pointer-events-none absolute top-[8px] left-0 h-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)]"
+                  style={{
+                    width: `calc(100% / ${navItems.length})`,
+                    transform: `translate3d(${activeIdx * 100}%, 0, 0)`,
+                  }}
+                >
+                  <div className="mx-auto h-full w-12 rounded-full bg-zinc-900/9 dark:bg-zinc-100/14" />
+                </div>
 
-              <div className={`relative grid h-[68px] ${strictReadOnly ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = tab === item.id;
-                  const bouncing = bouncingTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleTabTap(item.id)}
-                      className={`btn-press flex flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium transition-colors duration-150 ${
-                        active
-                          ? 'text-zinc-900 dark:text-zinc-50'
-                          : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
-                      }`}
-                    >
-                      <span className="relative inline-flex h-7 w-12 items-center justify-center rounded-full">
-                        <Icon
-                          className={`h-5 w-5 transition-transform duration-200 ease-out ${
-                            bouncing ? 'animate-tab-bounce' : active ? 'scale-105' : 'scale-100'
-                          }`}
-                          strokeWidth={active ? 2.25 : 1.8}
-                        />
-                        {item.id === 'profile' && backupStatus?.overdue && (
-                          <span className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-amber-500" />
-                        )}
-                      </span>
-                      <span className={`transition-transform duration-150 ${active ? 'font-semibold' : ''}`}>
-                        {item.label}
-                      </span>
-                    </button>
-                  );
-                })}
+                <div className={`relative grid h-[64px] ${strictReadOnly ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                  {navItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    const bouncing = bouncingTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleTabTap(item.id)}
+                        className={`btn-press flex flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium outline-none transition-colors duration-150 ${
+                          active
+                            ? 'text-zinc-900 dark:text-zinc-50'
+                            : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
+                        }`}
+                      >
+                        <span className="relative inline-flex h-7 w-12 items-center justify-center rounded-full">
+                          <Icon
+                            className={`h-5 w-5 transition-transform duration-200 ease-out ${
+                              bouncing ? 'animate-tab-bounce' : active ? 'scale-105' : 'scale-100'
+                            }`}
+                            strokeWidth={active ? 2.25 : 1.8}
+                          />
+                          {item.id === 'profile' && backupStatus?.overdue && (
+                            <span className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-amber-500" />
+                          )}
+                        </span>
+                        <span className={`transition-transform duration-150 ${active ? 'font-semibold' : ''}`}>
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           );
@@ -2976,6 +3026,228 @@ export function MobileApp({
           }}
           onClose={() => setDrilldownPeriod(null)}
         />
+      )}
+
+      {/* Dedicated Keyboard-Safe Mobile Daily Expense Quick-Log Bottom Sheet */}
+      {!isReadOnly && onAddDailyExpense && quickSpendSheetOpen && (
+        <div
+          ref={quickSpendSheet.backdropRef}
+          style={quickSpendSheet.backdropStyle}
+          onClick={quickSpendSheet.requestClose}
+          className={`${quickSpendSheet.closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} duo-modal-backdrop mobile-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 backdrop-blur-xs`}
+        >
+          <div
+            ref={(el) => {
+              quickSpendSheet.panelRef.current = el;
+            }}
+            onClick={(e) => e.stopPropagation()}
+            style={quickSpendSheet.panelStyle}
+            className={`${quickSpendSheet.closing ? 'animate-slide-down-sheet' : 'animate-slide-up-sheet'} mobile-sheet-panel safe-bottom flex w-full min-w-0 max-w-[680px] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl`}
+          >
+            <div
+              data-sheet-handle
+              className="flex shrink-0 cursor-grab justify-center pt-3 pb-1 active:cursor-grabbing"
+            >
+              <span className="h-1.5 w-11 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <Wallet className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                  记一笔日常消费
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    quickSpendSheet.requestClose();
+                    window.setTimeout(() => onOpenNewEntry('oneoff'), 180);
+                  }}
+                  className="btn-press inline-flex h-7 items-center rounded-lg bg-zinc-100 px-2.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                >
+                  改记计划收支 →
+                </button>
+                <button
+                  type="button"
+                  onClick={quickSpendSheet.requestClose}
+                  aria-label="关闭"
+                  className="btn-icon inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!parsedSheetSpend) return;
+                onAddDailyExpense({
+                  date: sheetSpendDate || todayIso,
+                  amount: parsedSheetSpend.amount,
+                  category: parsedSheetSpend.category,
+                  payMethod: parsedSheetSpend.payMethod,
+                  creditCardId:
+                    parsedSheetSpend.payMethod === 'credit_card' && sheetSpendCardId
+                      ? sheetSpendCardId
+                      : null,
+                  note:
+                    parsedSheetSpend.note ||
+                    DAILY_EXPENSE_CATEGORY_LABEL[parsedSheetSpend.category],
+                });
+                setSheetSpendInput('');
+                setSheetSpendCatTouched(false);
+                setSheetSpendPayTouched(false);
+                quickSpendSheet.requestClose();
+              }}
+              className="sheet-scroll space-y-3.5 overflow-y-auto px-4 py-4"
+            >
+              <div>
+                <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                  <span>消费内容与金额（支持四则运算）</span>
+                  {parsedSheetSpend && (
+                    <span className="font-bold text-teal-700 tabular-nums dark:text-teal-400">
+                      {`= ${fmtMoney(parsedSheetSpend.amount)}`}
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  aria-label="记日常消费"
+                  data-spotlight-submit="true"
+                  value={sheetSpendInput}
+                  onChange={(e) => setSheetSpendInput(e.target.value)}
+                  placeholder="如：午饭 18+12 或 360/4 刷卡"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-base font-medium focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+
+              {/* Date row */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSheetSpendDate(todayIso)}
+                    className={`btn-press inline-flex h-8 items-center rounded-xl px-3 text-xs font-semibold ${
+                      sheetSpendDate === todayIso
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                    }`}
+                  >
+                    今天
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSheetSpendDate(yesterdayIso)}
+                    className={`btn-press inline-flex h-8 items-center rounded-xl px-3 text-xs font-semibold ${
+                      sheetSpendDate === yesterdayIso
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                    }`}
+                  >
+                    昨天
+                  </button>
+                </div>
+                <input
+                  type="date"
+                  value={sheetSpendDate}
+                  onChange={(e) => setSheetSpendDate(e.target.value || todayIso)}
+                  aria-label="消费日期"
+                  className="h-8 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs tabular-nums focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+
+              {/* Categories */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {DAILY_EXPENSE_CATEGORY_OPTIONS.map((opt) => {
+                  const active = (parsedSheetSpend?.category ?? sheetSpendCat) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setSheetSpendCat(opt.value);
+                        setSheetSpendCatTouched(true);
+                      }}
+                      className={`btn-press inline-flex h-8 items-center justify-center rounded-xl text-xs font-semibold ${
+                        active
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Payment method + optional credit card */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center rounded-xl bg-zinc-100 p-1 text-xs dark:bg-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetSpendPay('cash');
+                      setSheetSpendPayTouched(true);
+                    }}
+                    className={`btn-press inline-flex h-7 items-center gap-1 rounded-lg px-3 font-semibold ${
+                      effectiveSheetSpendPay === 'cash'
+                        ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100'
+                        : 'text-zinc-500 dark:text-zinc-400'
+                    }`}
+                  >
+                    <Banknote className="h-3.5 w-3.5" />
+                    <span>现金</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetSpendPay('credit_card');
+                      setSheetSpendPayTouched(true);
+                    }}
+                    className={`btn-press inline-flex h-7 items-center gap-1 rounded-lg px-3 font-semibold ${
+                      effectiveSheetSpendPay === 'credit_card'
+                        ? 'bg-amber-500 text-white shadow-2xs'
+                        : 'text-zinc-500 dark:text-zinc-400'
+                    }`}
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    <span>刷卡</span>
+                  </button>
+                </div>
+
+                {effectiveSheetSpendPay === 'credit_card' && enabledCreditCards.length > 0 && (
+                  <Select
+                    size="sm"
+                    variant="bordered"
+                    value={sheetSpendCardId}
+                    onChange={setSheetSpendCardId}
+                    options={[
+                      { value: '', label: '默认次月还卡' },
+                      ...enabledCreditCards.map((c) => ({ value: c.id, label: c.name })),
+                    ]}
+                  />
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={!parsedSheetSpend}
+                className="btn-press flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-teal-600 text-sm font-semibold text-white shadow-xs hover:bg-teal-700 disabled:opacity-45"
+              >
+                <Plus className="h-4 w-4" />
+                <span>保存消费</span>
+                {parsedSheetSpend && (
+                  <span className="tabular-nums" data-no-i18n>
+                    {`· ${fmtMoney(parsedSheetSpend.amount)}`}
+                  </span>
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Spacious Mobile Bottom Sheet Editor — capped at 78dvh with generous tap-to-close backdrop & conflict-free swipe-down */}

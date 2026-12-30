@@ -33,12 +33,18 @@
   }
 
   html {
-    scrollbar-gutter: stable;
+    scrollbar-gutter: auto;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     overscroll-behavior: none;
     touch-action: manipulation;
     overflow-x: clip;
+  }
+
+  @media (min-width: 768px) and (pointer: fine) {
+    html {
+      scrollbar-gutter: stable;
+    }
   }
 
   html,
@@ -84,13 +90,18 @@
     color: rgba(161, 161, 170, 0.56);
   }
 
-  /* Prevent iOS Safari auto-zoom on input focus (requires input >= 16px), while keeping placeholders crisp & proportionate (13px regular) */
+  /* Prevent iOS Safari auto-zoom on text input focus (requires >= 16px), while keeping date pickers & placeholders crisp and proportionate */
   @media (max-width: 767px), (hover: none) and (pointer: coarse) {
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="date"]),
     textarea,
     select {
       font-size: 16px !important;
       line-height: 1.4;
+    }
+
+    input[type="date"] {
+      font-size: 13px !important;
+      line-height: 1.35;
     }
 
     input::placeholder,

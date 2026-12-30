@@ -73,7 +73,7 @@ export function SegmentedTabs<T extends string = string>({
       ? 'surface-card relative inline-flex flex-wrap items-center gap-0.5 rounded-xl p-1'
       : variant === 'grid'
         ? 'relative grid gap-1 rounded-xl bg-zinc-100/90 p-1 dark:bg-zinc-900'
-        : 'scroll-rail relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-zinc-100/90 p-1 dark:bg-zinc-900';
+        : 'scroll-rail relative inline-flex h-8 max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-zinc-100/90 p-0.5 dark:bg-zinc-900';
 
   const defaultIndicatorClass =
     variant === 'filter'
@@ -84,10 +84,10 @@ export function SegmentedTabs<T extends string = string>({
 
   const padClass =
     size === 'md'
-      ? 'px-3.5 py-1.5 text-xs'
+      ? 'h-8 px-3.5 text-xs'
       : variant === 'grid'
         ? 'py-2 sm:py-1.5 text-[11px]'
-        : 'px-3 py-1 text-xs';
+        : 'h-7 px-3 text-xs';
 
   // On narrow screens & iPhone Duo half-pane drawers (< 380px), wrap 5–6 tab grids into 2 clean 3-col rows
   // so every button label is 100% readable without ellipsis!
