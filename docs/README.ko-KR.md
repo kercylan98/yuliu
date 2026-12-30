@@ -1,11 +1,11 @@
 <div align="center">
 
-<a href="https://yuliu.anywhere.ltd/promo/" title="1080p HD 사운드 포함 홍보 영상 보기">
+<a href="https://yuliu.anywhere.ltd/promo/index.html" title="1080p HD 사운드 포함 홍보 영상 보기">
   <img src="./assets/yuliu-promo.webp" alt="Yuliu 예류 — 24초 제품 홍보 영상 (클릭하여 1080p 사운드 버전 시청)" width="100%" />
 </a>
 
 <p align="center">
-  <sub>🎬 자동 반복 미리보기 · <a href="https://yuliu.anywhere.ltd/promo/"><b>▶ 1080p HD 사운드 풀버전 시청</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">MP4 다운로드</a></sub>
+  <sub>🎬 자동 반복 미리보기 · <a href="https://yuliu.anywhere.ltd/promo/index.html"><b>▶ 1080p HD 사운드 풀버전 시청</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">MP4 다운로드</a></sub>
 </p>
 
 # 예류 · Yuliu

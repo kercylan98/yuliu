@@ -1,11 +1,11 @@
 <div align="center">
 
-<a href="https://yuliu.anywhere.ltd/promo/" title="Watch 1080p HD Launch Video with Audio">
+<a href="https://yuliu.anywhere.ltd/promo/index.html" title="Watch 1080p HD Launch Video with Audio">
   <img src="./assets/yuliu-promo.webp" alt="Yuliu — 24s Product Launch Showcase (Click for 1080p HD Video with Sound)" width="100%" />
 </a>
 
 <p align="center">
-  <sub>🎬 Auto-playing preview · <a href="https://yuliu.anywhere.ltd/promo/"><b>▶ Watch 1080p HD Video with Sound</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">Download MP4</a></sub>
+  <sub>🎬 Auto-playing preview · <a href="https://yuliu.anywhere.ltd/promo/index.html"><b>▶ Watch 1080p HD Video with Sound</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">Download MP4</a></sub>
 </p>
 
 # Yuliu (预流)

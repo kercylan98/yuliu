@@ -1,11 +1,11 @@
 <div align="center">
 
-<a href="https://yuliu.anywhere.ltd/promo/" title="點擊觀看 1080p 高清有聲宣傳片">
+<a href="https://yuliu.anywhere.ltd/promo/index.html" title="點擊觀看 1080p 高清有聲宣傳片">
   <img src="./assets/yuliu-promo.webp" alt="Yuliu 預流 — 24 秒高清動效宣傳片（點擊觀看 1080p 有聲版）" width="100%" />
 </a>
 
 <p align="center">
-  <sub>🎬 上方為自動循環預覽 · <a href="https://yuliu.anywhere.ltd/promo/"><b>▶ 點擊觀看 1080p 高清有聲完整版</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">下載 MP4</a></sub>
+  <sub>🎬 上方為自動循環預覽 · <a href="https://yuliu.anywhere.ltd/promo/index.html"><b>▶ 點擊觀看 1080p 高清有聲完整版</b></a> · <a href="https://yuliu.anywhere.ltd/promo/yuliu-promo.mp4">下載 MP4</a></sub>
 </p>
 
 # 預流 · Yuliu
