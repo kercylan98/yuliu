@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildAiCopilotSystemPrompt,
+  buildLedgerAiContextSnapshot,
+  buildLifeTemplate,
+  D,
+  extractAiActionBundleFromText,
+  formatAiContextForPrompt,
+  previewAiActionBundle,
+} from '../index.js';
+
+describe('Local BYOK AI Ledger Bridge (Context Snapshot, Protocol Extraction & Dry-Run Simulation)', () => {
+  it('1. builds exact ground-truth AI context snapshot with privacy masking & all engine metrics', () => {
+    const built = buildLifeTemplate('cashflow_cliff', 'ai-test-1');
+    const snap = buildLedgerAiContextSnapshot(built.ledger, built.prePeriod, built.entries, {
+      maskSensitiveNotes: true,
+    });
+
+    expect(snap.identityCheckPassed).toBe(true);
+    expect(snap.ledgerName).toBe('个人现金流账本');
+    expect(snap.entries.length).toBeGreaterThan(3);
+    expect(D(snap.metrics.currentMonthlyIncome).gt(0)).toBe(true);
+    expect(D(snap.metrics.currentSurvivalFloor).gt(0)).toBe(true);
+
+    const promptText = formatAiContextForPrompt(snap);
+    expect(promptText).toContain('Yuliu Exact Engine Ground-Truth Snapshot');
+    expect(promptText).toContain('Complete Ledger Entries');
+
+    const sysPrompt = buildAiCopilotSystemPrompt({
+      mode: 'advisor',
+      lang: 'en-US',
+      todayIso: '2026-12-30',
+      snapshot: snap,
+    });
+    expect(sysPrompt).toContain('Always respond in clear, warm, objective English');
+    expect(sysPrompt).toContain('yuliu-actions');
+  });
+
+  it('2. extracts & dry-run simulates a multi-turn conversational create_ledger draft with strict identity check', () => {
+    const llmReply = `<think>User has 18000 cash, 12000 salary on day 5, 2600 rent, 2000 living, 1200 installment x 10m.</think>
+我已根据你的情况整理出首版现金流基准账本，你可以直接预览并一键创建：
+
+\`\`\`yuliu-actions
+{
+  "summary": "个人 3 年现金流基础账本",
+  "mode": "create_ledger",
+  "ledgerDraft": {
+    "name": "我的职场基准账本",
+    "startDate": "2026-12-30",
+    "birthDate": "1998-06-01",
+    "startingCash": "18000",
+    "paydayDay": 5,
+    "horizonMonths": 36,
+    "reserveAmount": "10000",
+    "prePeriodSpend": "800"
+  },
+  "actions": [
+    { "type": "add_entry", "kind": "income", "name": "税后月薪", "payload": { "subKind": "salary", "amount": "12000", "frequency": "monthly", "dayOfMonth": 5 } },
+    { "type": "add_entry", "kind": "recurring", "name": "房租", "payload": { "subKind": "rent", "amount": "2600", "frequency": "monthly", "dayOfMonth": 5 } },
+    { "type": "add_entry", "kind": "recurring", "name": "日常开销", "payload": { "subKind": "living", "amount": "2000", "frequency": "monthly", "dayOfMonth": 5 } },
+    { "type": "add_entry", "kind": "liability", "name": "数码分期", "payload": { "monthly": "1200", "remainingPeriods": 10, "startMonth": "2027-01", "dayOfMonth": 5 } },
+    { "type": "add_entry", "kind": "investment", "name": "结余定投", "payload": { "contributionMode": "surplus_pct", "surplusPct": "40", "frequency": "monthly", "returnRate": "6", "returnRatePeriod": "annual" } }
+  ]
+}
+\`\`\``;
+
+    const extracted = extractAiActionBundleFromText(llmReply);
+    expect(extracted.thinkingText).toContain('18000 cash');
+    expect(extracted.displayText).toContain('首版现金流基准账本');
+    expect(extracted.displayText).not.toContain('yuliu-actions');
+    expect(extracted.actionBundle).not.toBeNull();
+
+    const preview = previewAiActionBundle(extracted.actionBundle!, null, '2026-12-30');
+    expect(preview.mode).toBe('create_ledger');
+    expect(preview.identityPassed).toBe(true);
+    expect(preview.validCount).toBe(5);
+    expect(preview.afterMetrics.entryCount).toBe(5);
+    expect(D(preview.afterMetrics.finalNetWorth).gt('150000')).toBe(true);
+  });
+
+  it('3. dry-run simulates surgical mutate_ledger optimization batch with exact Before->After deltas & selective checkboxes', () => {
+    const built = buildLifeTemplate('cashflow_cliff', 'ai-test-mut');
+    const salaryEntry = built.entries.find((e) => e.kind === 'income')!;
+
+    const mutateBundle = {
+      summary: '新增稳健定投规划组 + 调高月薪测试 + 设置应急备用金',
+      mode: 'mutate_ledger' as const,
+      actions: [
+        { type: 'set_reserve' as const, amount: '12000' },
+        { type: 'create_plan_group' as const, id: 'grp_dca', name: '稳健定投组', color: 'violet' as const },
+        {
+          type: 'add_entry' as const,
+          kind: 'investment' as const,
+          name: '宽基定投',
+          groupId: 'grp_dca',
+          payload: { contributionMode: 'surplus_pct', surplusPct: '35', returnRate: '6', returnRatePeriod: 'annual' },
+        },
+        {
+          type: 'update_entry' as const,
+          entryId: salaryEntry.id,
+          payloadPatch: { amount: '20000' },
+        },
+      ],
+    };
+
+    const fullPreview = previewAiActionBundle(mutateBundle, built, '2026-12-30');
+    expect(fullPreview.identityPassed).toBe(true);
+    expect(fullPreview.validCount).toBe(4);
+    expect(fullPreview.deltas).not.toBeNull();
+    expect(D(fullPreview.deltas!.finalNetWorthDelta).gt(0)).toBe(true);
+    expect(fullPreview.nextLedger.planGroups?.some((g) => g.name === '稳健定投组')).toBe(true);
+
+    // Uncheck action #3 (salary raise) -> verify selective application changes result cleanly
+    const partialPreview = previewAiActionBundle(mutateBundle, built, '2026-12-30', new Set([0, 1, 2]));
+    expect(partialPreview.identityPassed).toBe(true);
+    expect(D(partialPreview.afterMetrics.finalNetWorth).lt(D(fullPreview.afterMetrics.finalNetWorth))).toBe(true);
+  });
+});

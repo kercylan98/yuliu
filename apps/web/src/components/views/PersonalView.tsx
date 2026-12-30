@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BookOpen,
+  Bot,
   Check,
   ChevronDown,
   Cloud,
@@ -78,6 +79,8 @@ interface PersonalViewProps {
   onOpenFeedback?: () => void;
   onOpenLoanTruthMirror?: () => void;
   onOpenSponsor?: () => void;
+  onOpenAiCopilot?: (tab?: 'advisor' | 'builder' | 'config') => void;
+  aiConfigured?: boolean;
   onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
@@ -117,6 +120,8 @@ export function PersonalView({
   onOpenFeedback,
   onOpenLoanTruthMirror,
   onOpenSponsor,
+  onOpenAiCopilot,
+  aiConfigured = false,
   onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
@@ -1378,6 +1383,37 @@ export function PersonalView({
                 />
               </div>
             </div>
+
+            {onOpenAiCopilot && (
+              <button
+                type="button"
+                onClick={() => onOpenAiCopilot('config')}
+                className="btn-press mt-2 flex w-full items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/75 px-3 py-2.5 text-left transition hover:bg-zinc-100/80 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:bg-zinc-800/70"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                    <Bot className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      本地 AI 财务副驾（自带密钥）
+                    </div>
+                    <div className="truncate text-[10px] text-zinc-400">
+                      仅存本机浏览器 · 不同步云端 · 支持对话建账与诊断优化
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    aiConfigured
+                      ? 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300'
+                      : 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                  }`}
+                >
+                  {aiConfigured ? '已就绪' : '去配置'}
+                </span>
+              </button>
+            )}
           </div>
         </section>
 

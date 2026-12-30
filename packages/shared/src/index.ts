@@ -13,3 +13,4 @@ export * from './ledgerInsights.js';
 export * from './wealthPlanner.js';
 export * from './advancedEngines.js';
 export * from './careerShield.js';
+export * from './aiBridge.js';

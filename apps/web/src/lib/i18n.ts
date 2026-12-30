@@ -4112,6 +4112,205 @@ const EXACT_PHRASES: Record<string, Quad> = {
     'Afdian 예류 크리에이터 페이지에서 위챗페이·알리페이로 일회성 또는 월간 후원을 하실 수 있습니다.',
   ],
   '前往爱发电主页支持': ['前往愛發電主頁支持', 'Open Afdian Page', 'Afdian ページを開く', 'Afdian 페이지 열기'],
+  // === Local BYOK AI Copilot ===
+  'AI 副驾': ['AI 副駕', 'AI Copilot', 'AI 副操縦士', 'AI 코파일럿'],
+  'AI 对话建账': ['AI 對話建帳', 'AI Chat Setup', 'AI 対話で作成', 'AI 대화로 생성'],
+  '本地 AI 财务副驾': ['本地 AI 財務副駕', 'Local AI Financial Copilot', 'ローカル AI 財務コパイロット', '로컬 AI 재무 코파일럿'],
+  '本地 AI 财务副驾（自带密钥）': ['本地 AI 財務副駕（自帶密鑰）', 'Local AI Copilot (BYOK)', 'ローカル AI 副操縦士 (BYOK)', '로컬 AI 코파일럿 (BYOK)'],
+  '本地 AI 财务副驾（自带密钥 · 仅存本机）': [
+    '本地 AI 財務副駕（自帶密鑰 · 僅存本機）',
+    'Local AI Copilot (BYOK · Stored Locally Only)',
+    'ローカル AI コパイロット（BYOK・端末保存のみ）',
+    '로컬 AI 코파일럿 (BYOK · 기기 로컬 전용)',
+  ],
+  '仅存本机浏览器 · 不同步云端 · 支持对话建账与诊断优化': [
+    '僅存本機瀏覽器 · 不同步雲端 · 支援對話建帳與診斷優化',
+    'Stored locally only · Never synced · Chat setup & ledger optimization',
+    '端末ローカル保存のみ・同期なし・対話作成と診断最適化に対応',
+    '브라우저 로컬 전용 · 클라우드 미동기화 · 대화형 생성 및 진단 최적화',
+  ],
+  '已就绪': ['已就緒', 'Ready', '準備完了', '준비됨'],
+  '去配置': ['去配置', 'Configure', '設定する', '설정'],
+  '自带密钥 · 仅存本机浏览器不同步 · 精准算力引擎直连驱动': [
+    '自帶密鑰 · 僅存本機瀏覽器不同步 · 精準算力引擎直連驅動',
+    'Bring Your Own Key · Local-only (never synced) · Powered by exact decimal.js math',
+    '自分のAPIキーで動作・端末保存のみ同期なし・高精度演算エンジン連動',
+    '내 API 키 직접 연결 · 로컬 전용 미동기화 · 정밀 연산 엔진 연동',
+  ],
+  '未配置本机密钥': ['未配置本機密鑰', 'No Local Key Yet', 'ローカルキー未設定', '로컬 키 미설정'],
+  '诊断与优化': ['診斷與優化', 'Diagnose & Optimize', '診断・最適化', '진단 및 최적화'],
+  '对话建账': ['對話建帳', 'Chat Builder', '対話で建帳', '대화형 가계부 생성'],
+  '本机模型配置': ['本機模型配置', 'Local Model Setup', 'ローカルモデル設定', '로컬 모델 설정'],
+  '隐私铁律：密钥与端点 100% 仅存本机浏览器': [
+    '隱私鐵律：密鑰與端點 100% 僅存本機瀏覽器',
+    'Privacy Guarantee: Your API key stays 100% local in this browser',
+    'プライバシー鉄則：APIキーは100%この端末のブラウザ内のみ保存',
+    '프라이버시 원칙: API 키와 엔드포인트는 100% 현재 브라우저에만 저장됩니다',
+  ],
+  '你的 API Key 单独隔离在当前设备的本地存储中，绝不上传至预流服务器，也绝不进入云同步、.yuliu 备份或分享码。请求由你的浏览器直连所选模型厂商。': [
+    '你的 API Key 單獨隔離在當前裝置的本地儲存中，絕不上傳至預流伺服器，也絕不進入雲同步、.yuliu 備份或分享碼。請求由你的瀏覽器直連所選模型廠商。',
+    'Your API key is isolated in local browser storage — never sent to Yuliu servers, never included in cloud sync, .yuliu backups, or share links. Requests go directly from your browser to your chosen LLM.',
+    'APIキーは端末内の専用ストレージに隔離され、予流サーバー送信・クラウド同期・バックアップ・共有リンクには一切含まれません。通信はブラウザから直接モデル提供元へ送られます。',
+    'API 키는 현재 기기 로컬 저장소에만 격리되며 예류 서버 업로드, 클라우드 동기화, .yuliu 백업 및 공유 코드에 절대 포함되지 않습니다.',
+  ],
+  '1. 选择模型服务预设（支持 OpenAI 兼容协议）': [
+    '1. 選擇模型服務預設（支援 OpenAI 相容協議）',
+    '1. Choose a Provider Preset (OpenAI-Compatible)',
+    '1. モデルプロバイダを選択（OpenAI 互換）',
+    '1. 모델 서비스 프리셋 선택 (OpenAI 호환)',
+  ],
+  '硅基流动': ['矽基流動', 'SiliconFlow', 'SiliconFlow', 'SiliconFlow'],
+  '通义千问': ['通義千問', 'Qwen (DashScope)', 'Qwen (通義千問)', 'Qwen (통의천문)'],
+  '智谱 GLM': ['智譜 GLM', 'Zhipu GLM', 'Zhipu GLM', 'Zhipu GLM'],
+  '本地 Ollama': ['本地 Ollama', 'Local Ollama', 'ローカル Ollama', '로컬 Ollama'],
+  '自定义兼容': ['自訂相容', 'Custom Compatible', 'カスタム互換', '사용자 지정'],
+  '性价比极高，支持浏览器直连': ['性價比極高，支援瀏覽器直連', 'Cost-effective with direct browser CORS support', '高コスパ・ブラウザ直接接続対応', '가성비 우수 · 브라우저 직접 연결 지원'],
+  '国内多模型聚合，免费额度友好': ['國內多模型聚合，免費額度友善', 'Multi-model hub with generous free tier', 'マルチモデル統合・無料枠あり', '멀티 모델 허브 · 무료 크레딧 지원'],
+  '阿里云 DashScope OpenAI 兼容接口': ['阿里雲 DashScope OpenAI 相容介面', 'Alibaba DashScope OpenAI-compatible endpoint', 'Alibaba DashScope OpenAI 互換 API', '알리바바 DashScope OpenAI 호환 API'],
+  'glm-4-flash 响应极快': ['glm-4-flash 回應極快', 'Fast responses on glm-4-flash', 'glm-4-flash は超高速応答', 'glm-4-flash 초고속 응답'],
+  '长上下文中文理解优秀': ['長上下文中文理解優秀', 'Strong long-context reasoning', '長文コンテキストに強い', '긴 컨텍스트 이해력 우수'],
+  '官方 OpenAI 接口': ['官方 OpenAI 介面', 'Official OpenAI API endpoint', '公式 OpenAI API', '공식 OpenAI API'],
+  '海外全模型统一入口': ['海外全模型統一入口', 'Unified gateway to global top models', '世界の主要モデルへ一括接続', '글로벌 주요 모델 통합 게이트웨이'],
+  '100% 离线零出网（需设置 OLLAMA_ORIGINS=*）': [
+    '100% 離線零出網（需設定 OLLAMA_ORIGINS=*）',
+    '100% offline on localhost (requires OLLAMA_ORIGINS=*)',
+    '完全オフライン動作（OLLAMA_ORIGINS=* の設定が必要）',
+    '100% 오프라인 로컬 실행 (OLLAMA_ORIGINS=* 설정 필요)',
+  ],
+  '任意 OpenAI /v1/chat/completions 兼容服务': [
+    '任意 OpenAI /v1/chat/completions 相容服務',
+    'Any OpenAI /v1/chat/completions compatible server',
+    '任意の OpenAI /v1/chat/completions 互換エンドポイント',
+    '모든 OpenAI /v1/chat/completions 호환 서버',
+  ],
+  '模型名称 (Model)': ['模型名稱 (Model)', 'Model Name', 'モデル名 (Model)', '모델 이름 (Model)'],
+  'API Key（仅存本机）': ['API Key（僅存本機）', 'API Key (Local Only)', 'API Key（端末のみ保存）', 'API Key (로컬 전용)'],
+  '本地 Ollama 可留空': ['本地 Ollama 可留空', 'Optional for local Ollama', 'ローカル Ollama は空欄可', '로컬 Ollama는 비워도 됨'],
+  '发送给模型前自动隐藏机构名与账本标题': [
+    '發送給模型前自動隱藏機構名與帳本標題',
+    'Mask ledger title & bank/institution names before sending',
+    '送信前に帳簿名・金融機関名を自動マスク',
+    '전송 전 장부 제목 및 금융기관명 자동 마스킹',
+  ],
+  '仅传输结构化数值与精准算力摘要，保护个人隐私': [
+    '僅傳輸結構化數值與精準算力摘要，保護個人隱私',
+    'Sends only structured amounts & exact engine summary for privacy',
+    '構造化数値と正確な演算要約のみを送信しプライバシーを保護',
+    '구조화된 수치와 정밀 연산 요약만 전송해 프라이버시를 보호합니다',
+  ],
+  '保存本机配置': ['儲存本機配置', 'Save Locally', 'ローカル保存', '로컬 저장'],
+  '已保存至本机': ['已儲存至本機', 'Saved Locally', '保存完了', '로컬 저장됨'],
+  '测试连通性': ['測試連通性', 'Test Connection', '接続テスト', '연결 테스트'],
+  '测试中...': ['測試中...', 'Testing...', 'テスト中...', '테스트 중...'],
+  '清除本机密钥': ['清除本機密鑰', 'Clear Local Key', 'キーを削除', '로컬 키 삭제'],
+  '开始 AI 账本诊断与优化 →': ['開始 AI 帳本診斷與優化 →', 'Start AI Diagnosis & Optimization →', 'AI 帳簿診断・最適化へ →', 'AI 장부 진단 및 최적화 시작 →'],
+  '开始 AI 对话式建账 →': ['開始 AI 對話式建帳 →', 'Start AI Chat Ledger Builder →', 'AI 対話式建帳を始める →', 'AI 대화형 가계부 만들기 →'],
+  '查看摘要': ['檢視摘要', 'Inspect Summary', '要約を表示', '요약 보기'],
+  '先配置你自己的大模型 API Key': ['先配置你自己的大模型 API Key', 'Configure Your Own LLM API Key First', 'まずご自身の LLM API キーを設定してください', '먼저 본인의 LLM API 키를 설정해 주세요'],
+  '支持 DeepSeek / 硅基流动 / 通义千问 / 智谱 / OpenAI / 本地 Ollama 等全部 OpenAI 兼容模型。密钥仅存本机，绝不上传预流服务器。': [
+    '支援 DeepSeek / 矽基流動 / 通義千問 / 智譜 / OpenAI / 本地 Ollama 等全部 OpenAI 相容模型。密鑰僅存本機，絕不上傳預流伺服器。',
+    'Works with DeepSeek, OpenAI, OpenRouter, Qwen, GLM, SiliconFlow, local Ollama, and any OpenAI-compatible API. Your key stays strictly in your browser.',
+    'DeepSeek / OpenAI / OpenRouter / Qwen / ローカル Ollama など全 OpenAI 互換モデル対応。キーは端末内のみ保存されます。',
+    'DeepSeek, OpenAI, OpenRouter, Qwen, 로컬 Ollama 등 모든 OpenAI 호환 모델을 지원하며 키는 브라우저에만 보관됩니다.',
+  ],
+  '立即配置本机模型 →': ['立即配置本機模型 →', 'Configure Local Model →', '今すぐモデルを設定 →', '지금 로컬 모델 설정 →'],
+  'AI 账本诊断与优化军师已就绪': ['AI 帳本診斷與優化軍師已就緒', 'AI Ledger Advisor & Optimizer Ready', 'AI 帳簿診断・最適化アドバイザー準備完了', 'AI 장부 진단·최적화 어드바이저 준비 완료'],
+  'AI 多轮对话式建账采访师已就绪': ['AI 多輪對話式建帳採訪師已就緒', 'AI Conversational Ledger Builder Ready', 'AI 対話式建帳インタビュー準備完了', 'AI 대화형 가계부 생성 도우미 준비 완료'],
+  '所有数字已由本地精确引擎核算完毕。你可以直接追问分析，也可以让我直接帮你增改条目、建规划组或设提前结清——每套方案都会先跑本地精准预演，确认后再一键写入。': [
+    '所有數字已由本地精確引擎核算完畢。你可以直接追問分析，也可以讓我直接幫你增改項目、建規劃組或設提前結清——每套方案都會先跑本地精準預演，確認後再一鍵寫入。',
+    'All numbers are pre-verified by the local decimal.js engine. Ask deep questions or request ledger edits, Plan Groups, or early payoffs — every proposal runs an exact Before→After dry-run before you apply.',
+    '全数値はローカル高精度エンジンで検証済みです。分析質問はもちろん、項目追加・修正や繰上完済の提案も事前にシミュレーション確認してワンクリック反映できます。',
+    '모든 수치는 로컬 정밀 엔진으로 사전 계산되었습니다. 진단 질문은 물론 항목 추가·수정·조기상환 제안까지 사전 시뮬레이션 검증 후 원클릭으로 반영할 수 있습니다.',
+  ],
+  '不需要填复杂表单，聊 3 分钟告诉我你的现金、工资、房租开销和分期情况，我会在本地跑完会计恒等式校验后，为你一键生成可继续微调的专属账本。': [
+    '不需要填複雜表單，聊 3 分鐘告訴我你的現金、工資、房租開銷和分期情況，我會在本地跑完會計恆等式校驗後，為你一鍵產生可繼續微調的專屬帳本。',
+    'Skip complex forms: chat for 3 minutes about your cash, income, rent, and installments, and I will verify everything locally and generate a ready-to-use ledger.',
+    '複雑なフォーム入力は不要。現金・収入・家賃・分割払いを3分ほど対話で伝えるだけで、恒等式検証済みの専用帳簿をワンクリック生成します。',
+    '복잡한 입력 없이 현금·급여·월세·할부를 3분간 대화로 알려주시면 로컬 항등식 검증을 거쳐 바로 쓸 수 있는 가계부를 원클릭 생성해 드립니다.',
+  ],
+  '快捷开场提问：': ['快捷開場提問：', 'Quick starter prompts:', 'クイック質問：', '빠른 시작 질문:'],
+  '帮我做一次全面财务体检：指出最危险的时间点、斩杀线隐患和前 3 个最高杠杆优化动作': [
+    '幫我做一次全面財務體檢：指出最危險的時間點、斬殺線隱患和前 3 個最高槓桿優化動作',
+    'Run a full financial checkup: pinpoint my tightest cash date, survival-floor risks, and top 3 highest-leverage optimizations.',
+    '総合診断をして：最も資金が厳しい日付、生活防衛ラインのリスク、最も効果の高い改善策トップ3を教えて。',
+    '종합 재무 진단을 해줘: 가장 위험한 시점, 생존선 리스크, 가장 효과적인 상위 3가지 개선안을 알려줘.',
+  ],
+  '结合我的高息负债路线图，对比「优先提前结清高息债」和「先攒够应急备用金」哪种更划算？并直接给出可落地动作': [
+    '結合我的高息負債路線圖，對比「優先提前結清高息債」和「先攢夠應急備用金」哪種更划算？並直接給出可落地動作',
+    'Compare paying off high-APR debt early vs building my emergency reserve first based on my debt roadmap, and propose concrete actions.',
+    '高金利ローンの繰上完済と緊急予備費の確保、どちらを優先すべきか比較し、具体的な適用案を作って。',
+    '고금리 부채 조기 상환과 비상금 확보 중 무엇이 유리한지 비교하고 바로 적용할 수 있는 방안을 제안해 줘.',
+  ],
+  '结合我的保命最低月薪红线与裁员/降薪测算，如果突然降薪 30% 或被裁，我该怎么调整账本提前布防？': [
+    '結合我的保命最低月薪紅線與裁員/降薪測算，如果突然降薪 30% 或被裁，我該怎麼調整帳本提前布防？',
+    'Based on my survival salary floor and shock runway, how should I fortify my ledger against a sudden 30% pay cut or layoff?',
+    '生活防衛月収と衝撃試算をもとに、突然の30%減給やリストラに備える帳簿調整案を提案して。',
+    '생존 최소 월급선과 충격 시뮬레이션을 바탕으로 갑작스러운 30% 감봉·퇴사에 대비할 조정안을 제안해 줘.',
+  ],
+  '帮我新建一个「稳健结余定投」规划组，把每月结余的 35% 拿去做年化 6% 定投，并验证会不会踩破资金底线': [
+    '幫我新建一個「穩健結餘定投」規劃組，把每月結餘的 35% 拿去做年化 6% 定投，並驗證會不會踩破資金底線',
+    'Create a "Steady Surplus DCA" Plan Group investing 35% of monthly surplus at 6% annual return, and verify it stays safely above my cash floor.',
+    '毎月の余剰資金の35%を年利6%で積立するプラン・グループを作成し、資金ショートしないか検証して。',
+    '매월 잉여금의 35%를 연 6%로 적립 투자하는 플랜 그룹을 만들고 자금 바닥을 뚫지 않는지 검증해 줘.',
+  ],
+  '我是上班族，请分轮问我几个简单问题，3 分钟帮我建立我的现金流基准账本': [
+    '我是上班族，請分輪問我幾個簡單問題，3 分鐘幫我建立我的現金流基準帳本',
+    'I am a salaried worker — ask me a few quick questions to build my baseline cashflow ledger in 3 minutes.',
+    '会社員です。いくつか質問して3分で基本キャッシュフロー帳簿を作って。',
+    '직장인입니다. 몇 가지 간단한 질문으로 3분 만에 기본 현금흐름 가계부를 만들어 줘.',
+  ],
+  '我有房租、日常开销和几笔消费分期，帮我一步步录成账本并算出最紧日和上岸时间': [
+    '我有房租、日常開銷和幾筆消費分期，幫我一步步錄成帳本並算出最緊日和上岸時間',
+    'I have rent, living expenses, and a few installments — guide me to build a ledger and find my tightest date and debt-free timeline.',
+    '家賃・生活費・いくつかの分割払いがあります。対話で帳簿を作って最短完済日を算出して。',
+    '월세·생활비·할부가 몇 건 있는데 대화로 가계부를 만들고 가장 빠듯한 날과 완납 시점을 계산해 줘.',
+  ],
+  '请引导我建立一个双薪家庭含房贷与育儿储备的长期账本': [
+    '請引導我建立一個雙薪家庭含房貸與育兒儲備的長期帳本',
+    'Guide me to build a long-term dual-income family ledger with a mortgage and childcare savings.',
+    '共働き世帯向けの住宅ローン・育児資金を含む長期帳簿を対話で作って。',
+    '맞벌이 가구의 주택담보대출과 육아 자금이 포함된 장기 가계부 생성을 안내해 줘.',
+  ],
+  '我担心裁员或想换赛道，请引导我建立一个含 N+1 赔偿与支出压缩的过渡求职跑道账本': [
+    '我擔心裁員或想換賽道，請引導我建立一個含 N+1 賠償與支出壓縮的過渡求職跑道帳本',
+    'Help me build a layoff / career-pivot transition runway ledger with severance and lean spending.',
+    'リストラや転職に備え、退職金と支出圧縮を含む過渡期ランウェイ帳簿を作って。',
+    '퇴사·이직을 대비해 퇴직금과 지출 압축이 반영된 과도기 런웨이 가계부를 만들어 줘.',
+  ],
+  '思考过程（点击展开）': ['思考過程（點擊展開）', 'Reasoning Trace (Expand)', '思考プロセス（クリックで展開）', '추론 과정 (클릭하여 펼치기)'],
+  '正在结合账本精确数据推演思考...': ['正在結合帳本精確數據推演思考...', 'Analyzing exact ledger data...', '正確な帳簿データをもとに分析中...', '정확한 장부 데이터를 바탕으로 분석 중...'],
+  'AI 建账草稿 · 本地精准预演': ['AI 建帳草稿 · 本地精準預演', 'AI Ledger Draft · Local Dry-Run', 'AI 建帳ドラフト・ローカル検証済', 'AI 가계부 초안 · 로컬 정밀 검증'],
+  'AI 优化方案 · 本地精准预演': ['AI 優化方案 · 本地精準預演', 'AI Optimization Plan · Local Dry-Run', 'AI 最適化プラン・ローカル検証済', 'AI 최적화 방안 · 로컬 정밀 검증'],
+  '恒等式 100% 核平': ['恆等式 100% 核平', 'Identity 100% Verified', '恒等式 100% 整合', '항등식 100% 일치'],
+  '需核对': ['需核對', 'Check Needed', '要確認', '확인 필요'],
+  '起算现金 / 周期': ['起算現金 / 週期', 'Start Cash / Horizon', '開始残高 / 期間', '시작 현금 / 기간'],
+  '最紧日可花缓冲': ['最緊日可花緩衝', 'Tightest Buffer', '最逼迫日余力', '최저 가용 버퍼'],
+  '预估最低可花': ['預估最低可花', 'Est. Min Buffer', '予想最低余力', '예상 최저 가용액'],
+  '资金链状态': ['資金鏈狀態', 'Solvency Status', '資金繰り状態', '자금 흐름 상태'],
+  '已写入账本': ['已寫入帳本', 'Applied to Ledger', '帳簿に適用済', '장부에 적용됨'],
+  '一键创建为新账本': ['一鍵建立為新帳本', 'Create as New Ledger', '新規帳簿として作成', '새 가계부로 생성'],
+  '清空当前对话': ['清空當前對話', 'Clear Chat', '会話をクリア', '대화 초기화'],
+  '追问诊断，或直接说「把房租改成 2800，再加一笔月定投 1500」...': [
+    '追問診斷，或直接說「把房租改成 2800，再加一筆月定投 1500」...',
+    'Ask a follow-up, or say "Change rent to 2800 and add 1500/mo DCA"...',
+    '質問するか、「家賃を2800に変更し、毎月1500の積立を追加して」と入力...',
+    '추가 질문하거나 "월세를 2800으로 바꾸고 월 1500 적립 투자 추가해 줘"라고 입력...',
+  ],
+  '告诉我你的手头现金、月薪、房租或分期，随时开始建账...': [
+    '告訴我你的手頭現金、月薪、房租或分期，隨時開始建帳...',
+    'Tell me your cash, monthly pay, rent, or installments to begin...',
+    '手元現金・月収・家賃・分割払いなどを教えてスタート...',
+    '보유 현금, 월급, 월세, 할부 내역을 알려주시면 시작합니다...',
+  ],
+  '请先在上方「本机模型配置」填写你自己的 API Key': [
+    '請先在上方「本機模型配置」填寫你自己的 API Key',
+    'Enter your own API Key under "Local Model Setup" above first',
+    'まず上の「ローカルモデル設定」で API キーを入力してください',
+    '먼저 위 "로컬 모델 설정"에서 본인의 API 키를 입력해 주세요',
+  ],
+  '停止': ['停止', 'Stop', '停止', '중지'],
+  '发送': ['發送', 'Send', '送信', '전송'],
+  '已应用 AI 优化方案（支持撤销）': ['已應用 AI 優化方案（支援撤銷）', 'AI optimization applied (Undo supported)', 'AI 最適化案を適用しました（元に戻せます）', 'AI 최적화 방안 적용됨 (실행 취소 가능)'],
   '赞赏': ['讚賞', 'Sponsor', '応援', '후원'],
   '打赏支持': ['打賞支持', 'Sponsor', '開発を応援', '후원하기'],
   '微信赞赏': ['微信讚賞', 'WeChat Pay', 'WeChat Pay', '위챗페이'],
@@ -8672,6 +8871,50 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `Show all ${n} snapshots`,
       `全 ${n} 件の履歴を表示`,
       `전체 ${n}개 수정 기록 보기`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^一键应用\s*\((\d+)\s*项\)$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `一鍵應用 (${n} 項)`,
+      `Apply (${n} items)`,
+      `一括適用 (${n}件)`,
+      `원클릭 적용 (${n}건)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^共\s*(\d+)\s*条账本明细$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `共 ${n} 條帳本明細`,
+      `${n} ledger entries`,
+      `計 ${n} 件の明細`,
+      `총 ${n}개 항목`,
+    ];
+    return out[idx];
+  }
+  if (
+    (m = trimmed.match(
+      /^已同步精确算力：(\d+)\s*条明细\s*·\s*最低可花\s*([^·]+?)\s*·\s*保命月薪\s*(.+)$/,
+    ))
+  ) {
+    const [, n, minB, floor] = m;
+    const out: Quad = [
+      `已同步精確算力：${n} 條明細 · 最低可花 ${minB} · 保命月薪 ${floor}`,
+      `Synced exact math: ${n} entries · Min buffer ${minB} · Survival floor ${floor}`,
+      `高精度演算同期済：${n}件・最低余力 ${minB}・生活防衛月収 ${floor}`,
+      `정밀 연산 동기화됨: ${n}개 항목 · 최저 버퍼 ${minB} · 생존 월급선 ${floor}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^AI 已为你创建新账本「(.+)」$/))) {
+    const [, name] = m;
+    const out: Quad = [
+      `AI 已為你建立新帳本「${name}」`,
+      `AI created new ledger "${name}"`,
+      `AI が新しい帳簿「${name}」を作成しました`,
+      `AI가 새 가계부 "${name}"을(를) 생성했습니다`,
     ];
     return out[idx];
   }

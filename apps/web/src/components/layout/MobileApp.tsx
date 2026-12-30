@@ -3,6 +3,7 @@ import {
   Activity,
   Banknote,
   BookOpen,
+  Bot,
   Briefcase,
   CalendarDays,
   ChevronRight,
@@ -152,6 +153,8 @@ interface MobileAppProps {
   onOpenFeedback?: () => void;
   onOpenLoanTruthMirror?: () => void;
   onOpenSponsor?: () => void;
+  onOpenAiCopilot?: (tab?: 'advisor' | 'builder' | 'config') => void;
+  aiConfigured?: boolean;
   onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
@@ -337,6 +340,8 @@ export function MobileApp({
   onOpenFeedback,
   onOpenLoanTruthMirror,
   onOpenSponsor,
+  onOpenAiCopilot,
+  aiConfigured = false,
   onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
@@ -922,6 +927,20 @@ export function MobileApp({
           ) : (
             !isPreviewMode && (
               <div className="flex shrink-0 items-center gap-1.5">
+                {onOpenAiCopilot && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenAiCopilot()}
+                    title="本地 AI 财务副驾"
+                    aria-label="本地 AI 财务副驾"
+                    className="btn-icon relative inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-violet-200/90 bg-violet-50/75 text-violet-700 hover:bg-violet-100/80 dark:border-violet-500/30 dark:bg-violet-500/12 dark:text-violet-300"
+                  >
+                    <Bot className="h-4 w-4" />
+                    {aiConfigured && (
+                      <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-teal-500" />
+                    )}
+                  </button>
+                )}
                 {onOpenFeedback && (
                   <button
                     type="button"
@@ -2806,6 +2825,8 @@ export function MobileApp({
             onOpenFeedback={onOpenFeedback}
             onOpenLoanTruthMirror={onOpenLoanTruthMirror}
             onOpenSponsor={onOpenSponsor}
+            onOpenAiCopilot={onOpenAiCopilot}
+            aiConfigured={aiConfigured}
             onCloudSyncToast={onCloudSyncToast}
             onMarkBackedUp={onMarkBackedUp}
             onPreviewBundle={onPreviewBundle}

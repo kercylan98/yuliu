@@ -8,6 +8,7 @@ import {
   runEntrySensitivityAnalysis,
   runSensitivityAnalysis,
   toExactStr,
+  type AiActionPreviewResult,
   type CheckInRecord,
   type DecisionVerdict,
   type EarlySettlementQuote,
@@ -374,6 +375,76 @@ export function useLedgerWorkspace() {
       return ledger;
     },
     [persist],
+  );
+
+  const applyAiCopilotPreview = useCallback(
+    (preview: AiActionPreviewResult) => {
+      const now = new Date().toISOString();
+      if (preview.mode === 'create_ledger' || !activeLedgerId) {
+        const id = genId('ledger');
+        const ledger: Ledger = {
+          ...preview.nextLedger,
+          id,
+          createdAt: now,
+          updatedAt: now,
+        };
+        const prePeriod: PrePeriod = {
+          ...preview.nextPrePeriod,
+          id: `${id}-pre`,
+          ledgerId: id,
+          updatedAt: now,
+        };
+        const entries: Entry[] = preview.nextEntries.map((e, idx) => ({
+          ...e,
+          id: e.kind === 'reserve' ? `${id}-reserve` : `${id}-ai-${idx + 1}`,
+          ledgerId: id,
+          createdAt: now,
+          updatedAt: now,
+        }));
+        const created: StoredLedgerData = {
+          ledger,
+          prePeriod,
+          entries,
+          scenarios: [],
+          history: [],
+          checkIns: [],
+        };
+        const runPreview = computeLocalWorkspaceRun(created, null, `AI 对话建账：${ledger.name}`);
+        created.history = appendHistory(created, runPreview.runData.run);
+        lastRunRef.current = null;
+        lastTriggerNoteRef.current = `AI 对话建账：${ledger.name}`;
+        setActiveScenarioId(null);
+        persist((prev) => ({
+          ...prev,
+          version: 2,
+          activeLedgerId: ledger.id,
+          lastMutatedAt: now,
+          ledgers: { ...prev.ledgers, [ledger.id]: created },
+        }));
+        return { mode: 'create_ledger' as const, ledgerName: ledger.name };
+      }
+
+      mutateActive(`AI 副驾应用方案：${preview.summary}`, (cur) => ({
+        ...cur,
+        ledger: {
+          ...preview.nextLedger,
+          id: cur.ledger.id,
+          updatedAt: now,
+        },
+        prePeriod: {
+          ...preview.nextPrePeriod,
+          id: cur.prePeriod.id,
+          ledgerId: cur.ledger.id,
+          updatedAt: now,
+        },
+        entries: preview.nextEntries.map((e) => ({
+          ...e,
+          ledgerId: cur.ledger.id,
+        })),
+      }));
+      return { mode: 'mutate_ledger' as const, ledgerName: preview.nextLedger.name };
+    },
+    [activeLedgerId, mutateActive, persist],
   );
 
   const importBundle = useCallback(
@@ -1530,6 +1601,7 @@ export function useLedgerWorkspace() {
     recalcTick,
     createLedger,
     createLedgerFromQuiz,
+    applyAiCopilotPreview,
     loadDemoLedger,
     loadTemplateLedger,
     canUndo: activeUndoList.length > 0,

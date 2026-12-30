@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Bot,
   Briefcase,
   ChevronDown,
   ChevronRight,
@@ -43,6 +44,7 @@ interface OnboardingEmptyViewProps {
   onOpenFateQuiz?: () => void;
   onOpenRetirement?: () => void;
   onOpenLoanTruthMirror?: () => void;
+  onOpenAiCopilot?: (tab?: 'advisor' | 'builder' | 'config') => void;
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
   onOpenFeedback?: () => void;
@@ -73,6 +75,7 @@ export function OnboardingEmptyView({
   onOpenFateQuiz,
   onOpenRetirement,
   onOpenLoanTruthMirror,
+  onOpenAiCopilot,
   onOpenAuth,
   onOpenLegal,
   onOpenFeedback,
@@ -590,10 +593,20 @@ export function OnboardingEmptyView({
             </div>
 
             {/* 3. Quiet Inline Utility Row (No giant competing banners!) */}
-            {(onOpenFateQuiz || onOpenRetirement || onOpenLoanTruthMirror) && (
+            {(onOpenFateQuiz || onOpenRetirement || onOpenLoanTruthMirror || onOpenAiCopilot) && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/70 bg-zinc-50/60 px-4 py-2.5 text-xs dark:border-zinc-800/80 dark:bg-zinc-900/40">
                 <span className="text-zinc-500 dark:text-zinc-400">先不建账，免费公用工具：</span>
                 <div className="flex flex-wrap items-center gap-3">
+                  {onOpenAiCopilot && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAiCopilot('builder')}
+                      className="inline-flex items-center gap-1 font-semibold text-violet-700 transition hover:text-violet-800 dark:text-violet-300 dark:hover:text-violet-200"
+                    >
+                      <Bot className="h-3.5 w-3.5" />
+                      <span>AI 对话建账</span>
+                    </button>
+                  )}
                   {onOpenLoanTruthMirror && (
                     <button
                       type="button"

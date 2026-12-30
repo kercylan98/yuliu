@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
+  Bot,
   Cloud,
   CloudOff,
   Coffee,
@@ -26,6 +27,7 @@ import {
   evaluateAllPlanGroupsImpact,
   runEntrySensitivityAnalysis,
   runSensitivityAnalysis,
+  type AiActionPreviewResult,
   type DailyExpenseItem,
   type Entry,
   type EntryKind,
@@ -38,6 +40,7 @@ import {
 import { useCloudAuth } from './hooks/useCloudAuth.js';
 import { useLedgerWorkspace } from './hooks/useLedgerWorkspace.js';
 import { useMediaQuery } from './hooks/useMediaQuery.js';
+import { isLocalAiConfigured, loadLocalAiConfig } from './lib/aiClient.js';
 import { type CloudSyncSummary } from './lib/cloudSync.js';
 import { downloadMonthlyCsv, type ShareableLedgerBundle } from './lib/compress.js';
 import { fmtMoney, resolveDefaultCalendarDate } from './lib/format.js';
@@ -155,6 +158,11 @@ const SponsorModal = lazy(() =>
     default: m.SponsorModal,
   })),
 );
+const AiCopilotModal = lazy(() =>
+  import('./components/modals/AiCopilotModal.js').then((m) => ({
+    default: m.AiCopilotModal,
+  })),
+);
 const AdminDashboard = lazy(() =>
   import('./components/admin/AdminDashboard.js').then((m) => ({
     default: m.AdminDashboard,
@@ -238,6 +246,12 @@ function YuliuWorkspaceApp() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showLoanTruthMirror, setShowLoanTruthMirror] = useState(false);
   const [showSponsorModal, setShowSponsorModal] = useState(false);
+  const [aiCopilotState, setAiCopilotState] = useState<{
+    tab?: 'advisor' | 'builder' | 'config';
+  } | null>(null);
+  const [aiConfigured, setAiConfigured] = useState<boolean>(() =>
+    isLocalAiConfigured(loadLocalAiConfig()),
+  );
 
   // Fire-and-forget anonymous PV telemetry once per page load (skips /admin automatically)
   useEffect(() => {
@@ -673,6 +687,7 @@ function YuliuWorkspaceApp() {
           onOpenFateQuiz={() => setFateQuizState({ mode: 'quiz' })}
           onOpenRetirement={() => setRetireModalState({})}
           onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
+          onOpenAiCopilot={(tab = 'builder') => setAiCopilotState({ tab })}
           onOpenAuth={(m = 'login') => setAuthModalMode(m)}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
           onOpenFeedback={() => setShowFeedbackModal(true)}
@@ -742,6 +757,22 @@ function YuliuWorkspaceApp() {
           )}
 
           {showSponsorModal && <SponsorModal onClose={() => setShowSponsorModal(false)} />}
+
+          {aiCopilotState && (
+            <AiCopilotModal
+              existingLedger={null}
+              initialTab={aiCopilotState.tab ?? 'builder'}
+              onApplyPreview={(preview: AiActionPreviewResult) => {
+                const res = ws.applyAiCopilotPreview(preview);
+                setAiCopilotState(null);
+                setDesktopTab('overview');
+                trackEvent('ledger_created', { source: 'ai_copilot' }, prefs.lang);
+                setUndoToast(`AI 已为你创建新账本「${res.ledgerName}」`);
+              }}
+              onConfigChanged={setAiConfigured}
+              onClose={() => setAiCopilotState(null)}
+            />
+          )}
 
           {fateQuizState && !fateQuizState.standalone && (
             <FateQuizModal
@@ -979,6 +1010,12 @@ function YuliuWorkspaceApp() {
           onOpenFeedback={isStrictReadOnly ? undefined : () => setShowFeedbackModal(true)}
           onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
           onOpenSponsor={isStrictReadOnly ? undefined : () => setShowSponsorModal(true)}
+          onOpenAiCopilot={
+            isStrictReadOnly || isPreviewMode
+              ? undefined
+              : (tab) => setAiCopilotState({ tab })
+          }
+          aiConfigured={aiConfigured}
           onCloudSyncToast={(msg) => setUndoToast(msg)}
           onMarkBackedUp={ws.markBackedUp}
           onPreviewBundle={handleEnterPreview}
@@ -1316,6 +1353,24 @@ function YuliuWorkspaceApp() {
 
         {showSponsorModal && <SponsorModal onClose={() => setShowSponsorModal(false)} />}
 
+        {aiCopilotState && (
+          <AiCopilotModal
+            existingLedger={isPreviewMode ? null : { ledger, prePeriod, entries }}
+            initialTab={aiCopilotState.tab}
+            onApplyPreview={(preview: AiActionPreviewResult) => {
+              const res = ws.applyAiCopilotPreview(preview);
+              if (res.mode === 'create_ledger') {
+                setAiCopilotState(null);
+                setUndoToast(`AI 已为你创建新账本「${res.ledgerName}」`);
+              } else {
+                setUndoToast('已应用 AI 优化方案（支持撤销）');
+              }
+            }}
+            onConfigChanged={setAiConfigured}
+            onClose={() => setAiCopilotState(null)}
+          />
+        )}
+
         {fateQuizState && !fateQuizState.standalone && (
           <FateQuizModal
             initialMode={fateQuizState.mode}
@@ -1432,6 +1487,21 @@ function YuliuWorkspaceApp() {
                 options={LANGUAGE_OPTIONS.map((l) => ({ value: l.id, label: l.native }))}
               />
             </div>
+
+            {!isStrictReadOnly && !isPreviewMode && (
+              <button
+                type="button"
+                onClick={() => setAiCopilotState({})}
+                title="本地 AI 财务副驾（自带密钥 · 仅存本机）"
+                className="btn-press relative inline-flex h-8 items-center gap-1 rounded-lg border border-violet-200/85 bg-violet-50/75 px-2.5 text-xs font-semibold text-violet-800 hover:bg-violet-100/80 dark:border-violet-500/30 dark:bg-violet-500/12 dark:text-violet-300 dark:hover:bg-violet-500/20"
+              >
+                <Bot className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" />
+                <span className="hidden sm:inline">AI 副驾</span>
+                {aiConfigured && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
+                )}
+              </button>
+            )}
 
             {!isStrictReadOnly && !isPreviewMode && (
               <button
@@ -1776,6 +1846,8 @@ function YuliuWorkspaceApp() {
                     onOpenFeedback={() => setShowFeedbackModal(true)}
                     onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
                     onOpenSponsor={() => setShowSponsorModal(true)}
+                    onOpenAiCopilot={(tab) => setAiCopilotState({ tab })}
+                    aiConfigured={aiConfigured}
                     onCloudSyncToast={(msg) => setUndoToast(msg)}
                     onMarkBackedUp={ws.markBackedUp}
                     onPreviewBundle={handleEnterPreview}
@@ -2137,6 +2209,24 @@ function YuliuWorkspaceApp() {
         )}
 
         {showSponsorModal && <SponsorModal onClose={() => setShowSponsorModal(false)} />}
+
+        {aiCopilotState && (
+          <AiCopilotModal
+            existingLedger={isPreviewMode ? null : { ledger, prePeriod, entries }}
+            initialTab={aiCopilotState.tab}
+            onApplyPreview={(preview: AiActionPreviewResult) => {
+              const res = ws.applyAiCopilotPreview(preview);
+              if (res.mode === 'create_ledger') {
+                setAiCopilotState(null);
+                setUndoToast(`AI 已为你创建新账本「${res.ledgerName}」`);
+              } else {
+                setUndoToast('已应用 AI 优化方案（支持撤销）');
+              }
+            }}
+            onConfigChanged={setAiConfigured}
+            onClose={() => setAiCopilotState(null)}
+          />
+        )}
 
         {fateQuizState && !fateQuizState.standalone && (
           <FateQuizModal
