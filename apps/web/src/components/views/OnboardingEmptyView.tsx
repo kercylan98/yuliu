@@ -454,6 +454,16 @@ export function OnboardingEmptyView({
                         </button>
                       </>
                     )}
+                    <span>·</span>
+                    <a
+                      href="https://ifdian.net/a/yuliuapp"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 transition hover:text-violet-600 dark:hover:text-violet-300"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>爱发电</span>
+                    </a>
                   </div>
                 )}
               </div>

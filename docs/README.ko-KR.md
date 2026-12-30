@@ -26,6 +26,9 @@
   <a href="../LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-14b8a6?style=for-the-badge" alt="MIT License" />
   </a>
+  <a href="https://ifdian.net/a/yuliuapp">
+    <img src="https://img.shields.io/badge/Afdian-yuliuapp-946ce6?style=for-the-badge&logo=lightning&logoColor=white" alt="Afdian" />
+  </a>
 </p>
 
 <p align="center">
@@ -77,9 +80,9 @@ pnpm --filter @yuliu/server start
 
 <div align="center">
 
-| PayPal (해외 지원) | 위챗페이 | 알리페이 |
+| PayPal / Afdian | 위챗페이 | 알리페이 |
 | :---: | :---: | :---: |
-| [![PayPal](https://img.shields.io/badge/PayPal-kercylan%40gmail.com-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/myaccount/transfer/homepage)<br/><br/>`kercylan@gmail.com` | <img src="../apps/web/public/sponsor/wechat.jpg" alt="WeChat Pay QR" width="200" /> | <img src="../apps/web/public/sponsor/alipay.jpg" alt="Alipay QR" width="200" /> |
+| [![PayPal](https://img.shields.io/badge/PayPal-kercylan%40gmail.com-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/myaccount/transfer/homepage)<br/><br/>[![Afdian](https://img.shields.io/badge/Afdian-ifdian.net/a/yuliuapp-946ce6?style=for-the-badge&logo=lightning&logoColor=white)](https://ifdian.net/a/yuliuapp)<br/><br/>`kercylan@gmail.com` | <img src="../apps/web/public/sponsor/wechat.jpg" alt="WeChat Pay QR" width="200" /> | <img src="../apps/web/public/sponsor/alipay.jpg" alt="Alipay QR" width="200" /> |
 
 </div>
 

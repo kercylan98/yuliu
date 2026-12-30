@@ -29,6 +29,9 @@
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-14b8a6?style=for-the-badge" alt="MIT License" />
   </a>
+  <a href="https://ifdian.net/a/yuliuapp">
+    <img src="https://img.shields.io/badge/爱发电-yuliuapp-946ce6?style=for-the-badge&logo=lightning&logoColor=white" alt="Afdian" />
+  </a>
 </p>
 
 <p align="center">
@@ -165,9 +168,9 @@ pnpm test
 
 <div align="center">
 
-| 微信赞赏 | 支付宝赞赏 | PayPal (国际) |
+| 微信赞赏 | 支付宝赞赏 | 爱发电 / PayPal |
 | :---: | :---: | :---: |
-| <img src="./apps/web/public/sponsor/wechat.jpg" alt="微信收款码" width="210" /> | <img src="./apps/web/public/sponsor/alipay.jpg" alt="支付宝收款码" width="210" /> | [![PayPal](https://img.shields.io/badge/PayPal-kercylan%40gmail.com-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/myaccount/transfer/homepage)<br/><br/>收款邮箱：`kercylan@gmail.com`<br/><sub>随心自愿，感谢支持</sub> |
+| <img src="./apps/web/public/sponsor/wechat.jpg" alt="微信收款码" width="200" /> | <img src="./apps/web/public/sponsor/alipay.jpg" alt="支付宝收款码" width="200" /> | [![爱发电](https://img.shields.io/badge/爱发电-ifdian.net/a/yuliuapp-946ce6?style=for-the-badge&logo=lightning&logoColor=white)](https://ifdian.net/a/yuliuapp)<br/><br/>[![PayPal](https://img.shields.io/badge/PayPal-kercylan%40gmail.com-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/myaccount/transfer/homepage)<br/><br/>PayPal：`kercylan@gmail.com`<br/><sub>随心自愿，感谢支持</sub> |
 
 </div>
 

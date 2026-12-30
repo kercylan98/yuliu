@@ -1425,7 +1425,7 @@ export function PersonalView({
                     请作者喝杯咖啡 · 打赏支持
                   </div>
                   <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                    支持微信 / 支付宝 / PayPal，随心自愿
+                    支持微信 / 支付宝 / 爱发电 / PayPal，随心自愿
                   </div>
                 </div>
               </div>

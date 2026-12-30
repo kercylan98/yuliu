@@ -20,10 +20,11 @@ interface SponsorModalProps {
   onClose: () => void;
 }
 
-type SponsorChannel = 'wechat' | 'alipay' | 'paypal';
+type SponsorChannel = 'wechat' | 'alipay' | 'afdian' | 'paypal';
 
 const PAYPAL_EMAIL = 'kercylan@gmail.com';
 const PAYPAL_SEND_URL = 'https://www.paypal.com/myaccount/transfer/homepage';
+const AFDIAN_URL = 'https://ifdian.net/a/yuliuapp';
 
 export function SponsorModal({ onClose }: SponsorModalProps) {
   const { prefs } = usePreferences();
@@ -32,13 +33,13 @@ export function SponsorModal({ onClose }: SponsorModalProps) {
 
   const isChineseLocale = prefs.lang === 'zh-CN' || prefs.lang === 'zh-TW';
   const [channel, setChannel] = useState<SponsorChannel>(isChineseLocale ? 'wechat' : 'paypal');
-  const [copiedPaypal, setCopiedPaypal] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<'paypal' | 'afdian' | null>(null);
 
-  const copyPaypalEmail = async () => {
+  const copyValue = async (val: string, key: 'paypal' | 'afdian') => {
     try {
-      await navigator.clipboard.writeText(PAYPAL_EMAIL);
-      setCopiedPaypal(true);
-      window.setTimeout(() => setCopiedPaypal(false), 2000);
+      await navigator.clipboard.writeText(val);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
       // Fallback ignored
     }
@@ -100,9 +101,10 @@ export function SponsorModal({ onClose }: SponsorModalProps) {
             value={channel}
             onChange={setChannel}
             items={[
-              { id: 'wechat', label: '微信赞赏' },
+              { id: 'wechat', label: '微信' },
               { id: 'alipay', label: '支付宝' },
-              { id: 'paypal', label: 'PayPal (国际)' },
+              { id: 'afdian', label: '爱发电' },
+              { id: 'paypal', label: 'PayPal' },
             ]}
           />
 
@@ -174,7 +176,63 @@ export function SponsorModal({ onClose }: SponsorModalProps) {
             </div>
           )}
 
-          {/* Channel 3: PayPal International */}
+          {/* Channel 3: Afdian (爱发电) */}
+          {channel === 'afdian' && (
+            <div className="animate-field-swap space-y-4 rounded-2xl border border-violet-200/80 bg-gradient-to-b from-violet-50/75 via-white to-white p-5 dark:border-violet-500/25 dark:from-violet-500/12 dark:via-zinc-900/70 dark:to-zinc-900/90">
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-violet-600/10 px-3 py-1 text-[11px] font-semibold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
+                  <Sparkles className="h-3 w-3" />
+                  <span>爱发电 · 创作者主页</span>
+                </div>
+                <span className="text-[11px] text-zinc-400">支持微信 / 支付宝</span>
+              </div>
+
+              <div className="rounded-xl border border-violet-200/75 bg-white/90 p-4 dark:border-violet-500/25 dark:bg-zinc-950/70">
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">爱发电主页网址</div>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    data-no-i18n
+                    className="min-w-0 truncate font-mono text-sm font-bold text-zinc-900 select-all dark:text-zinc-100"
+                  >
+                    {AFDIAN_URL}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void copyValue(AFDIAN_URL, 'afdian')}
+                    className="btn-press inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700"
+                  >
+                    {copiedKey === 'afdian' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>已复制链接</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>复制网址</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+                前往爱发电「预流」创作者主页，可自选单次或按月随心发电支持开源维护，全程支持微信与支付宝。
+              </p>
+
+              <a
+                href={AFDIAN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-press flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-violet-700"
+              >
+                <span>前往爱发电主页支持</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          )}
+
+          {/* Channel 4: PayPal International */}
           {channel === 'paypal' && (
             <div className="animate-field-swap space-y-4 rounded-2xl border border-indigo-200/80 bg-gradient-to-b from-indigo-50/70 via-white to-white p-5 dark:border-indigo-500/25 dark:from-indigo-500/12 dark:via-zinc-900/70 dark:to-zinc-900/90">
               <div className="flex items-center justify-between gap-2">
@@ -196,10 +254,10 @@ export function SponsorModal({ onClose }: SponsorModalProps) {
                   </div>
                   <button
                     type="button"
-                    onClick={() => void copyPaypalEmail()}
+                    onClick={() => void copyValue(PAYPAL_EMAIL, 'paypal')}
                     className="btn-press inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
                   >
-                    {copiedPaypal ? (
+                    {copiedKey === 'paypal' ? (
                       <>
                         <Check className="h-3.5 w-3.5" />
                         <span>已复制邮箱</span>
