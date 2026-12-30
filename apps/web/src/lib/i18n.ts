@@ -4042,6 +4042,95 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '不导流任何网贷': ['不導流任何網貸', 'Zero Loan Referrals', 'ローン勧誘一切なし', '대출 중개·광고 절대 없음'],
   '不卖理财焦虑课': ['不賣理財焦慮課', 'No Fear-Based Courses', '不安商法の講座なし', '불안 조장 유료 강의 없음'],
   '不贩卖情绪恐慌': ['不販賣情緒恐慌', 'Zero Panic Marketing', 'パニック煽りなし', '공포 마케팅 없음'],
+  // === Cohesive Profile View & Sponsor Modal ===
+  '快捷分享': ['快捷分享', 'Quick Share', 'クイック共有', '빠른 공유'],
+  '导出报表': ['匯出報表', 'Export Reports', 'レポート出力', '리포트 내보내기'],
+  '导入还原': ['匯入還原', 'Import & Restore', 'インポート・復元', '가져오기·복원'],
+  '账本默认存在你的设备本地。生成压缩分享链接或只读链接，可发给朋友/分析师查看或跨设备无损传输。': [
+    '帳本預設存在你的裝置本地。產生壓縮分享連結或唯讀連結，可發給朋友/分析師檢視或跨裝置無損傳輸。',
+    'Ledgers stay locally on your device by default. Create a compressed link or read-only snapshot to share or transfer seamlessly across devices.',
+    '帳簿はデフォルトで端末ローカルに保存されます。圧縮リンクや閲覧専用リンクを生成し、共有や端末間移行がロスレスで行えます。',
+    '장부는 기본적으로 기기 로컬에 저장됩니다. 압축 공유 링크나 읽기 전용 링크로 공유하거나 기기 간 무손실 전송할 수 있습니다.',
+  ],
+  '已复制链接': ['已複製連結', 'Link Copied', 'リンクをコピー済', '링크 복사됨'],
+  '已复制只读': ['已複製唯讀', 'Read-Only Copied', '閲覧専用をコピー済', '읽기 전용 복사됨'],
+  '已复制分享码': ['已複製分享碼', 'Code Copied', 'コードをコピー済', '코드 복사됨'],
+  '最近修改记录与本机存储': [
+    '最近修改記錄與本機儲存',
+    'Recent Snapshots & Local Storage',
+    '変更履歴とローカル保存',
+    '최근 수정 기록 및 로컬 저장소',
+  ],
+  '收起记录': ['收起記錄', 'Collapse History', '履歴を折りたたむ', '기록 접기'],
+  '预流四不做原则 · 支持与公益': [
+    '預流四不做原則 · 支持與公益',
+    'Yuliu Charter · Support & Tools',
+    '予流の4つの誓い・応援と無料ツール',
+    '예류 4가지 원칙 · 후원 및 무료 도구',
+  ],
+  '免费开源': ['免費開源', 'Free & Open Source', '無料・OSS', '무료 오픈소스'],
+  '请作者喝杯咖啡 · 打赏支持': [
+    '請作者喝杯咖啡 · 打賞支持',
+    'Buy the Creator a Coffee · Sponsor',
+    '開発者にコーヒーを奢る・応援',
+    '개발자에게 커피 한 잔 · 후원하기',
+  ],
+  '请作者喝杯咖啡 · 支持预流持续开源': [
+    '請作者喝杯咖啡 · 支持預流持續開源',
+    'Support Yuliu’s Open-Source Development',
+    '予流のオープンソース開発を応援する',
+    '예류의 오픈소스 개발을 응원해 주세요',
+  ],
+  '坚持四不做原则：不导流网贷 · 不卖理财课 · 不贩卖焦虑 · 免费透明': [
+    '堅持四不做原則：不導流網貸 · 不賣理財課 · 不販賣焦慮 · 免費透明',
+    'Zero loan ads · Zero paid courses · Zero fear-mongering · Free & transparent',
+    'ローン勧誘なし・高額商材なし・不安煽りなし・完全無料で透明',
+    '대출 광고 없음 · 유료 강의 없음 · 불안 조장 없음 · 무료 투명 공개',
+  ],
+  '支持微信 / 支付宝 / PayPal，随心自愿': [
+    '支援微信 / 支付寶 / PayPal，隨心自願',
+    'PayPal, WeChat Pay & Alipay — completely optional',
+    'PayPal・WeChat Pay・Alipay 対応（完全任意）',
+    'PayPal · 위챗페이 · 알리페이 지원 (완전 자발적)',
+  ],
+  '赞赏': ['讚賞', 'Sponsor', '応援', '후원'],
+  '打赏支持': ['打賞支持', 'Sponsor', '開発を応援', '후원하기'],
+  '微信赞赏': ['微信讚賞', 'WeChat Pay', 'WeChat Pay', '위챗페이'],
+  '支付宝': ['支付寶', 'Alipay', 'Alipay', '알리페이'],
+  'PayPal (国际)': ['PayPal (國際)', 'PayPal (Global)', 'PayPal (海外)', 'PayPal (해외)'],
+  '微信扫一扫 · 随心赞赏': ['微信掃一掃 · 隨心讚賞', 'Scan with WeChat Pay', 'WeChat でスキャンして応援', '위챗 스캔으로 자유 후원'],
+  '支付宝扫一扫 · 随心赞赏': ['支付寶掃一掃 · 隨心讚賞', 'Scan with Alipay', 'Alipay でスキャンして応援', '알리페이 스캔으로 자유 후원'],
+  '保存微信收款码': ['儲存微信收款碼', 'Save WeChat QR', 'WeChat QR を保存', '위챗 QR 저장'],
+  '保存支付宝收款码': ['儲存支付寶收款碼', 'Save Alipay QR', 'Alipay QR を保存', '알리페이 QR 저장'],
+  '手机端可长按图片或保存后，在微信扫一扫相册识别': [
+    '手機端可長按圖片或儲存後，在微信掃一掃相簿識別',
+    'On mobile, long-press or save the QR image, then scan it from your gallery in WeChat',
+    'スマホでは画像を長押しまたは保存し、WeChat のスキャンから読み取れます',
+    '모바일에서는 이미지를 길게 누르거나 저장한 뒤 위챗 스캔 앨범에서 인식하세요',
+  ],
+  '手机端可长按图片或保存后，在支付宝扫一扫相册识别': [
+    '手機端可長按圖片或儲存後，在支付寶掃一掃相簿識別',
+    'On mobile, long-press or save the QR image, then scan it from your gallery in Alipay',
+    'スマホでは画像を長押しまたは保存し、Alipay のスキャンから読み取れます',
+    '모바일에서는 이미지를 길게 누르거나 저장한 뒤 알리페이 스캔 앨범에서 인식하세요',
+  ],
+  'PayPal 国际赞赏通道': ['PayPal 國際讚賞通道', 'PayPal Global Sponsorship', 'PayPal グローバル応援', 'PayPal 글로벌 후원'],
+  'PayPal 收款邮箱': ['PayPal 收款信箱', 'PayPal Recipient Email', 'PayPal 宛先メールアドレス', 'PayPal 수취 이메일'],
+  '复制邮箱': ['複製信箱', 'Copy Email', 'メールをコピー', '이메일 복사'],
+  '已复制邮箱': ['已複製信箱', 'Email Copied', 'コピー済', '복사됨'],
+  '复制上方邮箱后，前往 PayPal 转账页面输入该邮箱即可随心赞助任意金额（一杯咖啡的心意就足够温暖）。': [
+    '複製上方信箱後，前往 PayPal 轉帳頁面輸入該信箱即可隨心贊助任意金額（一杯咖啡的心意就足夠溫暖）。',
+    'Copy the email above and paste it on PayPal Send Money to tip any amount you like — even a single coffee means the world.',
+    '上のメールアドレスをコピーして PayPal 送金ページに入力すると、任意の金額で応援いただけます。',
+    '위 이메일을 복사해 PayPal 송금 페이지에 입력하면 원하는 금액으로 자유롭게 후원하실 수 있습니다.',
+  ],
+  '打开 PayPal 转账页面': ['開啟 PayPal 轉帳頁面', 'Open PayPal Send Money', 'PayPal 送金ページを開く', 'PayPal 송금 페이지 열기'],
+  '您的每一份心意，都将直接用于服务器运维与开源版本迭代。打赏完全自愿，即便不打赏，预流的全部核心功能也永远免费开放。': [
+    '您的每一份心意，都將直接用於伺服器維運與開源版本迭代。打賞完全自願，即便不打賞，預流的全部核心功能也永遠免費開放。',
+    'Every contribution goes directly toward hosting costs and open-source development. Sponsoring is 100% optional — all core features of Yuliu remain free forever.',
+    'いただいたご支援はサーバー運用費とオープンソース開発に直接充てられます。応援は完全任意であり、予流のすべてのコア機能は今後も無料でご利用いただけます。',
+    '모든 후원금은 서버 운영과 오픈소스 기능 개발에 직접 사용됩니다. 후원은 100% 자발적이며, 예류의 모든 핵심 기능은 영원히 무료로 개방됩니다.',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -8555,6 +8644,16 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
   if ((m = trimmed.match(/^约现薪\s*(\d+)%$/))) {
     const [, pct] = m;
     const out: Quad = [`約現薪 ${pct}%`, `~${pct}% of pay`, `現月収の約${pct}%`, `현 월급의 약 ${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^展开全部\s*(\d+)\s*条修改记录$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `展開全部 ${n} 條修改記錄`,
+      `Show all ${n} snapshots`,
+      `全 ${n} 件の履歴を表示`,
+      `전체 ${n}개 수정 기록 보기`,
+    ];
     return out[idx];
   }
 

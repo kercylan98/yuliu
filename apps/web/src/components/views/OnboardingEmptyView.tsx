@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   Cloud,
+  Coffee,
   FileText,
   Home,
   Laptop,
@@ -45,6 +46,7 @@ interface OnboardingEmptyViewProps {
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
   onOpenFeedback?: () => void;
+  onOpenSponsor?: () => void;
   cloudUserEmail?: string | null;
 }
 
@@ -74,6 +76,7 @@ export function OnboardingEmptyView({
   onOpenAuth,
   onOpenLegal,
   onOpenFeedback,
+  onOpenSponsor,
   cloudUserEmail,
 }: OnboardingEmptyViewProps) {
   const { prefs, currencySymbol, tr } = usePreferences();
@@ -435,6 +438,19 @@ export function OnboardingEmptyView({
                         >
                           <MessageSquarePlus className="h-3 w-3" />
                           <span>意见反馈</span>
+                        </button>
+                      </>
+                    )}
+                    {onOpenSponsor && (
+                      <>
+                        <span>·</span>
+                        <button
+                          type="button"
+                          onClick={onOpenSponsor}
+                          className="inline-flex items-center gap-1 transition hover:text-amber-600 dark:hover:text-amber-300"
+                        >
+                          <Coffee className="h-3 w-3" />
+                          <span>打赏支持</span>
                         </button>
                       </>
                     )}

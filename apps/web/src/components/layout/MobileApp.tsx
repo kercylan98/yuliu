@@ -151,6 +151,7 @@ interface MobileAppProps {
   onOpenLegal?: (tab: LegalDocTab) => void;
   onOpenFeedback?: () => void;
   onOpenLoanTruthMirror?: () => void;
+  onOpenSponsor?: () => void;
   onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
@@ -335,6 +336,7 @@ export function MobileApp({
   onOpenLegal,
   onOpenFeedback,
   onOpenLoanTruthMirror,
+  onOpenSponsor,
   onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
@@ -2803,6 +2805,7 @@ export function MobileApp({
             onOpenLegal={onOpenLegal}
             onOpenFeedback={onOpenFeedback}
             onOpenLoanTruthMirror={onOpenLoanTruthMirror}
+            onOpenSponsor={onOpenSponsor}
             onCloudSyncToast={onCloudSyncToast}
             onMarkBackedUp={onMarkBackedUp}
             onPreviewBundle={onPreviewBundle}

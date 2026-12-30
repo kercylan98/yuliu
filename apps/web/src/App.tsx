@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Cloud,
   CloudOff,
+  Coffee,
   Eye,
   FileCode2,
   FileSpreadsheet,
@@ -149,6 +150,11 @@ const LoanTruthMirrorModal = lazy(() =>
     default: m.LoanTruthMirrorModal,
   })),
 );
+const SponsorModal = lazy(() =>
+  import('./components/modals/SponsorModal.js').then((m) => ({
+    default: m.SponsorModal,
+  })),
+);
 const AdminDashboard = lazy(() =>
   import('./components/admin/AdminDashboard.js').then((m) => ({
     default: m.AdminDashboard,
@@ -231,6 +237,7 @@ function YuliuWorkspaceApp() {
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showLoanTruthMirror, setShowLoanTruthMirror] = useState(false);
+  const [showSponsorModal, setShowSponsorModal] = useState(false);
 
   // Fire-and-forget anonymous PV telemetry once per page load (skips /admin automatically)
   useEffect(() => {
@@ -669,6 +676,7 @@ function YuliuWorkspaceApp() {
           onOpenAuth={(m = 'login') => setAuthModalMode(m)}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
           onOpenFeedback={() => setShowFeedbackModal(true)}
+          onOpenSponsor={() => setShowSponsorModal(true)}
           cloudUserEmail={cloudAuth.user?.email ?? null}
         />
 
@@ -732,6 +740,8 @@ function YuliuWorkspaceApp() {
           {showLoanTruthMirror && (
             <LoanTruthMirrorModal onClose={() => setShowLoanTruthMirror(false)} />
           )}
+
+          {showSponsorModal && <SponsorModal onClose={() => setShowSponsorModal(false)} />}
 
           {fateQuizState && !fateQuizState.standalone && (
             <FateQuizModal
@@ -968,6 +978,7 @@ function YuliuWorkspaceApp() {
           onOpenLegal={(tab) => setLegalModalTab(tab)}
           onOpenFeedback={isStrictReadOnly ? undefined : () => setShowFeedbackModal(true)}
           onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
+          onOpenSponsor={isStrictReadOnly ? undefined : () => setShowSponsorModal(true)}
           onCloudSyncToast={(msg) => setUndoToast(msg)}
           onMarkBackedUp={ws.markBackedUp}
           onPreviewBundle={handleEnterPreview}
@@ -1303,6 +1314,8 @@ function YuliuWorkspaceApp() {
           />
         )}
 
+        {showSponsorModal && <SponsorModal onClose={() => setShowSponsorModal(false)} />}
+
         {fateQuizState && !fateQuizState.standalone && (
           <FateQuizModal
             initialMode={fateQuizState.mode}
@@ -1419,6 +1432,18 @@ function YuliuWorkspaceApp() {
                 options={LANGUAGE_OPTIONS.map((l) => ({ value: l.id, label: l.native }))}
               />
             </div>
+
+            {!isStrictReadOnly && !isPreviewMode && (
+              <button
+                type="button"
+                onClick={() => setShowSponsorModal(true)}
+                title="请作者喝杯咖啡 · 打赏支持"
+                className="btn-press hidden h-8 items-center gap-1 rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-100/80 xl:inline-flex dark:border-amber-500/25 dark:bg-amber-500/12 dark:text-amber-300 dark:hover:bg-amber-500/20"
+              >
+                <Coffee className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />
+                <span>赞赏</span>
+              </button>
+            )}
 
             {!isStrictReadOnly && !isPreviewMode && (
               <button
@@ -1750,6 +1775,7 @@ function YuliuWorkspaceApp() {
                     onOpenLegal={(tab) => setLegalModalTab(tab)}
                     onOpenFeedback={() => setShowFeedbackModal(true)}
                     onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
+                    onOpenSponsor={() => setShowSponsorModal(true)}
                     onCloudSyncToast={(msg) => setUndoToast(msg)}
                     onMarkBackedUp={ws.markBackedUp}
                     onPreviewBundle={handleEnterPreview}
@@ -2109,6 +2135,8 @@ function YuliuWorkspaceApp() {
             onClose={() => setShowLoanTruthMirror(false)}
           />
         )}
+
+        {showSponsorModal && <SponsorModal onClose={() => setShowSponsorModal(false)} />}
 
         {fateQuizState && !fateQuizState.standalone && (
           <FateQuizModal

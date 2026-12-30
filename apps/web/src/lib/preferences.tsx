@@ -31,6 +31,138 @@ export interface UserPreferences {
 
 const PREFS_KEY = 'yuliu_prefs_v1';
 
+const VALID_LANGS: readonly LangMode[] = ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'ko-KR'];
+
+const EUROZONE_LANG_PREFIXES = new Set([
+  'de',
+  'fr',
+  'es',
+  'it',
+  'nl',
+  'pt',
+  'fi',
+  'el',
+  'sk',
+  'sl',
+  'et',
+  'lv',
+  'lt',
+]);
+
+const EUROZONE_TZ_CITIES = new Set([
+  'Amsterdam',
+  'Athens',
+  'Berlin',
+  'Bratislava',
+  'Brussels',
+  'Dublin',
+  'Helsinki',
+  'Lisbon',
+  'Ljubljana',
+  'Luxembourg',
+  'Madrid',
+  'Malta',
+  'Paris',
+  'Riga',
+  'Rome',
+  'Tallinn',
+  'Vienna',
+  'Vilnius',
+  'Zagreb',
+]);
+
+export function detectBrowserLocaleDefaults(input?: {
+  languages?: readonly string[];
+  timeZone?: string;
+  search?: string;
+}): { lang: LangMode; currency: CurrencyCode } {
+  const search =
+    input?.search ?? (typeof window !== 'undefined' ? window.location.search : '');
+  const urlLang = new URLSearchParams(search).get('lang') as LangMode | null;
+
+  const rawLangs: string[] = input?.languages
+    ? [...input.languages]
+    : typeof navigator !== 'undefined'
+      ? [
+          ...(Array.isArray(navigator.languages) ? navigator.languages : []),
+          ...(navigator.language ? [navigator.language] : []),
+        ]
+      : [];
+
+  let tz = input?.timeZone ?? '';
+  if (!tz) {
+    try {
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+    } catch {
+      tz = '';
+    }
+  }
+
+  const inferCurrencyFromEnv = (lang: LangMode, primaryTag: string): CurrencyCode => {
+    const tag = primaryTag.toLowerCase();
+    if (lang === 'zh-CN') return 'CNY';
+    if (lang === 'ja-JP') return 'JPY';
+    if (lang === 'ko-KR') return 'KRW';
+    if (lang === 'zh-TW') {
+      if (tag.includes('hk') || tag.includes('mo') || tz === 'Asia/Hong_Kong' || tz === 'Asia/Macau') {
+        return 'HKD';
+      }
+      return 'TWD';
+    }
+    // Global / English currency hints from locale tag or timezone
+    if (tag.endsWith('-hk') || tz === 'Asia/Hong_Kong') return 'HKD';
+    if (tag.endsWith('-tw') || tz === 'Asia/Taipei') return 'TWD';
+    if (tag.endsWith('-jp') || tz === 'Asia/Tokyo') return 'JPY';
+    if (tag.endsWith('-kr') || tz === 'Asia/Seoul') return 'KRW';
+    if (tag.endsWith('-cn') || tz === 'Asia/Shanghai') return 'CNY';
+    const prefix = tag.split('-')[0] ?? '';
+    const tzCity = tz.startsWith('Europe/') ? tz.slice('Europe/'.length) : '';
+    if (EUROZONE_LANG_PREFIXES.has(prefix) || EUROZONE_TZ_CITIES.has(tzCity)) {
+      return 'EUR';
+    }
+    return 'USD';
+  };
+
+  if (urlLang && VALID_LANGS.includes(urlLang)) {
+    return { lang: urlLang, currency: inferCurrencyFromEnv(urlLang, rawLangs[0] ?? '') };
+  }
+
+  for (const raw of rawLangs) {
+    const tag = raw.trim().toLowerCase().replace(/_/g, '-');
+    if (!tag) continue;
+    if (tag.startsWith('zh')) {
+      if (
+        tag.includes('hant') ||
+        tag.includes('-tw') ||
+        tag.includes('-hk') ||
+        tag.includes('-mo')
+      ) {
+        return { lang: 'zh-TW', currency: inferCurrencyFromEnv('zh-TW', tag) };
+      }
+      return { lang: 'zh-CN', currency: 'CNY' };
+    }
+    if (tag.startsWith('ja')) return { lang: 'ja-JP', currency: 'JPY' };
+    if (tag.startsWith('ko')) return { lang: 'ko-KR', currency: 'KRW' };
+    // Non-CJK browser language (e.g., en-US, en-GB, de-DE, fr-FR) -> English UI + local currency
+    return { lang: 'en-US', currency: inferCurrencyFromEnv('en-US', tag) };
+  }
+
+  // Fallback to IANA timezone if navigator.languages is unavailable
+  if (tz === 'Asia/Taipei') return { lang: 'zh-TW', currency: 'TWD' };
+  if (tz === 'Asia/Hong_Kong' || tz === 'Asia/Macau') return { lang: 'zh-TW', currency: 'HKD' };
+  if (tz === 'Asia/Tokyo') return { lang: 'ja-JP', currency: 'JPY' };
+  if (tz === 'Asia/Seoul') return { lang: 'ko-KR', currency: 'KRW' };
+  if (
+    tz === 'Asia/Shanghai' ||
+    tz === 'Asia/Chongqing' ||
+    tz === 'Asia/Harbin' ||
+    tz === 'Asia/Urumqi'
+  ) {
+    return { lang: 'zh-CN', currency: 'CNY' };
+  }
+  return { lang: 'en-US', currency: inferCurrencyFromEnv('en-US', '') };
+}
+
 const DEFAULT_PREFS: UserPreferences = {
   theme: 'system',
   lang: 'zh-CN',
@@ -43,12 +175,28 @@ const DEFAULT_PREFS: UserPreferences = {
 };
 
 function loadPrefs(): UserPreferences {
+  const detected = detectBrowserLocaleDefaults();
+  const urlLang =
+    typeof window !== 'undefined'
+      ? (new URLSearchParams(window.location.search).get('lang') as LangMode | null)
+      : null;
+  const hasValidUrlLang = Boolean(urlLang && VALID_LANGS.includes(urlLang));
+
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return DEFAULT_PREFS;
-    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<UserPreferences>) };
+    if (!raw) {
+      return { ...DEFAULT_PREFS, lang: detected.lang, currency: detected.currency };
+    }
+    const saved = JSON.parse(raw) as Partial<UserPreferences>;
+    return {
+      ...DEFAULT_PREFS,
+      lang: detected.lang,
+      currency: detected.currency,
+      ...saved,
+      ...(hasValidUrlLang && urlLang ? { lang: urlLang } : {}),
+    };
   } catch {
-    return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS, lang: detected.lang, currency: detected.currency };
   }
 }
 

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Cloud,
   CloudOff,
+  Coffee,
   Copy,
   Download,
   Eye,
@@ -15,6 +16,7 @@ import {
   Flame,
   Globe,
   HardDrive,
+  Heart,
   History,
   Link2,
   Loader2,
@@ -56,6 +58,7 @@ import {
   type LangMode,
   type ThemeMode,
 } from '../../lib/preferences.js';
+import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
 import { LedgerCompareModal } from '../modals/LedgerCompareModal.js';
 import type { LegalDocTab } from '../modals/LegalDocsModal.js';
@@ -74,6 +77,7 @@ interface PersonalViewProps {
   onOpenLegal?: (tab: LegalDocTab) => void;
   onOpenFeedback?: () => void;
   onOpenLoanTruthMirror?: () => void;
+  onOpenSponsor?: () => void;
   onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
@@ -112,6 +116,7 @@ export function PersonalView({
   onOpenLegal,
   onOpenFeedback,
   onOpenLoanTruthMirror,
+  onOpenSponsor,
   onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
@@ -155,6 +160,8 @@ export function PersonalView({
   const [confirmClear, setConfirmClear] = useState(false);
   const [showCompare, setShowCompare] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [dataTab, setDataTab] = useState<'share' | 'export' | 'import'>('share');
+  const [showAllRuns, setShowAllRuns] = useState(false);
   const [showAccountManage, setShowAccountManage] = useState(false);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [curPwd, setCurPwd] = useState('');
@@ -270,9 +277,9 @@ export function PersonalView({
   ];
 
   return (
-    <div className="duo-split-grid grid gap-5 md:grid-cols-12 text-sm sm:text-xs">
-      {/* ==================== Left Column (7 cols): Ledgers + Share/Backup ==================== */}
-      <div className="min-w-0 space-y-4 sm:space-y-5 md:col-span-7">
+    <div className="duo-split-grid grid items-start gap-5 md:grid-cols-12 text-sm sm:text-xs">
+      {/* ==================== Left Column (6 cols): Ledgers + Cohesive Data Hub + Snapshots/Storage ==================== */}
+      <div className="min-w-0 space-y-4 sm:space-y-5 md:col-span-6">
         {/* 1. Ledgers Management */}
         <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -507,9 +514,9 @@ export function PersonalView({
           )}
         </section>
 
-        {/* 2. Share, Compressed Export & Import */}
-        <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between">
+        {/* 2. Cohesive Tabbed Share, Export & Import Hub */}
+        <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Share2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
               <h2 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
@@ -517,241 +524,410 @@ export function PersonalView({
               </h2>
             </div>
             {shareCode && (
-              <span className="text-xs text-zinc-400 sm:text-[11px] tabular-nums">
+              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-500 tabular-nums dark:bg-zinc-800 dark:text-zinc-400">
                 {`压缩后 ${(shareCode.length / 1024).toFixed(1)} KB`}
               </span>
             )}
           </div>
 
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            账本默认存在你的设备本地。生成压缩分享链接或数据包后，可发送给专业分析师查看或在另一台设备无损导入。
-          </p>
+          <SegmentedTabs
+            variant="grid"
+            value={dataTab}
+            onChange={setDataTab}
+            items={[
+              { id: 'share', label: '快捷分享' },
+              { id: 'export', label: '导出报表' },
+              { id: 'import', label: '导入还原' },
+            ]}
+          />
 
-          {shareCode && (
-            <div className="w-full max-w-full overflow-hidden rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2.5 font-mono text-xs text-zinc-500 select-all sm:py-2 sm:text-[11px] dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-400">
-              <div className="truncate">{shareCode}</div>
+          {dataTab === 'share' && (
+            <div className="animate-field-swap space-y-3">
+              <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                账本默认存在你的设备本地。生成压缩分享链接或只读链接，可发给朋友/分析师查看或跨设备无损传输。
+              </p>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <button
+                  type="button"
+                  disabled={!shareUrl}
+                  onClick={() => void copyText(shareUrl, 'url')}
+                  className="btn-press inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-40 sm:min-h-0 dark:bg-zinc-100 dark:text-zinc-900"
+                >
+                  {copiedKey === 'url' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>已复制链接</span>
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="h-3.5 w-3.5" />
+                      <span>复制分享链接</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!readOnlyUrl}
+                  onClick={() => void copyText(readOnlyUrl, 'ro')}
+                  className="btn-press inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-teal-700 disabled:opacity-40 sm:min-h-0"
+                >
+                  {copiedKey === 'ro' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>已复制只读</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>复制只读链接</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!shareCode}
+                  onClick={() => void copyText(shareCode, 'code')}
+                  className="btn-press inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-medium text-zinc-800 ring-1 ring-zinc-200 transition hover:bg-zinc-50 disabled:opacity-40 sm:min-h-0 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700"
+                >
+                  {copiedKey === 'code' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-teal-600" />
+                      <span>已复制分享码</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>复制压缩分享码</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {shareCode && (
+                <div className="w-full max-w-full overflow-hidden rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 font-mono text-[11px] text-zinc-500 select-all dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-400">
+                  <div className="truncate">{shareCode}</div>
+                </div>
+              )}
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <button
-              type="button"
-              disabled={!shareUrl}
-              onClick={() => void copyText(shareUrl, 'url')}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-40 sm:min-h-0 sm:py-2 sm:text-xs dark:bg-zinc-100 dark:text-zinc-900"
-            >
-              {copiedKey === 'url' ? (
-                <>
-                  <Check className="h-4 w-4" /> 已复制分享链接
-                </>
-              ) : (
-                <>
-                  <Link2 className="h-4 w-4" /> 复制分享链接
-                </>
+          {dataTab === 'export' && (
+            <div className="animate-field-swap grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {onExportExcel && (
+                <button
+                  type="button"
+                  onClick={onExportExcel}
+                  className="btn-press flex min-h-[50px] items-center gap-2.5 rounded-xl border border-zinc-200/90 px-3.5 py-2.5 text-left transition hover:bg-zinc-50 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                >
+                  <FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                      全细节 Excel (.xlsx)
+                    </div>
+                    <div className="truncate text-[11px] text-zinc-400">
+                      6 张工作表：概览/条目/月度/流水/分支/定投
+                    </div>
+                  </div>
+                </button>
               )}
-            </button>
 
-            <button
-              type="button"
-              disabled={!readOnlyUrl}
-              onClick={() => void copyText(readOnlyUrl, 'ro')}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-teal-600 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-teal-700 active:scale-[0.98] disabled:opacity-40 sm:min-h-0 sm:py-2 sm:text-xs"
-            >
-              {copiedKey === 'ro' ? (
-                <>
-                  <Check className="h-4 w-4" /> 已复制只读链接
-                </>
-              ) : (
-                <>
-                  <Eye className="h-4 w-4" /> 复制只读链接
-                </>
+              {onExportPdf && (
+                <button
+                  type="button"
+                  onClick={onExportPdf}
+                  className="btn-press flex min-h-[50px] items-center gap-2.5 rounded-xl border border-zinc-200/90 px-3.5 py-2.5 text-left transition hover:bg-zinc-50 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                >
+                  <FileText className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                      一键导出 PDF 报告
+                    </div>
+                    <div className="truncate text-[11px] text-zinc-400">
+                      A4 排版，含走势图与全部明细
+                    </div>
+                  </div>
+                </button>
               )}
-            </button>
 
-            <button
-              type="button"
-              disabled={!shareCode}
-              onClick={() => void copyText(shareCode, 'code')}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-800 ring-1 ring-zinc-200 transition hover:bg-zinc-50 active:scale-[0.98] disabled:opacity-40 sm:min-h-0 sm:py-2 sm:text-xs dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700"
-            >
-              {copiedKey === 'code' ? (
-                <>
-                  <Check className="h-4 w-4 text-teal-600" /> 已复制压缩分享码
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4" /> 复制压缩分享码
-                </>
+              {onExportReadOnlyHtml && (
+                <button
+                  type="button"
+                  onClick={onExportReadOnlyHtml}
+                  className="btn-press flex min-h-[50px] items-center gap-2.5 rounded-xl border border-zinc-200/90 px-3.5 py-2.5 text-left transition hover:bg-zinc-50 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                >
+                  <FileCode2 className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                      导出只读网页 (.html)
+                    </div>
+                    <div className="truncate text-[11px] text-zinc-400">
+                      零编辑控件，离线双击直接展示
+                    </div>
+                  </div>
+                </button>
               )}
-            </button>
-          </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {onExportExcel && (
               <button
                 type="button"
-                onClick={onExportExcel}
-                className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-zinc-200/90 px-4 py-2.5 text-left transition hover:bg-zinc-50 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                onClick={() => void handleDownloadCompressed()}
+                className="btn-press flex min-h-[50px] items-center justify-between gap-2 rounded-xl border border-zinc-200/90 px-3.5 py-2.5 text-left transition hover:bg-zinc-50 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
               >
-                <FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <div>
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">全细节 Excel (.xlsx)</div>
-                  <div className="text-[11px] text-zinc-400">6 张工作表：概览/条目/月度/流水/分支/定投</div>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Download className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                      导出压缩包 (.yuliu)
+                    </div>
+                    <div className="truncate text-[11px] text-zinc-400">
+                      Gzip 压缩，随时无损还原
+                    </div>
+                  </div>
                 </div>
+                {fileStats && (
+                  <span className="shrink-0 text-[11px] text-zinc-400 tabular-nums">
+                    {(fileStats.compressed / 1024).toFixed(1)} KB
+                  </span>
+                )}
               </button>
-            )}
 
-            {onExportPdf && (
               <button
                 type="button"
-                onClick={onExportPdf}
-                className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-zinc-200/90 px-4 py-2.5 text-left transition hover:bg-zinc-50 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                onClick={() => downloadMonthlyCsv(activeLedger, runData)}
+                className="btn-press flex min-h-[48px] items-center gap-2.5 rounded-xl border border-zinc-200/90 px-3.5 py-2 text-left transition hover:bg-zinc-50 sm:col-span-2 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
               >
-                <FileText className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                <div>
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">一键导出 PDF 报告</div>
-                  <div className="text-[11px] text-zinc-400">A4 排版，含走势图与全部明细</div>
+                <FileSpreadsheet className="h-4 w-4 shrink-0 text-zinc-500" />
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                    导出轻量月度表 (.csv)
+                  </div>
+                  <div className="truncate text-[11px] text-zinc-400">
+                    单表纯文本 CSV，任意表格软件打开
+                  </div>
                 </div>
               </button>
-            )}
-
-            {onExportReadOnlyHtml && (
-              <button
-                type="button"
-                onClick={onExportReadOnlyHtml}
-                className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-zinc-200/90 px-4 py-2.5 text-left transition hover:bg-zinc-50 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
-              >
-                <FileCode2 className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
-                <div>
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">导出只读网页 (.html)</div>
-                  <div className="text-[11px] text-zinc-400">零编辑控件，离线双击直接展示</div>
-                </div>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => void handleDownloadCompressed()}
-              className="flex min-h-[52px] items-center justify-between rounded-xl border border-zinc-200/90 px-4 py-2.5 text-left transition hover:bg-zinc-50 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
-            >
-              <div className="flex items-center gap-2.5">
-                <Download className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                <div>
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">导出压缩包 (.yuliu)</div>
-                  <div className="text-[11px] text-zinc-400">Gzip 压缩，随时无损还原</div>
-                </div>
-              </div>
-              {fileStats && (
-                <span className="text-[11px] text-zinc-400 tabular-nums">
-                  {(fileStats.compressed / 1024).toFixed(1)} KB
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => downloadMonthlyCsv(activeLedger, runData)}
-              className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-zinc-200/90 px-4 py-2.5 text-left transition hover:bg-zinc-50 sm:col-span-2 sm:min-h-0 dark:border-zinc-800 dark:hover:bg-zinc-900"
-            >
-              <FileSpreadsheet className="h-4 w-4 shrink-0 text-zinc-500" />
-              <div>
-                <div className="font-semibold text-zinc-900 dark:text-zinc-100">导出轻量月度表 (.csv)</div>
-                <div className="text-[11px] text-zinc-400">单表纯文本 CSV，任意表格软件打开</div>
-              </div>
-            </button>
-          </div>
-
-          {/* Inline Import Dropzone + Paste */}
-          <div className="space-y-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-            <div className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
-              导入账本数据包或分享码
             </div>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-3 py-3 text-xs font-medium text-zinc-600 transition hover:border-zinc-400 hover:bg-zinc-100/60 dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-zinc-300"
-              >
-                <Upload className="h-4 w-4 text-zinc-400" />
-                <span>选择 .yuliu / JSON 文件</span>
+          )}
+
+          {dataTab === 'import' && (
+            <div className="animate-field-swap space-y-2.5">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-3 py-3 text-xs font-medium text-zinc-600 transition hover:border-zinc-400 hover:bg-zinc-100/60 dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-zinc-300"
+                >
+                  <Upload className="h-4 w-4 text-zinc-400" />
+                  <span>选择 .yuliu / JSON 文件</span>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".yuliu,.json,.txt"
+                    className="hidden"
+                    onChange={(e) => void handleFileChange(e.target.files?.[0])}
+                  />
+                </button>
                 <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".yuliu,.json,.txt"
-                  className="hidden"
-                  onChange={(e) => void handleFileChange(e.target.files?.[0])}
+                  type="text"
+                  placeholder="或粘贴 YL1:... 分享码 / 链接"
+                  value={pasteText}
+                  onChange={(e) => void handleParseText(e.target.value)}
+                  className="min-h-[46px] rounded-xl border border-zinc-200 bg-white px-3 py-2 font-mono text-sm sm:min-h-0 sm:text-xs focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
                 />
-              </button>
-              <input
-                type="text"
-                placeholder="或粘贴 YL1:... 分享码 / 链接"
-                value={pasteText}
-                onChange={(e) => void handleParseText(e.target.value)}
-                className="min-h-[46px] rounded-xl border border-zinc-200 bg-white px-3 py-2 font-mono text-sm sm:min-h-0 sm:text-xs focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
-              />
-            </div>
-
-            {parseError && (
-              <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                {parseError}
               </div>
-            )}
 
-            {previewBundle && (
-              <div className="animate-field-swap flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3.5 dark:border-teal-800 dark:bg-teal-950/30">
-                <div>
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    {previewBundle.ledger.name}
-                  </div>
-                  <div className="mt-0.5 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
-                    起算 {previewBundle.ledger.startDate} · {previewBundle.entries.length} 条记录
-                  </div>
+              {parseError && (
+                <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                  {parseError}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {onPreviewBundle && (
+              )}
+
+              {previewBundle && (
+                <div className="animate-field-swap flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3.5 dark:border-teal-800 dark:bg-teal-950/30">
+                  <div>
+                    <div className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      {previewBundle.ledger.name}
+                    </div>
+                    <div className="mt-0.5 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+                      起算 {previewBundle.ledger.startDate} · {previewBundle.entries.length} 条记录
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onPreviewBundle && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPreviewBundle(previewBundle);
+                          setPreviewBundle(null);
+                          setPasteText('');
+                        }}
+                        className="btn-press inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> 只读预览
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
-                        onPreviewBundle(previewBundle);
+                        onImportBundle(previewBundle, 'replace');
                         setPreviewBundle(null);
                         setPasteText('');
                       }}
-                      className="btn-press inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700"
+                      className="btn-press rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
                     >
-                      <Eye className="h-3.5 w-3.5" /> 只读预览
+                      覆盖当前
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onImportBundle(previewBundle, 'new');
+                        setPreviewBundle(null);
+                        setPasteText('');
+                      }}
+                      className="btn-press rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+                    >
+                      作为新账本导入
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* 3. Recent History Snapshots & Local Storage (Balanced Left Column Anchor) */}
+        <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-zinc-500" />
+              <h2 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
+                最近修改记录与本机存储
+              </h2>
+            </div>
+            <span className="text-xs text-zinc-400 sm:text-[11px] tabular-nums">
+              {`保留最近 ${runs.length} 次`}
+            </span>
+          </div>
+
+          {runs.length === 0 ? (
+            <div className="py-3 text-center text-xs text-zinc-400">暂无修改记录</div>
+          ) : (
+            <div className="space-y-1.5">
+              {(showAllRuns ? runs.slice(0, 10) : runs.slice(0, 3)).map((r, idx) => (
+                <div
+                  key={r.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 dark:bg-zinc-900/70"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-zinc-800 dark:text-zinc-200">
+                      {r.triggerNote || '更新数据'}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-zinc-400 tabular-nums">
+                      {`${fmtDateTime(r.createdAt)} · 最低可花 ${fmtMoney(r.summary.globalMinAvailableBuffer)}`}
+                    </div>
+                  </div>
+                  {idx === 0 ? (
+                    <span className="shrink-0 rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
+                      当前
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onRollbackRun(r.id)}
+                      className="btn-press inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
+                    >
+                      <RotateCcw className="h-3 w-3" /> 恢复
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onImportBundle(previewBundle, 'replace');
-                      setPreviewBundle(null);
-                      setPasteText('');
-                    }}
-                    className="btn-press rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
-                  >
-                    覆盖当前
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onImportBundle(previewBundle, 'new');
-                      setPreviewBundle(null);
-                      setPasteText('');
-                    }}
-                    className="btn-press rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-                  >
-                    作为新账本导入
-                  </button>
                 </div>
+              ))}
+              {runs.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllRuns((v) => !v)}
+                  className="w-full rounded-lg py-1 text-center text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-200"
+                >
+                  {showAllRuns ? '收起记录' : `展开全部 ${Math.min(10, runs.length)} 条修改记录`}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Local Storage & Backup Reminder Box */}
+          <div className="rounded-xl bg-zinc-50 p-3 space-y-2.5 dark:bg-zinc-900/70">
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-200">
+                <HardDrive className="h-3.5 w-3.5 text-zinc-400" />
+                <span>本机浏览器存储</span>
+              </span>
+              <span className="text-zinc-400 tabular-nums">
+                {`${ledgers.length} 个账本 · ${storageKB} KB`}
+              </span>
+            </div>
+
+            {backupStatus && (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[11px] ${
+                  backupStatus.needsBackup
+                    ? 'bg-amber-50 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300'
+                    : 'bg-white text-zinc-500 dark:bg-zinc-950/60 dark:text-zinc-400'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {backupStatus.needsBackup && <ShieldAlert className="h-3.5 w-3.5 shrink-0" />}
+                  <span>
+                    {backupStatus.lastBackupAt
+                      ? `上次备份：${fmtDateTime(backupStatus.lastBackupAt)}`
+                      : '尚未导出本地备份，建议定期保存 .yuliu 防止清缓存丢失'}
+                  </span>
+                </span>
+                {backupStatus.needsBackup && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadCompressed()}
+                    className="btn-press rounded-md bg-amber-600 px-2 py-0.5 font-semibold text-white hover:bg-amber-700"
+                  >
+                    立即备份
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!confirmClear ? (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 sm:min-h-0 dark:border-rose-900/60 dark:bg-zinc-950 dark:text-rose-400 dark:hover:bg-rose-950/30"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>清空本机全部账本数据</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="flex-1 rounded-lg bg-zinc-200/80 py-2 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={onClearAllData}
+                  className="flex-1 rounded-lg bg-rose-600 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  确认清空
+                </button>
               </div>
             )}
           </div>
         </section>
       </div>
 
-      {/* ==================== Right Column (5 cols): Cloud Account + Appearance + Preferences + History ==================== */}
-      <div className="min-w-0 space-y-4 sm:space-y-5 md:col-span-5">
+      {/* ==================== Right Column (6 cols): Cloud Account + Appearance + Cohesive About/Sponsor ==================== */}
+      <div className="min-w-0 space-y-4 sm:space-y-5 md:col-span-6">
         {/* 2.5 Cloud Account & Multi-Device Sync */}
         {cloudAuth && (
           <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-3.5">
@@ -1205,180 +1381,87 @@ export function PersonalView({
           </div>
         </section>
 
-        {/* 4. Recent History Snapshots & Local Storage */}
-        <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-zinc-500" />
+        {/* 4. Cohesive About, Public Charter, Sponsor & Feedback Card */}
+        <section className="surface-card min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-teal-600 dark:text-teal-400" />
               <h2 className="text-base font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
-                最近修改记录
+                预流四不做原则 · 支持与公益
               </h2>
             </div>
-            <span className="text-xs text-zinc-400 sm:text-[11px] tabular-nums">
-              {`保留最近 ${runs.length} 次`}
+            <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+              免费开源
             </span>
           </div>
 
-          {runs.length === 0 ? (
-            <div className="py-4 text-center text-xs text-zinc-400">暂无修改记录</div>
-          ) : (
-            <div className="max-h-[220px] space-y-1.5 overflow-y-auto pr-1">
-              {runs.slice(0, 8).map((r, idx) => (
-                <div
-                  key={r.id}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2.5 dark:bg-zinc-900/70"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-zinc-800 dark:text-zinc-200">
-                      {r.triggerNote || '更新数据'}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-zinc-400 tabular-nums">
-                      {`${fmtDateTime(r.createdAt)} · 最低可花 ${fmtMoney(r.summary.globalMinAvailableBuffer)}`}
-                    </div>
+          <div className="grid grid-cols-2 gap-1.5 text-[11px] text-zinc-600 dark:text-zinc-300">
+            <span className="rounded-lg bg-zinc-50 px-2.5 py-1.5 dark:bg-zinc-900/70">
+              不导流任何网贷
+            </span>
+            <span className="rounded-lg bg-zinc-50 px-2.5 py-1.5 dark:bg-zinc-900/70">
+              不卖理财焦虑课
+            </span>
+            <span className="rounded-lg bg-zinc-50 px-2.5 py-1.5 dark:bg-zinc-900/70">
+              不贩卖情绪恐慌
+            </span>
+            <span className="rounded-lg bg-zinc-50 px-2.5 py-1.5 dark:bg-zinc-900/70">
+              纯本地算力隐私优先
+            </span>
+          </div>
+
+          {onOpenSponsor && (
+            <button
+              type="button"
+              onClick={onOpenSponsor}
+              className="btn-press flex w-full items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-gradient-to-r from-amber-50/90 via-rose-50/60 to-teal-50/70 px-3.5 py-3 text-left transition hover:brightness-[0.98] dark:border-amber-500/25 dark:from-amber-500/14 dark:via-rose-500/10 dark:to-teal-500/12"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/90 text-amber-600 shadow-2xs dark:bg-zinc-900/80 dark:text-amber-300">
+                  <Coffee className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                    请作者喝杯咖啡 · 打赏支持
                   </div>
-                  {idx === 0 ? (
-                    <span className="shrink-0 rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
-                      当前
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onRollbackRun(r.id)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
-                    >
-                      <RotateCcw className="h-3 w-3" /> 恢复
-                    </button>
-                  )}
+                  <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                    支持微信 / 支付宝 / PayPal，随心自愿
+                  </div>
                 </div>
-              ))}
-            </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
+                <Heart className="h-3 w-3 text-rose-400 dark:text-rose-500" />
+                <span>赞赏</span>
+              </span>
+            </button>
           )}
 
-          {/* Four-Don'ts Public Trust Charter + Loan Truth Mirror Tool */}
-          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/75 p-3.5 space-y-2.5 dark:border-zinc-800 dark:bg-zinc-900/55">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                <ShieldCheck className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                <span>预流四不做原则</span>
-              </div>
+          {(onOpenLoanTruthMirror || onOpenFeedback) && (
+            <div className="grid grid-cols-2 gap-2">
               {onOpenLoanTruthMirror && (
                 <button
                   type="button"
                   onClick={onOpenLoanTruthMirror}
-                  className="btn-press inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+                  className="btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-200/80 bg-rose-50/60 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100/70 sm:min-h-0 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20"
                 >
-                  <Scale className="h-3 w-3" />
-                  <span>利率照妖镜</span>
+                  <Scale className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">利率照妖镜</span>
+                </button>
+              )}
+              {onOpenFeedback && (
+                <button
+                  type="button"
+                  onClick={onOpenFeedback}
+                  className={`btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-teal-200/80 bg-teal-50/60 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100/70 sm:min-h-0 dark:border-teal-500/25 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20 ${
+                    !onOpenLoanTruthMirror ? 'col-span-2' : ''
+                  }`}
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">意见反馈与建议</span>
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-1.5 text-[11px] text-zinc-600 dark:text-zinc-300">
-              <span className="rounded-lg bg-white/80 px-2.5 py-1.5 dark:bg-zinc-950/60">
-                不导流任何网贷
-              </span>
-              <span className="rounded-lg bg-white/80 px-2.5 py-1.5 dark:bg-zinc-950/60">
-                不卖理财焦虑课
-              </span>
-              <span className="rounded-lg bg-white/80 px-2.5 py-1.5 dark:bg-zinc-950/60">
-                不贩卖情绪恐慌
-              </span>
-              <span className="rounded-lg bg-white/80 px-2.5 py-1.5 dark:bg-zinc-950/60">
-                纯本地算力隐私优先
-              </span>
-            </div>
-          </div>
-
-          {/* Feedback & Support Card */}
-          {onOpenFeedback && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200/75 bg-teal-50/55 p-3.5 dark:border-teal-500/25 dark:bg-teal-500/10">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900 dark:text-teal-200">
-                  <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
-                  <span>意见反馈与建议</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-teal-800/80 dark:text-teal-300/80">
-                  遇到计算问题、手机适配异常或想要新功能，欢迎直接告诉开发者
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenFeedback}
-                className="btn-press inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700"
-              >
-                <MessageSquarePlus className="h-3.5 w-3.5" />
-                <span>提交反馈</span>
-              </button>
-            </div>
           )}
-
-          {/* Local Storage & Backup Reminder Box */}
-          <div className="rounded-xl bg-zinc-50 p-3.5 space-y-2.5 dark:bg-zinc-900/70">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-200">
-                <HardDrive className="h-3.5 w-3.5 text-zinc-400" />
-                <span>本机浏览器存储</span>
-              </span>
-              <span className="text-xs text-zinc-400 tabular-nums">
-                {`${ledgers.length} 个账本 · ${storageKB} KB`}
-              </span>
-            </div>
-
-            {backupStatus && (
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[11px] ${
-                  backupStatus.needsBackup
-                    ? 'bg-amber-50 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300'
-                    : 'bg-white text-zinc-500 dark:bg-zinc-950/60 dark:text-zinc-400'
-                }`}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  {backupStatus.needsBackup && <ShieldAlert className="h-3.5 w-3.5 shrink-0" />}
-                  <span>
-                    {backupStatus.lastBackupAt
-                      ? `上次备份：${fmtDateTime(backupStatus.lastBackupAt)}`
-                      : '尚未导出本地备份，建议定期保存 .yuliu 防止清缓存丢失'}
-                  </span>
-                </span>
-                {backupStatus.needsBackup && (
-                  <button
-                    type="button"
-                    onClick={() => void handleDownloadCompressed()}
-                    className="btn-press rounded-md bg-amber-600 px-2 py-0.5 font-semibold text-white hover:bg-amber-700"
-                  >
-                    立即备份
-                  </button>
-                )}
-              </div>
-            )}
-
-            {!confirmClear ? (
-              <button
-                type="button"
-                onClick={() => setConfirmClear(true)}
-                className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 sm:min-h-0 dark:border-rose-900/60 dark:bg-zinc-950 dark:text-rose-400 dark:hover:bg-rose-950/30"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>清空本机全部账本数据</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(false)}
-                  className="flex-1 rounded-lg bg-zinc-200/80 py-2 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  onClick={onClearAllData}
-                  className="flex-1 rounded-lg bg-rose-600 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-                >
-                  确认清空
-                </button>
-              </div>
-            )}
-          </div>
         </section>
       </div>
 
