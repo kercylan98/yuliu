@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  formatPeriodLabelWithAge,
   toChartNumber,
   type CashDipPoint,
   type ChartMilestone,
@@ -35,6 +36,7 @@ export function MiniSparkline({
   milestones = [],
   cashDips = [],
   globalMinPeriodIndex,
+  birthDate = null,
   height = 196,
   onSelectPeriod,
 }: {
@@ -49,6 +51,7 @@ export function MiniSparkline({
   milestones?: ChartMilestone[];
   cashDips?: CashDipPoint[];
   globalMinPeriodIndex?: number;
+  birthDate?: string | null;
   height?: number;
   onSelectPeriod?: (mv: MonthlyView) => void;
 }) {
@@ -66,7 +69,7 @@ export function MiniSparkline({
         : isUltraLong && mv.periodIndex % 12 === 0
           ? `${mv.periodIndex / 12}年`
           : `${mv.periodIndex}月`,
-    label: mv.label,
+    label: formatPeriodLabelWithAge(mv.label, mv.monthKey, birthDate, mv.endDate || mv.startDate),
     closing: toChartNumber(mv.closingBalance),
     available: toChartNumber(mv.availableBuffer),
     dip: dipByPeriod.get(mv.periodIndex) ?? null,

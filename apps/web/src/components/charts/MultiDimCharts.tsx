@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import {
   D,
+  formatPeriodLabelWithAge,
   toChartNumber,
   type ChartMilestone,
   type MonteCarloPoint,
@@ -41,6 +42,7 @@ export function NetWorthWealthChart({
   reserveAmount,
   killLineFloor = '0',
   extraMilestones = [],
+  birthDate = null,
   compact = false,
   height = 345,
   onSelectPeriod,
@@ -54,6 +56,7 @@ export function NetWorthWealthChart({
   reserveAmount?: string;
   killLineFloor?: string;
   extraMilestones?: ChartMilestone[];
+  birthDate?: string | null;
   compact?: boolean;
   height?: number | string;
   onSelectPeriod?: (mv: MonthlyView) => void;
@@ -96,7 +99,7 @@ export function NetWorthWealthChart({
           : useYearLabels && mv.periodIndex % 12 === 0
             ? `${mv.periodIndex / 12}年`
             : `${mv.periodIndex}月`,
-      label: mv.label,
+      label: formatPeriodLabelWithAge(mv.label, mv.monthKey, birthDate, mv.endDate || mv.startDate),
       cash: Math.max(0, cash),
       rawCash: cash,
       invBal,
@@ -567,10 +570,12 @@ export function NetWorthWealthChart({
 
 export function MonthlyCashflowBarChart({
   monthlyViews,
+  birthDate = null,
   height = 345,
   onSelectPeriod,
 }: {
   monthlyViews: MonthlyView[];
+  birthDate?: string | null;
   height?: number | string;
   onSelectPeriod?: (mv: MonthlyView) => void;
 }) {
@@ -583,7 +588,7 @@ export function MonthlyCashflowBarChart({
       monthlyViews.length > 360 && mv.periodIndex % 12 === 0
         ? `${mv.periodIndex / 12}年`
         : `${mv.periodIndex}月`,
-    label: mv.label,
+    label: formatPeriodLabelWithAge(mv.label, mv.monthKey, birthDate, mv.endDate || mv.startDate),
     ownIn: toChartNumber(mv.ownInflowTotal),
     finIn: toChartNumber(mv.financingInflowTotal),
     outflow: toChartNumber(mv.totalOutflow),

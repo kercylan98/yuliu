@@ -27,6 +27,7 @@ import {
   type DailyExpensePayMethod,
   type Entry,
   type Ledger,
+  type PrePeriod,
 } from '@yuliu/shared';
 import {
   DAILY_EXPENSE_CATEGORY_LABEL,
@@ -124,6 +125,7 @@ export function parseQuickDailyExpense(
 
 interface DailyBudgetBarProps {
   ledger: Ledger;
+  prePeriod?: PrePeriod | null;
   entries: Entry[];
   readOnly?: boolean;
   compact?: boolean;
@@ -131,11 +133,13 @@ interface DailyBudgetBarProps {
   onDeleteDailyExpense?: (id: string) => void;
   onSetDailyBudgetOverride?: (amount: string | null) => void;
   onCalibrateLivingBudget?: (amount: string, livingEntryId: string | null) => void;
+  onOpenPrePeriodEditor?: () => void;
   onJumpToDate?: (date: string) => void;
 }
 
 export function DailyBudgetBar({
   ledger,
+  prePeriod = null,
   entries,
   readOnly = false,
   compact = false,
@@ -143,6 +147,7 @@ export function DailyBudgetBar({
   onDeleteDailyExpense,
   onSetDailyBudgetOverride,
   onCalibrateLivingBudget,
+  onOpenPrePeriodEditor,
   onJumpToDate,
 }: DailyBudgetBarProps) {
   const { currencySymbol, tr } = usePreferences();
@@ -150,8 +155,8 @@ export function DailyBudgetBar({
   const currentMonthKey = today.slice(0, 7);
 
   const summary = useMemo(
-    () => computeMonthlyDailyBudgetSummary(ledger, entries, currentMonthKey, today),
-    [ledger, entries, currentMonthKey, today],
+    () => computeMonthlyDailyBudgetSummary(ledger, entries, currentMonthKey, today, prePeriod),
+    [ledger, entries, currentMonthKey, today, prePeriod],
   );
   const reviewReport = useMemo(
     () => summarizeDailyExpensesHistory(ledger, entries, today),
@@ -176,13 +181,16 @@ export function DailyBudgetBar({
   );
 
   const isTouch = isTouchLikeViewport();
+  const isPrePeriod = summary.mode === 'pre_period';
   const hasBudget = D(summary.budgetMonthly).gt(0);
+  const hasRegularBudget = D(summary.regularMonthlyBudget).gt(0);
   const isOver = D(summary.overspend).gt(0);
   const isNear = !isOver && hasBudget && summary.usedPct >= 80;
   const hasCardSpent = D(summary.creditCardSpentThisMonth).gt(0);
   const hasCardOver = D(summary.creditCardOverspend).gt(0);
   const hasCashOver = D(summary.cashOverspend).gt(0);
   const barWidth = Math.min(100, Math.max(0, summary.usedPct));
+  const preRangeText = `${summary.periodStart.slice(5)}–${summary.periodEndInclusive.slice(5)}`;
 
   const activeReviewMonth =
     reviewReport.months.find((m) => m.monthKey === reviewMonthKey) ??
@@ -235,23 +243,30 @@ export function DailyBudgetBar({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
             <Wallet className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-            <span>本月日常</span>
+            <span>{isPrePeriod ? '过渡期日常' : '本月日常'}</span>
+            {isPrePeriod && !compact && (
+              <span className="text-[10px] font-normal text-zinc-400 tabular-nums">
+                {`(${preRangeText})`}
+              </span>
+            )}
           </span>
 
           {/* Compact Inline Progress Pill */}
           <div className="flex items-center gap-2 tabular-nums">
-            <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-zinc-100 sm:block dark:bg-zinc-800">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  isOver
-                    ? 'bg-rose-500'
-                    : isNear
-                      ? 'bg-amber-500'
-                      : 'bg-teal-500 dark:bg-teal-400'
-                }`}
-                style={{ width: `${hasBudget ? barWidth : summary.monthItems.length > 0 ? 100 : 0}%` }}
-              />
-            </div>
+            {hasBudget && (
+              <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-zinc-100 sm:block dark:bg-zinc-800">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    isOver
+                      ? 'bg-rose-500'
+                      : isNear
+                        ? 'bg-amber-500'
+                        : 'bg-teal-500 dark:bg-teal-400'
+                  }`}
+                  style={{ width: `${barWidth}%` }}
+                />
+              </div>
+            )}
             <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
               {hasBudget
                 ? `${fmtMoney(summary.spentThisMonth)} / ${fmtMoney(summary.budgetMonthly)}`
@@ -259,7 +274,7 @@ export function DailyBudgetBar({
             </span>
           </div>
 
-          {/* Remaining / Overspend Status */}
+          {/* Remaining / Overspend Status + Explicit Cash-Impact Badge */}
           {hasBudget ? (
             isOver ? (
               <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 tabular-nums dark:bg-rose-500/15 dark:text-rose-300">
@@ -267,23 +282,60 @@ export function DailyBudgetBar({
                   ? `已超支 ${fmtMoney(summary.overspend)} · 计入下月还卡`
                   : hasCardOver && hasCashOver
                     ? `已超支 ${fmtMoney(summary.overspend)} · 当月 ${fmtMoney(summary.cashOverspend)} · 下月还卡 ${fmtMoney(summary.creditCardOverspend)}`
-                    : `已超支 ${fmtMoney(summary.overspend)} · 已计入曲线`}
+                    : `已超支 ${fmtMoney(summary.overspend)} · 已扣减余额`}
               </span>
             ) : (
-              <span
-                className={`text-[11px] font-semibold tabular-nums ${
-                  isNear
-                    ? 'text-amber-700 dark:text-amber-300'
-                    : 'text-teal-700 dark:text-teal-400'
-                }`}
-              >
-                {compact
-                  ? `剩 ${fmtMoney(summary.remaining)} · ${fmtMoney(summary.dailyAllowance)}/天`
-                  : `还剩 ${fmtMoney(summary.remaining)} · 日均还能花 ${fmtMoney(summary.dailyAllowance)}/天`}
-              </span>
+              <>
+                <span
+                  className={`text-[11px] font-semibold tabular-nums ${
+                    isNear
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : 'text-teal-700 dark:text-teal-400'
+                  }`}
+                >
+                  {compact
+                    ? `剩 ${fmtMoney(summary.remaining)} · ${fmtMoney(summary.dailyAllowance)}/天`
+                    : `还剩 ${fmtMoney(summary.remaining)} · 日均还能花 ${fmtMoney(summary.dailyAllowance)}/天`}
+                </span>
+                <span
+                  title={
+                    isPrePeriod
+                      ? '过渡期预算内记账仅追踪剩余额度，不会二次扣减起算现金'
+                      : '发薪日已预扣整月生活费，预算内记账仅追踪剩余额度，不会二次扣减可用余额'
+                  }
+                  className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300"
+                >
+                  预算内 · 不重复扣余额
+                </span>
+              </>
             )
+          ) : isPrePeriod ? (
+            <>
+              <span
+                title="尚未到首次发薪扣生活费日，且过渡期预算为 0，每笔消费会直接扣减起算现金"
+                className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30"
+              >
+                直扣现金（过渡预算 ¥0）
+              </span>
+              {hasRegularBudget && !compact && (
+                <span className="text-[11px] text-zinc-400 tabular-nums">
+                  {`${summary.paydayStartDate?.slice(5) ?? ''}起享 ${fmtMoney(summary.regularMonthlyBudget)}/月池`}
+                </span>
+              )}
+              {!readOnly && onOpenPrePeriodEditor && (
+                <button
+                  type="button"
+                  onClick={onOpenPrePeriodEditor}
+                  className="btn-press rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                >
+                  设过渡预算
+                </button>
+              )}
+            </>
           ) : (
-            <span className="text-[11px] text-zinc-400">未设生活费预算 · 记账直接计入流水</span>
+            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+              未设月生活费 · 记账直扣余额
+            </span>
           )}
 
           {hasCardSpent && !compact && (

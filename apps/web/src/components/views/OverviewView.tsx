@@ -797,6 +797,7 @@ export function OverviewView({
         >
           <MonthlyTableView
             runData={runData}
+            birthDate={ledger.birthDate}
             onExportCsv={onExportCsv ?? (() => {})}
             onExportExcel={onExportExcel}
             onExportPdf={onExportPdf}
@@ -814,12 +815,14 @@ export function OverviewView({
       {/* Compact Daily Spending Budget-Pool Strip (Slim 1-line capsule by default + Monthly Review & Calibration!) */}
       <DailyBudgetBar
         ledger={ledger}
+        prePeriod={prePeriod}
         entries={entries}
         readOnly={readOnly}
         onAddDailyExpense={onAddDailyExpense}
         onDeleteDailyExpense={onDeleteDailyExpense}
         onSetDailyBudgetOverride={onSetDailyBudgetOverride}
         onCalibrateLivingBudget={onCalibrateLivingBudget}
+        onOpenPrePeriodEditor={onSelectPrePeriod}
         onJumpToDate={onJumpToDate}
       />
 
@@ -1647,6 +1650,7 @@ export function OverviewView({
                       stressBandSeries={chartStressSeries}
                       extraMilestones={retirementChartMilestones}
                       killLineFloor={autoKill.killLineAmount}
+                      birthDate={ledger.birthDate}
                       height="100%"
                       onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
                     />
@@ -1662,6 +1666,7 @@ export function OverviewView({
                       reserveAmount={summary.reserveAmount}
                       killLineFloor={autoKill.killLineAmount}
                       extraMilestones={retirementChartMilestones}
+                      birthDate={ledger.birthDate}
                       height="100%"
                       onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
                     />
@@ -1669,6 +1674,7 @@ export function OverviewView({
                   {chartDim === 'cashflow' && (
                     <MonthlyCashflowBarChart
                       monthlyViews={chartMonthlyViews}
+                      birthDate={ledger.birthDate}
                       height="100%"
                       onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
                     />
@@ -2701,6 +2707,7 @@ export function OverviewView({
           periodIndex={drilldownPeriod}
           monthlyViews={monthlyViews}
           events={events}
+          birthDate={ledger.birthDate}
           onChangePeriod={setDrilldownPeriod}
           onJumpToDate={onJumpToDate}
           onClose={() => setDrilldownPeriod(null)}

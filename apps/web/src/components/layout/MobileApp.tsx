@@ -1440,12 +1440,14 @@ export function MobileApp({
             <DailyBudgetBar
               compact
               ledger={ledger}
+              prePeriod={prePeriod}
               entries={entries}
               readOnly={isReadOnly}
               onAddDailyExpense={onAddDailyExpense}
               onDeleteDailyExpense={onDeleteDailyExpense}
               onSetDailyBudgetOverride={onSetDailyBudgetOverride}
               onCalibrateLivingBudget={onCalibrateLivingBudget}
+              onOpenPrePeriodEditor={() => setEditingPre(true)}
               onJumpToDate={(d) => {
                 setSelectedTimelineDate(d);
                 setOverviewSubView('timeline');
@@ -1971,6 +1973,7 @@ export function MobileApp({
                     reserveAmount={summary.reserveAmount}
                     killLineFloor={mobileAutoKill.killLineAmount}
                     extraMilestones={mobileRetirementMilestones}
+                    birthDate={ledger.birthDate}
                     height={224}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
                   />
@@ -1994,6 +1997,7 @@ export function MobileApp({
                     milestones={[...(summary.milestones ?? []), ...mobileRetirementMilestones]}
                     cashDips={summary.cashDips}
                     globalMinPeriodIndex={summary.globalMinPeriodIndex}
+                    birthDate={ledger.birthDate}
                     height={224}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
                   />
@@ -2025,6 +2029,7 @@ export function MobileApp({
                 {mobileChartMode === 'cashflow' && (
                   <MonthlyCashflowBarChart
                     monthlyViews={mobileChartViews}
+                    birthDate={ledger.birthDate}
                     height={200}
                     onSelectPeriod={(mv) => setDrilldownPeriod(mv.periodIndex)}
                   />
@@ -2773,6 +2778,7 @@ export function MobileApp({
           periodIndex={drilldownPeriod}
           monthlyViews={monthlyViews}
           events={events}
+          birthDate={ledger.birthDate}
           onChangePeriod={setDrilldownPeriod}
           onJumpToDate={(date) => {
             setSelectedTimelineDate(date);

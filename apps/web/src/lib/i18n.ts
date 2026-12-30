@@ -3473,6 +3473,29 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '纯基础底盘': ['純基礎底盤', 'Base Only', '基礎推移', '기본 생활선'],
   '下探拐点': ['下探拐點', 'Cash Dip', '下降ポイント', '하락 변곡점'],
   '假设支出后总资产': ['假設支出後總資產', 'Wealth After What-If', '仮定支出後の総資産', '가정 지출 후 총자산'],
+  '过渡期日常': ['過渡期日常', 'Pre-Period Spend', '移行期支出', '전환기 일상'],
+  '预算内 · 不重复扣余额': ['預算內 · 不重複扣餘額', 'In budget · No double-deduct', '予算内・二重控除なし', '예산 내 · 중복 차감 없음'],
+  '直扣现金（过渡预算 ¥0）': ['直扣現金（過渡預算 0）', 'Direct cash (Pre-budget 0)', '現金直引き（移行予算0）', '현금 직접 차감 (전환 예산 0)'],
+  '设过渡预算': ['設過渡預算', 'Set Pre-Budget', '移行予算を設定', '전환 예산 설정'],
+  '未设月生活费 · 记账直扣余额': ['未設月生活費 · 記帳直扣餘額', 'No monthly budget · Deducts cash', '月予算未設定・残高直引き', '월 생활비 미설정 · 잔액 직접 차감'],
+  '发薪日已预扣整月生活费，预算内记账仅追踪剩余额度，不会二次扣减可用余额': [
+    '發薪日已預扣整月生活費，預算內記帳僅追蹤剩餘額度，不會二次扣減可用餘額',
+    'Monthly living cost is pre-deducted on payday; logging within budget tracks remaining allowance without deducting cash twice.',
+    '給料日に月間生活費を先行控除済みのため、予算内の記録は残枠追跡のみで二重引き落としされません。',
+    '급여일에 월 생활비가 선차감되므로 예산 내 지출 기록은 잔여 한도만 추적하며 잔액이 중복 차감되지 않습니다.',
+  ],
+  '过渡期预算内记账仅追踪剩余额度，不会二次扣减起算现金': [
+    '過渡期預算內記帳僅追蹤剩餘額度，不會二次扣減起算現金',
+    'Logging within the pre-period budget tracks remaining allowance without deducting starting cash twice.',
+    '移行期予算内の記録は残枠追跡のみで開始残高から二重控除されません。',
+    '전환기 예산 내 기록은 잔여 한도만 추적하며 시작 현금이 중복 차감되지 않습니다.',
+  ],
+  '尚未到首次发薪扣生活费日，且过渡期预算为 0，每笔消费会直接扣减起算现金': [
+    '尚未到首次發薪扣生活費日，且過渡期預算為 0，每筆消費會直接扣減起算現金',
+    'Before your first payday living deduction (with 0 pre-period budget), each logged expense directly deducts from starting cash.',
+    '初回給料日の生活費控除前で移行予算が0のため、記録ごとに開始残高から直接差し引かれます。',
+    '첫 급여 생활비 차감 전이며 전환 예산이 0원이므로, 기록할 때마다 시작 현금에서 직접 차감됩니다.',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -3614,10 +3637,11 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
   }
 
   // 2. Period / Month labels (specific compound forms FIRST — never greedy!)
-  // "第 48 月 (2030-12)"
+  // "第 48 月 (2030-12)" or "第 108 月 (2035-12 · 37岁)"
   if ((m = trimmed.match(/^第\s*(\d+)\s*月\s*\(([^)]+)\)$/))) {
     const [, n, ym] = m;
-    const out: Quad = [`第 ${n} 月 (${ym})`, `M${n} (${ym})`, `${n}ヶ月目 (${ym})`, `${n}개월 (${ym})`];
+    const inner = translateText(ym, lang);
+    const out: Quad = [`第 ${n} 月 (${inner})`, `M${n} (${inner})`, `${n}ヶ月目 (${inner})`, `${n}개월 (${inner})`];
     return out[idx];
   }
   // "第 0 月（最低）" / "第 3 月（最低）"
@@ -4659,10 +4683,11 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     return out[idx];
   }
   // Event titles with parenthetical suffixes (Calendar list, Day detail, Drilldown):
-  // "过渡期 (12-25–01-09)"
+  // "过渡期 (12-25–01-09)" or "过渡期 (12-25–01-04 · 28岁)"
   if ((m = trimmed.match(/^过渡期\s*[（(]([^）)]+)[）)]$/))) {
     const [, range] = m;
-    const out: Quad = [`過渡期 (${range})`, `Pre-Period (${range})`, `移行期 (${range})`, `전환기 (${range})`];
+    const inner = translateText(range, lang);
+    const out: Quad = [`過渡期 (${inner})`, `Pre-Period (${inner})`, `移行期 (${inner})`, `전환기 (${inner})`];
     return out[idx];
   }
   // "过渡期花费（16天，12-25–01-09）"
@@ -6599,6 +6624,110 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `Dip driver: ${trDriver} (${amt})`,
       `下降主因：${trDriver} (${amt})`,
       `하락 주원인: ${trDriver} (${amt})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^第\s*(\d+)\s*月\s*\((\d{4}-\d{2})\s*·\s*(\d+)岁\)$/))) {
+    const [, p, ym, age] = m;
+    const out: Quad = [
+      `第 ${p} 月 (${ym} · ${age}歲)`,
+      `M${p} (${ym} · Age ${age})`,
+      `${p}ヶ月目 (${ym}・${age}歳)`,
+      `${p}개월 (${ym} · ${age}세)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^过渡期\s*\(([^)·]+)\s*·\s*(\d+)岁\)$/))) {
+    const [, span, age] = m;
+    const out: Quad = [
+      `過渡期 (${span.trim()} · ${age}歲)`,
+      `Pre-Period (${span.trim()} · Age ${age})`,
+      `移行期 (${span.trim()}・${age}歳)`,
+      `전환기 (${span.trim()} · ${age}세)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2}|\d{2}-\d{2}|\d{2}-\d{2}[–-]\d{2}-\d{2})\s*·\s*(\d+)岁$/))) {
+    const [, dt, age] = m;
+    const out: Quad = [
+      `${dt} · ${age}歲`,
+      `${dt} · Age ${age}`,
+      `${dt}・${age}歳`,
+      `${dt} · ${age}세`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([\d-]+)\s*~\s*([\d-]+)\s*·\s*(\d+)岁\s*·\s*共\s*(\d+)\s*笔流水$/))) {
+    const [, s, e, age, n] = m;
+    const out: Quad = [
+      `${s} ~ ${e} · ${age}歲 · 共 ${n} 筆流水`,
+      `${s} ~ ${e} · Age ${age} · ${n} events`,
+      `${s} ~ ${e}・${age}歳・計 ${n} 件`,
+      `${s} ~ ${e} · ${age}세 · 총 ${n}건`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{2}-\d{2})起享\s*([^/]+)\/月池$/))) {
+    const [, dt, amt] = m;
+    const out: Quad = [
+      `${dt}起享 ${amt}/月池`,
+      `${amt}/mo pool from ${dt}`,
+      `${dt}から月${amt}枠`,
+      `${dt}부터 월 ${amt} 예산`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已超支\s*([^·]+)\s*·\s*已扣减余额$/))) {
+    const [, amt] = m;
+    const out: Quad = [
+      `已超支 ${amt.trim()} · 已扣減餘額`,
+      `Over by ${amt.trim()} · Deducted from cash`,
+      `${amt.trim()} 超過・残高に反映済`,
+      `${amt.trim()} 초과 · 잔액 차감됨`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已记「(.+)」\s*·\s*预算内，可用余额不变$/))) {
+    const [, tag] = m;
+    const trTag = translateText(tag, lang);
+    const out: Quad = [
+      `已記「${trTag}」· 預算內，可用餘額不變`,
+      `Logged "${trTag}" · Within budget, cash unchanged`,
+      `「${trTag}」を記録・予算内のため残高変動なし`,
+      `'${trTag}' 기록 · 예산 내 지출로 잔액 변동 없음`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已记「(.+)」\s*·\s*过渡期直扣现金\s*(-.+)$/))) {
+    const [, tag, amt] = m;
+    const trTag = translateText(tag, lang);
+    const out: Quad = [
+      `已記「${trTag}」· 過渡期直扣現金 ${amt}`,
+      `Logged "${trTag}" · Pre-period direct cash ${amt}`,
+      `「${trTag}」を記録・移行期現金から直接 ${amt}`,
+      `'${trTag}' 기록 · 전환기 현금 직접 차감 ${amt}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已记「(.+)」\s*·\s*超预算扣减余额\s*(-.+)$/))) {
+    const [, tag, amt] = m;
+    const trTag = translateText(tag, lang);
+    const out: Quad = [
+      `已記「${trTag}」· 超預算扣減餘額 ${amt}`,
+      `Logged "${trTag}" · Over budget, cash ${amt}`,
+      `「${trTag}」を記録・予算超過分 ${amt} を残高控除`,
+      `'${trTag}' 기록 · 예산 초과분 ${amt} 잔액 차감`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已记刷卡「(.+)」\s*·\s*超预算\s*(.+?)\s*下月还卡$/))) {
+    const [, tag, amt] = m;
+    const trTag = translateText(tag, lang);
+    const out: Quad = [
+      `已記刷卡「${trTag}」· 超預算 ${amt} 下月還卡`,
+      `Card "${trTag}" · ${amt} overspend billed next month`,
+      `カード「${trTag}」・超過 ${amt} は翌月引落`,
+      `카드 '${trTag}' · 초과 ${amt} 익월 결제`,
     ];
     return out[idx];
   }

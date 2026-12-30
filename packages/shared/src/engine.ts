@@ -584,7 +584,12 @@ export function getEffectiveRecurringAmount(payload: RecurringPayload): Decimal 
  * Input `returnRate` is a percentage string (e.g. '8' for 8% annual or '0.65' for 0.65% monthly).
  */
 export interface MonthlyDailyBudgetSummary {
+  mode: 'pre_period' | 'monthly';
   monthKey: string;
+  periodStart: string;
+  periodEndInclusive: string;
+  paydayStartDate: string | null;
+  regularMonthlyBudget: string;
   budgetMonthly: string;
   hasExplicitLivingBudget: boolean;
   spentThisMonth: string;
@@ -605,6 +610,9 @@ export interface MonthlyDailyBudgetSummary {
 export function isLivingBudgetEntry(entry: Entry): boolean {
   if (!entry.isActive || entry.kind !== 'recurring') return false;
   const p = entry.payload as RecurringPayload;
+  // Only MONTHLY recurring entries belong to the monthly daily-spending budget pool;
+  // annual/quarterly items (e.g. gifts, holiday travel) must never inflate the monthly food/commute pool.
+  if (p.frequency && p.frequency !== 'monthly') return false;
   if (p.subKind === 'living' || p.subKind === 'commute') return true;
   if (p.subKind === 'other' && /生活|餐饮|吃饭|日常|通勤|杂费|groceries|dining|living/i.test(entry.name)) {
     return true;
@@ -617,47 +625,82 @@ export function computeMonthlyDailyBudgetSummary(
   entries: Entry[],
   targetMonthKey: string,
   referenceDate: string,
+  prePeriod?: PrePeriod | null,
 ): MonthlyDailyBudgetSummary {
   const [yrStr, moStr] = targetMonthKey.split('-');
   const yr = Number(yrStr) || 2026;
   const mo = Number(moStr) || 1;
-  const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+  const calendarDaysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+  const monthStart = `${targetMonthKey}-01`;
+  const monthEnd = `${targetMonthKey}-${String(calendarDaysInMonth).padStart(2, '0')}`;
 
-  let daysRemaining = daysInMonth;
-  if (referenceDate.startsWith(targetMonthKey)) {
-    const refDay = Math.max(1, Math.min(daysInMonth, Number(referenceDate.slice(8, 10)) || 1));
-    daysRemaining = Math.max(1, daysInMonth - refDay + 1);
-  } else if (referenceDate > `${targetMonthKey}-${String(daysInMonth).padStart(2, '0')}`) {
-    daysRemaining = 1;
-  }
+  const disabledGroupIds = new Set(
+    (ledger.planGroups ?? []).filter((g) => !g.enabled).map((g) => g.id),
+  );
 
-  let budget = new Decimal(0);
-  let hasExplicitLivingBudget = false;
+  // Compute the formal monthly living budget pool (monthly living/commute entries or explicit override)
+  let regularBudget = new Decimal(0);
+  let hasRegularBudget = false;
   if (isNonEmptyDecimal(ledger.dailyBudgetMonthlyOverride) && D(ledger.dailyBudgetMonthlyOverride).gt(0)) {
-    budget = D(ledger.dailyBudgetMonthlyOverride);
-    hasExplicitLivingBudget = true;
+    regularBudget = D(ledger.dailyBudgetMonthlyOverride);
+    hasRegularBudget = true;
   } else {
     for (const e of entries) {
+      if (e.groupId && disabledGroupIds.has(e.groupId)) continue;
       if (!isLivingBudgetEntry(e)) continue;
       const p = e.payload as RecurringPayload;
       const amt = getEffectiveRecurringAmount(p);
-      const monthly =
-        p.frequency === 'yearly'
-          ? amt.div(12)
-          : p.frequency === 'quarterly'
-            ? amt.div(3)
-            : amt;
-      if (monthly.gt(0)) {
-        budget = budget.plus(monthly);
-        hasExplicitLivingBudget = true;
+      if (amt.gt(0)) {
+        regularBudget = regularBudget.plus(amt);
+        hasRegularBudget = true;
       }
     }
   }
 
+  // Detect whether referenceDate is currently inside the pre-payday transition period (过渡期)
+  const inPrePeriod = Boolean(
+    prePeriod &&
+      referenceDate >= prePeriod.startDate &&
+      referenceDate < prePeriod.endDate,
+  );
+
   const allItems = ledger.dailyExpenses ?? [];
-  const monthItems = allItems
-    .filter((item) => item.date.startsWith(targetMonthKey) && D(item.amount).gt(0))
-    .sort((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(a.createdAt)));
+  let mode: 'pre_period' | 'monthly' = 'monthly';
+  let periodStart = monthStart;
+  let periodEndInclusive = monthEnd;
+  let budget = regularBudget;
+  let hasExplicitLivingBudget = hasRegularBudget;
+  let daysInMonth = calendarDaysInMonth;
+  let daysRemaining = calendarDaysInMonth;
+  let monthItems: DailyExpenseItem[];
+
+  if (inPrePeriod && prePeriod) {
+    mode = 'pre_period';
+    periodStart = prePeriod.startDate;
+    periodEndInclusive = addDays(prePeriod.endDate, -1);
+    budget = D(prePeriod.actualSpent || '0');
+    hasExplicitLivingBudget = budget.gt(0);
+    daysInMonth = Math.max(1, diffDays(prePeriod.startDate, prePeriod.endDate));
+    daysRemaining = Math.max(1, diffDays(referenceDate, prePeriod.endDate));
+    monthItems = allItems
+      .filter((item) => item.date >= prePeriod.startDate && item.date < prePeriod.endDate && D(item.amount).gt(0))
+      .sort((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(a.createdAt)));
+  } else {
+    // Formal month: if prePeriod ends inside this month (e.g. 2027-01-05), exclude Jan 1-4 so they are never double-counted
+    if (prePeriod && targetMonthKey === toMonthKey(prePeriod.endDate) && prePeriod.endDate > monthStart) {
+      periodStart = prePeriod.endDate;
+    }
+    if (referenceDate >= periodStart && referenceDate <= monthEnd) {
+      daysRemaining = Math.max(1, diffDays(referenceDate, addDays(monthEnd, 1)));
+    } else if (referenceDate > monthEnd) {
+      daysRemaining = 1;
+    } else {
+      daysRemaining = Math.max(1, diffDays(periodStart, addDays(monthEnd, 1)));
+    }
+    monthItems = allItems
+      .filter((item) => item.date >= periodStart && item.date <= monthEnd && D(item.amount).gt(0))
+      .sort((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(a.createdAt)));
+  }
 
   const spent = monthItems.reduce((sum, it) => sum.plus(D(it.amount)), new Decimal(0));
   const cashSpent = monthItems
@@ -684,7 +727,12 @@ export function computeMonthlyDailyBudgetSummary(
     : new Decimal(0);
 
   return {
+    mode,
     monthKey: targetMonthKey,
+    periodStart,
+    periodEndInclusive,
+    paydayStartDate: prePeriod?.endDate ?? null,
+    regularMonthlyBudget: toMoney2(regularBudget),
     budgetMonthly: toMoney2(budget),
     hasExplicitLivingBudget,
     spentThisMonth: toMoney2(spent),
@@ -701,6 +749,75 @@ export function computeMonthlyDailyBudgetSummary(
     todaySpent: toMoney2(todaySpent),
     monthItems,
   };
+}
+
+/**
+ * Computes exact completed age (周岁) on `targetDate` ('YYYY-MM-DD') from `birthDate` ('YYYY-MM-DD').
+ * Returns null if birthDate is missing or malformed (never guesses an inaccurate age).
+ */
+export function computeAgeAtDate(
+  birthDate: string | null | undefined,
+  targetDate: string | null | undefined,
+): number | null {
+  if (!birthDate || !targetDate) return null;
+  const bm = birthDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const tm = targetDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!bm || !tm) return null;
+  const by = Number(bm[1]);
+  const bmo = Number(bm[2]);
+  const bd = Number(bm[3]);
+  const ty = Number(tm[1]);
+  const tmo = Number(tm[2]);
+  const td = Number(tm[3]);
+  if (!Number.isFinite(by) || !Number.isFinite(ty)) return null;
+  let age = ty - by;
+  if (tmo < bmo || (tmo === bmo && td < bd)) {
+    age -= 1;
+  }
+  return Math.max(0, age);
+}
+
+/**
+ * Computes exact completed age (周岁) for a MonthlyView's `monthKey` ('PRE' or 'YYYY-MM').
+ * Evaluates at end-of-month so a birthday occurring in that month reflects the new age.
+ */
+export function computeAgeAtMonthKey(
+  birthDate: string | null | undefined,
+  monthKey: string,
+  fallbackDate?: string | null,
+): number | null {
+  if (!birthDate) return null;
+  if (monthKey === 'PRE') {
+    return computeAgeAtDate(birthDate, fallbackDate ?? null);
+  }
+  const mm = monthKey.match(/^(\d{4})-(\d{2})$/);
+  if (!mm) return computeAgeAtDate(birthDate, fallbackDate ?? null);
+  const yr = Number(mm[1]);
+  const mo = Number(mm[2]);
+  const lastDay = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+  return computeAgeAtDate(
+    birthDate,
+    `${mm[1]}-${mm[2]}-${String(lastDay).padStart(2, '0')}`,
+  );
+}
+
+/**
+ * Formats a MonthlyView header label with age when birthDate is set, e.g.:
+ * "第 108 月 (2035-12)" -> "第 108 月 (2035-12 · 37岁)"
+ * "过渡期 (12-25–01-04)" -> "过渡期 (12-25–01-04 · 28岁)"
+ */
+export function formatPeriodLabelWithAge(
+  label: string,
+  monthKey: string,
+  birthDate?: string | null,
+  fallbackDate?: string | null,
+): string {
+  const age = computeAgeAtMonthKey(birthDate, monthKey, fallbackDate);
+  if (age === null) return label;
+  if (label.endsWith(')')) {
+    return `${label.slice(0, -1)} · ${age}岁)`;
+  }
+  return `${label} (${age}岁)`;
 }
 
 export function resolveInvestmentCategory(
@@ -2197,8 +2314,11 @@ export function calculateCashflow(
 
     // Reconcile logged daily expenses in this period against the monthly living budget pool
     // Cash overspend hits THIS period; credit-card overspend automatically shifts to NEXT month's card repayment!
+    // For Period 1, exclude dates < prePeriod.endDate (e.g. Jan 1–4) so they are never double-counted with Pre-period.
+    const periodDailyStart =
+      periodIndex === 1 && prePeriod.endDate > monthStart ? prePeriod.endDate : monthStart;
     const monthDailyItems = (ledger.dailyExpenses ?? []).filter(
-      (it) => it.date >= monthStart && it.date <= monthEnd && D(it.amount).gt(0),
+      (it) => it.date >= periodDailyStart && it.date <= monthEnd && D(it.amount).gt(0),
     );
     if (monthDailyItems.length > 0) {
       const monthCashItems = monthDailyItems.filter((it) => (it.payMethod ?? 'cash') !== 'credit_card');

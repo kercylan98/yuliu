@@ -6,6 +6,8 @@ import {
   buildLifeTemplate,
   calculateCashflow,
   calculateProbabilityBranches,
+  computeAgeAtDate,
+  computeAgeAtMonthKey,
   computeAutoKillLine,
   computeMonthlyDailyBudgetSummary,
   createSeedBundle,
@@ -14,6 +16,7 @@ import {
   evaluateMoneyExpression,
   evaluateQuickSpendCheck,
   extractInlineMoneyMath,
+  formatPeriodLabelWithAge,
   normalizeFinancingOfferQuote,
   parseBillCsvLocally,
   parseNaturalLanguageCommands,
@@ -817,5 +820,149 @@ describe('Killer Value Engines (Decisions, Monte Carlo Stress, Quick Parse, CSV 
     const groceries = extractInlineMoneyMath('买菜 23.5+14.8+9');
     expect(groceries?.evaluated.formatted).toBe('47.3');
     expect(groceries?.remainingText).toBe('买菜');
+  });
+
+  it('excludes annual/quarterly entries from monthly daily budget, distinguishes pre-period vs monthly mode, avoids Jan 1-4 double counting, and computes exact age labels', () => {
+    const seed = createSeedBundle('seed-preperiod-daily', 'u1');
+    // Add an annual gift with subKind='living' and annual commute with subKind='commute'
+    const entriesWithAnnual = [
+      ...seed.entries,
+      {
+        ...seed.entries[0],
+        id: 'annual-gift',
+        code: 'annual_gift',
+        kind: 'recurring' as const,
+        name: '纪念日礼物',
+        isActive: true,
+        payload: {
+          subKind: 'living' as const,
+          amount: '2400',
+          frequency: 'yearly' as const,
+          dayOfMonth: 15,
+          chargeMonth: 11,
+          startMonth: null,
+          endMonth: null,
+        },
+      },
+      {
+        ...seed.entries[0],
+        id: 'annual-trip',
+        code: 'annual_trip',
+        kind: 'recurring' as const,
+        name: '春节往返',
+        isActive: true,
+        payload: {
+          subKind: 'commute' as const,
+          amount: '1200',
+          frequency: 'yearly' as const,
+          dayOfMonth: 15,
+          chargeMonth: 1,
+          startMonth: null,
+          endMonth: null,
+        },
+      },
+    ];
+
+    const preZero = { ...seed.prePeriod, actualSpent: '0' }; // 2026-12-25 -> 2027-01-05
+    const testLedger = {
+      ...seed.ledger,
+      birthDate: '1998-07-14',
+      cashAdvanceConfig: {
+        ...seed.ledger.cashAdvanceConfig,
+        enabled: false,
+      },
+      dailyExpenses: [
+        {
+          id: 'p1',
+          date: '2026-12-30',
+          amount: '53.56',
+          category: 'food' as const,
+          payMethod: 'cash' as const,
+          note: '午饭/地铁',
+          createdAt: '2026-12-30T10:00:00Z',
+        },
+        {
+          id: 'p2',
+          date: '2027-01-02',
+          amount: '46.44',
+          category: 'transport' as const,
+          payMethod: 'cash' as const,
+          note: '元旦地铁',
+          createdAt: '2027-01-02T10:00:00Z',
+        },
+        {
+          id: 'm1',
+          date: '2027-01-10',
+          amount: '1500',
+          category: 'food' as const,
+          payMethod: 'cash' as const,
+          note: '正式月餐饮',
+          createdAt: '2027-01-10T10:00:00Z',
+        },
+      ],
+    };
+
+    // 1. Pre-period summary: excludes annual gifts, mode='pre_period', budget='0.00', regularMonthlyBudget='1400.00', includes both 12-30 & 01-02 (= 100.00)
+    const preSummary = computeMonthlyDailyBudgetSummary(
+      testLedger,
+      entriesWithAnnual,
+      '2026-12',
+      '2026-12-30',
+      preZero,
+    );
+    expect(preSummary.mode).toBe('pre_period');
+    expect(preSummary.budgetMonthly).toBe('0.00');
+    expect(preSummary.regularMonthlyBudget).toBe('1400.00');
+    expect(preSummary.spentThisMonth).toBe('100.00');
+    expect(preSummary.cashOverspend).toBe('100.00');
+
+    // 2. Formal Month 1 summary (2027-01): ignores 2027-01-02 (belongs to pre-period) & excludes annual gifts -> budget 1400, spent 1500, overspend 100!
+    const janSummary = computeMonthlyDailyBudgetSummary(
+      testLedger,
+      entriesWithAnnual,
+      '2027-01',
+      '2027-01-10',
+      preZero,
+    );
+    expect(janSummary.mode).toBe('monthly');
+    expect(janSummary.budgetMonthly).toBe('1400.00');
+    expect(janSummary.spentThisMonth).toBe('1500.00');
+    expect(janSummary.overspend).toBe('100.00');
+
+    // 3. Engine calculation must NOT double-count 2027-01-02 across PRE and 2027-01!
+    const baseNoDaily = calculateCashflow(
+      { ...testLedger, dailyExpenses: [] },
+      preZero,
+      entriesWithAnnual,
+    );
+    const withDaily = calculateCashflow(testLedger, preZero, entriesWithAnnual);
+    expect(withDaily.identityCheck.passed).toBe(true);
+    // Pre-period loses exact 100.00; Period 1 loses exact 100.00 more (total 200.00, NOT 246.44!)
+    expect(
+      D(baseNoDaily.monthlyViews[0].closingBalance)
+        .minus(D(withDaily.monthlyViews[0].closingBalance))
+        .toNumber(),
+    ).toBeCloseTo(100, 2);
+    expect(
+      D(baseNoDaily.monthlyViews[1].closingBalance)
+        .minus(D(withDaily.monthlyViews[1].closingBalance))
+        .toNumber(),
+    ).toBeCloseTo(200, 2);
+
+    // 4. Exact age-at-date & chart period label formatting
+    expect(computeAgeAtDate('1998-07-14', '2026-12-30')).toBe(28);
+    expect(computeAgeAtMonthKey('1998-07-14', '2035-06')).toBe(36);
+    expect(computeAgeAtMonthKey('1998-07-14', '2035-07')).toBe(37);
+    expect(computeAgeAtMonthKey('1998-07-14', '2035-12')).toBe(37);
+    expect(computeAgeAtMonthKey(null, '2035-12')).toBeNull();
+    expect(formatPeriodLabelWithAge('第 108 月 (2035-12)', '2035-12', '1998-07-14')).toBe(
+      '第 108 月 (2035-12 · 37岁)',
+    );
+    expect(formatPeriodLabelWithAge('过渡期 (12-25–01-04)', 'PRE', '1998-07-14', '2026-12-30')).toBe(
+      '过渡期 (12-25–01-04 · 28岁)',
+    );
+    expect(formatPeriodLabelWithAge('第 108 月 (2035-12)', '2035-12', null)).toBe(
+      '第 108 月 (2035-12)',
+    );
   });
 });

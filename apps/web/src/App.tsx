@@ -16,10 +16,12 @@ import {
   Undo2,
 } from 'lucide-react';
 import {
+  D,
   applyPlanGroupFilter,
   calculateCashflow,
   calculateEarlySettlement,
   calculateProbabilityBranches,
+  computeMonthlyDailyBudgetSummary,
   evaluateAllPlanGroupsImpact,
   runEntrySensitivityAnalysis,
   runSensitivityAnalysis,
@@ -810,13 +812,42 @@ function YuliuWorkspaceApp() {
     item: Omit<DailyExpenseItem, 'id' | 'createdAt'>,
   ) => {
     if (isPreviewMode) return;
+    const beforeSummary = computeMonthlyDailyBudgetSummary(
+      ledger,
+      entries,
+      item.date.slice(0, 7),
+      item.date,
+      prePeriod,
+    );
     const nextItem: DailyExpenseItem = {
       ...item,
       id: `daily-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       createdAt: new Date().toISOString(),
     };
     const nextList = [...(ledger.dailyExpenses ?? []), nextItem];
+    const afterSummary = computeMonthlyDailyBudgetSummary(
+      { ...ledger, dailyExpenses: nextList },
+      entries,
+      item.date.slice(0, 7),
+      item.date,
+      prePeriod,
+    );
     ws.updateLedger({ dailyExpenses: nextList });
+
+    const cashDelta = D(afterSummary.cashOverspend).minus(D(beforeSummary.cashOverspend));
+    const cardDelta = D(afterSummary.creditCardOverspend).minus(D(beforeSummary.creditCardOverspend));
+    const tagText = `${item.note || '日常消费'} -${fmtMoney(item.amount)}`;
+    if (cashDelta.gt('0.005')) {
+      setUndoToast(
+        afterSummary.mode === 'pre_period' && D(afterSummary.budgetMonthly).lte(0)
+          ? `已记「${tagText}」· 过渡期直扣现金 -${fmtMoney(cashDelta.toFixed(2))}`
+          : `已记「${tagText}」· 超预算扣减余额 -${fmtMoney(cashDelta.toFixed(2))}`,
+      );
+    } else if (cardDelta.gt('0.005')) {
+      setUndoToast(`已记刷卡「${tagText}」· 超预算 ${fmtMoney(cardDelta.toFixed(2))} 下月还卡`);
+    } else {
+      setUndoToast(`已记「${tagText}」· 预算内，可用余额不变`);
+    }
   };
 
   const handleDeleteDailyExpense = (id: string) => {

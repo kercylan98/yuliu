@@ -7,7 +7,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { D, type CashEvent, type MonthlyView } from '@yuliu/shared';
+import { D, computeAgeAtMonthKey, type CashEvent, type MonthlyView } from '@yuliu/shared';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { FLOW_TYPE_META, fmtDelta, fmtMoney } from '../../lib/format.js';
 
@@ -15,6 +15,7 @@ interface MonthDrilldownModalProps {
   periodIndex: number;
   monthlyViews: MonthlyView[];
   events: CashEvent[];
+  birthDate?: string | null;
   onChangePeriod: (nextPeriodIndex: number) => void;
   onJumpToDate: (date: string) => void;
   onClose: () => void;
@@ -24,11 +25,13 @@ export function MonthDrilldownModal({
   periodIndex,
   monthlyViews,
   events,
+  birthDate = null,
   onChangePeriod,
   onJumpToDate,
   onClose,
 }: MonthDrilldownModalProps) {
   const mv = monthlyViews.find((m) => m.periodIndex === periodIndex) ?? monthlyViews[0];
+  const periodAge = computeAgeAtMonthKey(birthDate, mv.monthKey, mv.endDate || mv.startDate);
 
   const monthEvents = useMemo(
     () =>
@@ -94,7 +97,9 @@ export function MonthDrilldownModal({
                 {mv.periodIndex === 0 ? '过渡期收支解剖' : `第 ${mv.periodIndex} 月收支解剖`}
               </h3>
               <p className="truncate text-[11px] text-zinc-400 tabular-nums">
-                {`${mv.startDate} ~ ${mv.endDate} · 共 ${monthEvents.length} 笔流水`}
+                {periodAge !== null
+                  ? `${mv.startDate} ~ ${mv.endDate} · ${periodAge}岁 · 共 ${monthEvents.length} 笔流水`
+                  : `${mv.startDate} ~ ${mv.endDate} · 共 ${monthEvents.length} 笔流水`}
               </p>
             </div>
           </div>

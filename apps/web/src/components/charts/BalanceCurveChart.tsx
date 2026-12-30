@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  formatPeriodLabelWithAge,
   toChartNumber,
   type CashDipPoint,
   type ChartMilestone,
@@ -39,6 +40,7 @@ interface BalanceCurveChartProps {
   stressBandSeries?: MonteCarloPoint[] | null;
   extraMilestones?: ChartMilestone[];
   killLineFloor?: string;
+  birthDate?: string | null;
   height?: number | string;
   onSelectPeriod?: (mv: MonthlyView) => void;
 }
@@ -91,6 +93,7 @@ export function BalanceCurveChart({
   stressBandSeries = null,
   extraMilestones = [],
   killLineFloor = '0',
+  birthDate = null,
   height = 350,
   onSelectPeriod,
 }: BalanceCurveChartProps) {
@@ -367,7 +370,7 @@ export function BalanceCurveChart({
                 <div className="surface-elevated min-w-[220px] rounded-xl p-3 text-xs">
                   <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-2 dark:border-zinc-800">
                     <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                      {mv.label}
+                      {formatPeriodLabelWithAge(mv.label, mv.monthKey, birthDate, mv.endDate || mv.startDate)}
                     </span>
                     {hasBranches && (
                       <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">

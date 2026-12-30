@@ -8,11 +8,12 @@ import {
   FileSpreadsheet,
   FileText,
 } from 'lucide-react';
-import { D, type FullRunResponse } from '@yuliu/shared';
+import { D, computeAgeAtMonthKey, type FullRunResponse } from '@yuliu/shared';
 import { fmtMoney } from '../../lib/format.js';
 
 interface MonthlyTableViewProps {
   runData: FullRunResponse;
+  birthDate?: string | null;
   onExportCsv: () => void;
   onExportExcel?: () => void;
   onExportPdf?: () => void;
@@ -22,6 +23,7 @@ interface MonthlyTableViewProps {
 
 export function MonthlyTableView({
   runData,
+  birthDate = null,
   onExportCsv,
   onExportExcel,
   onExportPdf,
@@ -178,7 +180,11 @@ export function MonthlyTableView({
                     <div className="flex items-center gap-1.5">
                       <span>{mv.periodIndex === 0 ? '过渡期' : `第 ${mv.periodIndex} 月`}</span>
                       <span className="text-[11px] font-normal text-zinc-400">
-                        {mv.periodIndex === 0 ? mv.startDate.slice(5) : mv.monthKey}
+                        {(() => {
+                          const base = mv.periodIndex === 0 ? mv.startDate.slice(5) : mv.monthKey;
+                          const age = computeAgeAtMonthKey(birthDate, mv.monthKey, mv.endDate || mv.startDate);
+                          return age !== null ? `${base} · ${age}岁` : base;
+                        })()}
                       </span>
                       {isMin && (
                         <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
