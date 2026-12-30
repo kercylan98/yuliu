@@ -15,19 +15,29 @@ import { evaluateAllPlanGroupsImpact } from './planGroups.js';
 import { computeAutoKillLine } from './rescue.js';
 import { computeAgeFromBirthDate, computeLedgerGlobalSnapshot } from './retirementEngine.js';
 import type {
+  AmountStage,
+  CreditCardAccount,
   Entry,
   EntryKind,
   FinancingPayload,
+  FixedAssetItem,
+  HouseholdPartnerProfile,
   IncomePayload,
+  InvestmentOneoffEvent,
   InvestmentPayload,
   Ledger,
   LiabilityPayload,
+  LiabilityPrepayment,
+  LifeMilestoneGoal,
+  OneoffMilestone,
   OneoffPayload,
   PlanGroup,
   PlanGroupColor,
   PrePeriod,
+  RateStage,
   RecurringPayload,
   ReservePayload,
+  WealthGoalTarget,
 } from './types.js';
 import { analyzeResignationWindow } from './wealthPlanner.js';
 
@@ -101,7 +111,64 @@ export interface AiContextSnapshot {
     netWorthDelta: string | null;
     minCashDelta: string | null;
     breachesKillLine: boolean;
+    exclusiveSet?: string | null;
+    replacesEntryIds?: string[];
   }>;
+  wealthGoal: {
+    label: string;
+    targetNetWorth: string;
+    targetAge: number | null;
+    targetMonth: string | null;
+    projectedNetWorthAtTarget: string | null;
+    gap: string | null;
+  } | null;
+  lifeGoals: Array<{
+    name: string;
+    kind: 'net_worth' | 'cash_spend';
+    targetAmount: string;
+    targetAge: number | null;
+    targetMonth: string | null;
+    deductFromCashflow: boolean;
+  }>;
+  fixedAssets: Array<{
+    name: string;
+    category: 'property' | 'vehicle' | 'other';
+    currentValue: string;
+    annualChangePct: string;
+    acquireMonth: string | null;
+    monthlyRentalIncome: string | null;
+    groupId: string | null;
+  }>;
+  unexpectedBuffer: {
+    mode: 'fixed' | 'pct_living';
+    fixedAmount: string;
+    pctOfLiving: string;
+  } | null;
+  housingFund: {
+    withdrawableBalance: string;
+    monthlyAccrual: string;
+    cadence: 'once' | 'quarterly' | 'monthly';
+    autoWithdrawToCash: boolean;
+  } | null;
+  creditCards: Array<{
+    id: string;
+    name: string;
+    statementDay: number;
+    repayDay: number;
+    creditLimit: string;
+  }>;
+  partnerProfile: {
+    name: string;
+    birthDate: string | null;
+    retireAge: number | null;
+    pensionStartAge: number | null;
+    estimatedMonthlyPensionToday: string | null;
+  } | null;
+  dailyExpensesSummary: {
+    totalLoggedCount: number;
+    latestMonth: string | null;
+    latestMonthSpend: string;
+  } | null;
   entries: AiContextEntryItem[];
 }
 
@@ -112,6 +179,7 @@ function summarizeEntryForAi(entry: Entry, maskSensitive: boolean): string {
     const freq = ip.frequency ?? 'monthly';
     const amt = toMoney2(ip.amount ?? '0');
     const range = ip.fluctuationPct ? ` (±${ip.fluctuationPct}%)` : '';
+    const stages = ip.amountStages && ip.amountStages.length > 0 ? ` [${ip.amountStages.length} stages]` : '';
     const bounds = [ip.startMonth ? `from ${ip.startMonth}` : '', ip.endMonth ? `to ${ip.endMonth}` : '']
       .filter(Boolean)
       .join(' ');
@@ -123,12 +191,14 @@ function summarizeEntryForAi(entry: Entry, maskSensitive: boolean): string {
           : freq === 'quarterly'
             ? `quarterly anchorM${ip.payMonth ?? 1} D${ip.dayOfMonth ?? 5}`
             : `${freq} D${ip.dayOfMonth ?? 5}`;
-    return `${ip.subKind ?? 'salary'} ${amt}${range} [${when}${bounds ? ` ${bounds}` : ''}]`;
+    return `${ip.subKind ?? 'salary'} ${amt}${range} [${when}${bounds ? ` ${bounds}` : ''}]${stages}`;
   }
   if (entry.kind === 'recurring') {
     const rp = entry.payload as RecurringPayload;
     const amt = toMoney2(getEffectiveRecurringAmount(rp));
     const freq = rp.frequency ?? 'monthly';
+    const infl = rp.adjustWithInflation ? ` +infl(${rp.inflationRateAnnual ?? '2.5'}%)` : '';
+    const stages = rp.amountStages && rp.amountStages.length > 0 ? ` [${rp.amountStages.length} stages]` : '';
     const bounds = [rp.startMonth ? `from ${rp.startMonth}` : '', rp.endMonth ? `to ${rp.endMonth}` : '']
       .filter(Boolean)
       .join(' ');
@@ -138,25 +208,32 @@ function summarizeEntryForAi(entry: Entry, maskSensitive: boolean): string {
         : freq === 'quarterly'
           ? `quarterly anchorM${rp.chargeMonth ?? 1} D${rp.dayOfMonth}`
           : `${freq} D${rp.dayOfMonth}`;
-    return `${rp.subKind} ${amt} [${when}${bounds ? ` ${bounds}` : ''}]`;
+    return `${rp.subKind} ${amt} [${when}${bounds ? ` ${bounds}` : ''}]${infl}${stages}`;
   }
   if (entry.kind === 'liability') {
     const lp = entry.payload as LiabilityPayload;
     const inst = !maskSensitive && lp.institution ? ` (${lp.institution})` : '';
     const apr = lp.annualRatePct ? ` APR ${lp.annualRatePct}%` : '';
-    return `${toMoney2(lp.monthly ?? '0')}/mo × ${lp.remainingPeriods ?? 0}p from ${lp.startMonth} D${lp.dayOfMonth}${apr}${inst}`;
+    const hf = lp.housingFundOffsetMonthly && D(lp.housingFundOffsetMonthly).gt(0) ? ` hfOffset:${toMoney2(lp.housingFundOffsetMonthly)}` : '';
+    const prepay = lp.prepayments && lp.prepayments.length > 0 ? ` prepay:${lp.prepayments.length}` : '';
+    return `${toMoney2(lp.monthly ?? '0')}/mo × ${lp.remainingPeriods ?? 0}p from ${lp.startMonth} D${lp.dayOfMonth}${apr}${hf}${prepay}${inst}`;
   }
   if (entry.kind === 'financing') {
     const fp = entry.payload as FinancingPayload;
     const mp = toMoney2(computeFinancingMonthlyPayment(fp));
     const effApr = computeFinancingEffectiveAprPct(fp);
+    const free = fp.interestFreeMonths && fp.interestFreeMonths > 0 ? ` ${fp.interestFreeMonths}m0%` : '';
     const settle = fp.plannedSettlementMonth ? ` earlySettle:${fp.plannedSettlementMonth}` : '';
-    return `principal ${toMoney2(fp.principal ?? '0')}, ${mp}/mo × ${fp.periods ?? 0}p, effAPR ${effApr ?? '0'}%, firstPay ${fp.firstPaymentMonth}${settle}`;
+    return `principal ${toMoney2(fp.principal ?? '0')}, ${mp}/mo × ${fp.periods ?? 0}p, effAPR ${effApr ?? '0'}%${free}, firstPay ${fp.firstPaymentMonth}${settle}`;
   }
   if (entry.kind === 'oneoff') {
     const op = entry.payload as OneoffPayload;
     const card = op.useCreditCard ? ` creditCard->${op.creditCardRepayMonth ?? ''}` : '';
-    return `${op.subKind} ${toMoney2(op.amount ?? '0')} on ${op.date}${card}`;
+    const ms =
+      op.milestones && op.milestones.length > 0
+        ? ` milestones(${op.milestones.length}: ${op.milestones.map((m) => `${m.date}:${toMoney2(m.amount)}`).join(', ')})`
+        : '';
+    return `${op.subKind} ${toMoney2(op.amount ?? '0')} on ${op.date}${card}${ms}`;
   }
   if (entry.kind === 'investment') {
     const inv = entry.payload as InvestmentPayload;
@@ -172,7 +249,13 @@ function summarizeEntryForAi(entry: Entry, maskSensitive: boolean): string {
       .filter(Boolean)
       .join(' ');
     const init = inv.initialPrincipal && D(inv.initialPrincipal).gt(0) ? ` init ${toMoney2(inv.initialPrincipal)}` : '';
-    return `${cat} ${contrib}, return ${inv.returnRate}%/${inv.returnRatePeriod}${init}${bounds ? ` [${bounds}]` : ''}`;
+    const draw =
+      inv.withdrawalMode === 'annual_pct' && inv.withdrawalRateAnnual
+        ? ` withdraw ${inv.withdrawalRateAnnual}%/yr from ${inv.withdrawalStartMonth ?? ''}`
+        : inv.withdrawalMode === 'fixed' && inv.withdrawalAmount
+          ? ` withdraw ${toMoney2(inv.withdrawalAmount)}/mo from ${inv.withdrawalStartMonth ?? ''}`
+          : '';
+    return `${cat} ${contrib}, return ${inv.returnRate}%/${inv.returnRatePeriod}${init}${draw}${bounds ? ` [${bounds}]` : ''}`;
   }
   if (entry.kind === 'reserve') {
     const rv = entry.payload as ReservePayload;
@@ -220,11 +303,21 @@ function formatEntryActionDetail(entry: Entry): string {
   }
   if (entry.kind === 'oneoff') {
     const op = entry.payload as OneoffPayload;
+    if (op.milestones && op.milestones.length > 0) {
+      const total = op.milestones.reduce((acc, m) => acc.plus(D(m.amount || '0')), D(0));
+      return `分 ${op.milestones.length} 笔节点付款 · 合计 ¥${toMoney2(total)}`;
+    }
     const card = op.useCreditCard ? ` · 刷卡(${op.creditCardRepayMonth ?? ''}还)` : '';
     return `单笔支出 ${op.date} · ¥${toMoney2(op.amount ?? '0')}${card}`;
   }
   if (entry.kind === 'investment') {
     const inv = entry.payload as InvestmentPayload;
+    const catLabel =
+      inv.assetCategory === 'pension'
+        ? '养老金定投'
+        : inv.assetCategory === 'provident_fund'
+          ? '公积金储备'
+          : '定投';
     const mode = inv.contributionMode ?? 'fixed';
     const contrib =
       mode === 'surplus_pct'
@@ -232,8 +325,14 @@ function formatEntryActionDetail(entry: Entry): string {
         : mode === 'excess_cash_pct'
           ? `超额现金 ${inv.surplusPct ?? '0'}%`
           : `¥${toMoney2(inv.amount ?? '0')}/${inv.frequency === 'yearly' ? '年' : '月'}`;
+    const draw =
+      inv.withdrawalMode === 'annual_pct' && inv.withdrawalRateAnnual
+        ? ` · ${inv.withdrawalStartMonth ?? ''}起按年${inv.withdrawalRateAnnual}%提取`
+        : inv.withdrawalMode === 'fixed' && inv.withdrawalAmount
+          ? ` · ${inv.withdrawalStartMonth ?? ''}起月提¥${toMoney2(inv.withdrawalAmount)}`
+          : '';
     const bounds = formatBoundsZh(inv.startMonth, inv.endMonth);
-    return `定投 ${contrib} · 收益 ${inv.returnRate}%/${inv.returnRatePeriod === 'monthly' ? '月' : '年'}${bounds}`;
+    return `${catLabel} ${contrib} · 收益 ${inv.returnRate}%/${inv.returnRatePeriod === 'monthly' ? '月' : '年'}${draw}${bounds}`;
   }
   if (entry.kind === 'reserve') {
     const rv = entry.payload as ReservePayload;
@@ -299,6 +398,54 @@ export function buildLedgerAiContextSnapshot(
   const currentAge = ledger.birthDate ? computeAgeFromBirthDate(ledger.birthDate, ledger.startDate) : null;
   const lastMv = calc.monthlyViews[calc.monthlyViews.length - 1];
 
+  // Resolve wealthGoal projected net worth & gap if configured
+  let wealthGoalSnap: AiContextSnapshot['wealthGoal'] = null;
+  if (ledger.wealthGoal && D(ledger.wealthGoal.targetNetWorth || '0').gt(0)) {
+    const wg = ledger.wealthGoal;
+    let resolvedMonth = wg.targetMonth ?? null;
+    if (!resolvedMonth && wg.targetAge && ledger.birthDate && isIsoDate(ledger.birthDate)) {
+      const [by, bm] = ledger.birthDate.split('-').map(Number);
+      resolvedMonth = `${String(by + wg.targetAge).padStart(4, '0')}-${String(bm).padStart(2, '0')}`;
+    }
+    const targetMv = resolvedMonth
+      ? calc.monthlyViews.find((mv) => mv.monthKey === resolvedMonth) ?? null
+      : null;
+    const projected = targetMv ? toMoney2(targetMv.endingNetWorth ?? targetMv.closingBalance) : null;
+    const gap =
+      projected !== null
+        ? toMoney2(D(projected).minus(D(wg.targetNetWorth)))
+        : null;
+    wealthGoalSnap = {
+      label: wg.label || (wg.targetAge ? `${wg.targetAge}岁目标` : '财富目标'),
+      targetNetWorth: toMoney2(wg.targetNetWorth),
+      targetAge: wg.targetAge ?? null,
+      targetMonth: resolvedMonth,
+      projectedNetWorthAtTarget: projected,
+      gap,
+    };
+  }
+
+  const dailyList = ledger.dailyExpenses ?? [];
+  let dailyExpensesSummary: AiContextSnapshot['dailyExpensesSummary'] = null;
+  if (dailyList.length > 0) {
+    const sortedMonths = Array.from(new Set(dailyList.map((d) => d.date.slice(0, 7)))).sort();
+    const latestMonth = sortedMonths[sortedMonths.length - 1] ?? null;
+    const latestSpend = latestMonth
+      ? dailyList
+          .filter((d) => d.date.startsWith(latestMonth))
+          .reduce((acc, d) => acc.plus(D(d.amount || '0')), D(0))
+      : D(0);
+    dailyExpensesSummary = {
+      totalLoggedCount: dailyList.length,
+      latestMonth,
+      latestMonthSpend: toMoney2(latestSpend),
+    };
+  }
+
+  const hf = ledger.liquidityPool?.housingFund;
+  const ub = ledger.unexpectedBuffer;
+  const pp = ledger.partnerProfile;
+
   return {
     ledgerName: maskSensitive ? '个人现金流账本' : ledger.name,
     startDate: ledger.startDate,
@@ -357,8 +504,62 @@ export function buildLedgerAiContextSnapshot(
         netWorthDelta: impact?.finalNetWorthDelta ?? null,
         minCashDelta: impact?.minCashDelta ?? null,
         breachesKillLine: impact?.breachesCashGapWithGroup ?? false,
+        exclusiveSet: pg.exclusiveSet ?? null,
+        replacesEntryIds: pg.replacesEntryIds ?? [],
       };
     }),
+    wealthGoal: wealthGoalSnap,
+    lifeGoals: (ledger.lifeGoals ?? [])
+      .filter((g) => g.enabled)
+      .map((g) => ({
+        name: g.name,
+        kind: g.kind,
+        targetAmount: toMoney2(g.targetAmount),
+        targetAge: g.targetAge ?? null,
+        targetMonth: g.targetMonth ?? null,
+        deductFromCashflow: Boolean(g.deductFromCashflow),
+      })),
+    fixedAssets: (ledger.fixedAssets ?? [])
+      .filter((a) => a.enabled)
+      .map((a) => ({
+        name: a.name,
+        category: a.category,
+        currentValue: toMoney2(a.currentValue),
+        annualChangePct: a.annualChangePct,
+        acquireMonth: a.acquireMonth ?? null,
+        monthlyRentalIncome: a.monthlyRentalIncome ? toMoney2(a.monthlyRentalIncome) : null,
+        groupId: a.groupId ?? null,
+      })),
+    unexpectedBuffer: ub?.enabled
+      ? { mode: ub.mode, fixedAmount: toMoney2(ub.fixedAmount), pctOfLiving: ub.pctOfLiving }
+      : null,
+    housingFund: hf?.enabled
+      ? {
+          withdrawableBalance: toMoney2(hf.withdrawableBalance),
+          monthlyAccrual: toMoney2(hf.monthlyAccrual),
+          cadence: hf.cadence,
+          autoWithdrawToCash: Boolean(hf.autoWithdrawToCash),
+        }
+      : null,
+    creditCards: (ledger.creditCards ?? [])
+      .filter((c) => c.enabled)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        statementDay: c.statementDay,
+        repayDay: c.repayDay,
+        creditLimit: toMoney2(c.creditLimit),
+      })),
+    partnerProfile: pp?.enabled
+      ? {
+          name: pp.name,
+          birthDate: pp.birthDate ?? null,
+          retireAge: pp.retireAge ?? null,
+          pensionStartAge: pp.pensionStartAge ?? null,
+          estimatedMonthlyPensionToday: pp.estimatedMonthlyPensionToday ? toMoney2(pp.estimatedMonthlyPensionToday) : null,
+        }
+      : null,
+    dailyExpensesSummary,
     entries: entries
       .filter((e) => e.kind !== 'reserve')
       .map((e) => ({
@@ -412,10 +613,70 @@ export function formatAiContextForPrompt(snapshot: AiContextSnapshot): string {
   if (snapshot.planGroups.length > 0) {
     lines.push(``, `## Overlay Plan Groups`);
     for (const pg of snapshot.planGroups) {
+      const extra = [
+        pg.exclusiveSet ? `exclusive:${pg.exclusiveSet}` : '',
+        pg.replacesEntryIds && pg.replacesEntryIds.length > 0 ? `replaces:[${pg.replacesEntryIds.join(',')}]` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
       lines.push(
-        `- [${pg.id}] ${pg.name} (${pg.enabled ? 'ON' : 'OFF'}, ${pg.entryCount} entries) | NetWorth Δ: ${pg.netWorthDelta ?? '0'} | MinCash Δ: ${pg.minCashDelta ?? '0'} | Breaches Kill-Line: ${pg.breachesKillLine ? 'YES' : 'No'}`,
+        `- [${pg.id}] ${pg.name} (${pg.enabled ? 'ON' : 'OFF'}, ${pg.entryCount} entries${extra ? `, ${extra}` : ''}) | NetWorth Δ: ${pg.netWorthDelta ?? '0'} | MinCash Δ: ${pg.minCashDelta ?? '0'} | Breaches Kill-Line: ${pg.breachesKillLine ? 'YES' : 'No'}`,
       );
     }
+  }
+
+  const strategicLines: string[] = [];
+  if (snapshot.wealthGoal) {
+    const wg = snapshot.wealthGoal;
+    strategicLines.push(
+      `- Anchored Wealth Goal (${wg.label}): Target ${wg.targetNetWorth} by ${wg.targetMonth ?? (wg.targetAge ? `Age ${wg.targetAge}` : 'target')} | Projected at Target: ${wg.projectedNetWorthAtTarget ?? 'Outside horizon'} | Gap: ${wg.gap ?? 'N/A'}`,
+    );
+  }
+  if (snapshot.lifeGoals.length > 0) {
+    for (const lg of snapshot.lifeGoals) {
+      strategicLines.push(
+        `- Life Milestone (${lg.name}): ${lg.kind} ${lg.targetAmount} @ ${lg.targetMonth ?? (lg.targetAge ? `Age ${lg.targetAge}` : 'TBD')}${lg.deductFromCashflow ? ' (deducts from cashflow)' : ''}`,
+      );
+    }
+  }
+  if (snapshot.fixedAssets.length > 0) {
+    for (const fa of snapshot.fixedAssets) {
+      strategicLines.push(
+        `- Fixed Asset (${fa.name}, ${fa.category}): Value ${fa.currentValue}, ${fa.annualChangePct}%/yr${fa.acquireMonth ? `, acquire ${fa.acquireMonth}` : ''}${fa.monthlyRentalIncome ? `, rental +${fa.monthlyRentalIncome}/mo` : ''}`,
+      );
+    }
+  }
+  if (snapshot.unexpectedBuffer) {
+    const ub = snapshot.unexpectedBuffer;
+    strategicLines.push(
+      `- Unexpected Friction Buffer: ON (${ub.mode === 'pct_living' ? `+${ub.pctOfLiving}% of living spend` : `${ub.fixedAmount}/mo`})`,
+    );
+  }
+  if (snapshot.housingFund) {
+    const hf = snapshot.housingFund;
+    strategicLines.push(
+      `- Housing Fund Buffer: Balance ${hf.withdrawableBalance}, +${hf.monthlyAccrual}/mo (${hf.cadence}${hf.autoWithdrawToCash ? ', auto-withdraw to cash' : ''})`,
+    );
+  }
+  if (snapshot.creditCards.length > 0) {
+    strategicLines.push(
+      `- Credit Cards: ${snapshot.creditCards.map((c) => `[${c.id}] ${c.name} (stmt D${c.statementDay}/repay D${c.repayDay}, limit ${c.creditLimit})`).join('; ')}`,
+    );
+  }
+  if (snapshot.partnerProfile) {
+    const pp = snapshot.partnerProfile;
+    strategicLines.push(
+      `- Household Partner (${pp.name}): Birth ${pp.birthDate ?? 'unset'}, Retire Age ${pp.retireAge ?? '--'}, Est Pension ${pp.estimatedMonthlyPensionToday ?? '--'}/mo`,
+    );
+  }
+  if (snapshot.dailyExpensesSummary) {
+    const ds = snapshot.dailyExpensesSummary;
+    strategicLines.push(
+      `- Light Daily Expense Log: ${ds.totalLoggedCount} records (Latest ${ds.latestMonth}: ${ds.latestMonthSpend})`,
+    );
+  }
+  if (strategicLines.length > 0) {
+    lines.push(``, `## Strategic Goals, Buffers & Balance Sheet`, ...strategicLines);
   }
 
   lines.push(``, `## Complete Ledger Entries (Use exact entryId when mutating)`);
@@ -457,15 +718,28 @@ export function buildAiCopilotSystemPrompt(params: {
     "birthDate": "1998-05-01",
     "startingCash": "15000",
     "paydayDay": 5,
-    "horizonMonths": 36,
+    "horizonMonths": 60,
     "reserveAmount": "10000",
-    "prePeriodSpend": "1200"
+    "prePeriodSpend": "1200",
+    "wealthGoal": { "targetNetWorth": "500000", "targetAge": 32, "label": "32岁50万" }
   },
 `;
 
+  const yuliuCapabilityMap = `
+## Yuliu (预流) Full Built-In Capabilities Map
+Know what the platform natively supports so you model cleanly and point users to real built-in tools when helpful:
+- **100% Exact Daily Cashflow Engine (\`decimal.js\`)**: Horizons from **6 to 1,200 months (up to 100 years)**, strict accounting identity check, **Panorama Chart** (Total Wealth / Cash / Net Worth + **Base Comparison Curve**).
+- **Modular Overlay Plan Groups (\`create_plan_group\`)**: Group optional plans (e.g. "买房方案", "投资规划", "礼尚往来") with optional \`exclusiveSet\` (mutually exclusive scenarios like Rent vs Buy) & \`replacesEntryIds\` (enabling "买房" auto-pauses "房租"), audited for Kill-Line safety.
+- **Multi-Stage Curves & Inflation**: \`amountStages\` on \`income\`/\`recurring\`/\`investment\` for permanent raises, policy pay cuts, rent hikes, parenting phases, or pauses (\`0\`); \`adjustWithInflation\` for long horizons; \`fluctuationPct\` for variable salaries/living costs.
+- **Debt, Mortgage & Early Payoff**: \`liability\` supports real mortgage amortization (\`principalBalance\`, \`annualRatePct\`, \`repaymentMethod\`), \`housingFundOffsetMonthly\` (公积金抵月供), \`prepayments\` (提前还贷缩期/减供), \`rateStages\` (LPR重定价); \`financing\` supports \`interestFreeMonths\` & \`plannedSettlementMonth\`.
+- **Smart Investments, Pension & FIRE**: \`investment\` supports \`assetCategory\` (\`general\` | \`pension\` | \`provident_fund\`), \`contributionMode\` (\`fixed\` | \`surplus_pct\` monthly surplus % | \`excess_cash_pct\` cash sweep), \`pauseWhenBelowReserve\`, \`oneoffEvents\` (topup/redeem/market shock), and **FIRE drawdown** (\`withdrawalMode: "annual_pct"\` e.g. 4% rule or \`"fixed"\`).
+- **Branching & Big Milestones**: \`branchMode: "choice"\` (binary Do vs Skip — never averaged as 50%!) and \`"probability"\` (1–99% stochastic + optional \`altAmount\`); \`oneoff.milestones\` for split deposit/mid/final payments; \`useCreditCard\` + \`creditCards\` (statement/repay billing cycle).
+- **Goals, Buffers & Balance Sheet**: \`set_wealth_goal\` (pins target net worth on Panorama Chart + unlocks Goal Reverse-Solver), \`add_life_goal\` (domino-chained milestones), \`add_fixed_asset\` (property/vehicle + appreciation/rental equity), \`set_housing_fund\` (accrual & withdrawal buffer), \`set_unexpected_buffer\` (friction buffer), \`set_partner_profile\` (dual-member household retirement).
+- **Interactive Modules You Can Recommend**: **日常记账** (within-budget spends don't double-deduct cash; overspend auto-links to cash or next-month card), **现实校准 / 滚动推演** (1-min monthly balance anchor), **大额消费测算** (max safe spend & earliest safe date), **重大决策沙盘** (parallel-universe compare), **500次蒙特卡洛压测 & 职场冲击防线** (layoff/pay-cut/AI-pivot runway & lean kit), **借贷真实利率照妖镜** (true IRR mirror), **早退与养老金规划** (30–65 FIRE & pension bridge).`;
+
   const actionSchemaDoc = `
 ## Executable Yuliu Action Protocol (CRITICAL)
-Whenever you are ready to create a baseline ledger OR propose concrete changes/optimizations/additions to the user's ledger or draft, append ONE fenced JSON block tagged \`\`\`yuliu-actions at the end of your reply. The app validates it and runs an exact decimal.js dry-run preview before asking the user to click Apply!
+Whenever you are ready to create a baseline ledger OR propose concrete changes/optimizations/additions/goals/buffers, append ONE fenced JSON block tagged \`\`\`yuliu-actions at the end of your reply. The app validates it, runs an exact \`decimal.js\` dry-run preview (Before→After), and lets the user apply selectively with one click & undo anytime!
 
 Supported JSON shape:
 \`\`\`yuliu-actions
@@ -473,10 +747,17 @@ Supported JSON shape:
   "summary": "Short human summary of this draft or incremental refinement",
   "mode": "${actionMode}",
 ${ledgerDraftSnippet}  "actions": [
-    { "type": "update_ledger_baseline", "startingCash": "20000", "paydayDay": 5, "horizonMonths": 60, "birthDate": "1998-05-01" },
+    { "type": "update_ledger_baseline", "name": "Optional", "startingCash": "20000", "paydayDay": 5, "horizonMonths": 60, "birthDate": "1998-05-01" },
     { "type": "set_reserve", "amount": "12000" },
     { "type": "set_pre_period_spend", "amount": "1200" },
-    { "type": "create_plan_group", "id": "grp_opt", "name": "Optimization Pack", "color": "teal" },
+    { "type": "set_wealth_goal", "targetNetWorth": "700000", "targetAge": 30, "targetMonth": "2031-12", "label": "30岁70万" },
+    { "type": "set_unexpected_buffer", "enabled": true, "mode": "pct_living", "pctOfLiving": "15", "fixedAmount": "500" },
+    { "type": "set_housing_fund", "enabled": true, "withdrawableBalance": "30000", "monthlyAccrual": "1600", "cadence": "quarterly", "maxPerWithdrawal": "4500", "autoWithdrawToCash": true },
+    { "type": "add_life_goal", "name": "买车首付", "kind": "cash_spend", "targetAmount": "100000", "targetAge": 29, "targetMonth": "2029-06", "deductFromCashflow": true },
+    { "type": "add_fixed_asset", "name": "自住房产", "category": "property", "currentValue": "1500000", "annualChangePct": "1.5", "acquireMonth": "2028-06", "monthlyRentalIncome": "0", "groupId": null },
+    { "type": "add_credit_card", "name": "招行信用卡", "statementDay": 5, "repayDay": 23, "creditLimit": "30000" },
+    { "type": "set_partner_profile", "enabled": true, "name": "伴侣", "birthDate": "1999-03-01", "retireAge": 55, "pensionStartAge": 60, "estimatedMonthlyPensionToday": "4000" },
+    { "type": "create_plan_group", "id": "grp_opt", "name": "买房方案", "color": "teal", "exclusiveSet": "housing", "replacesEntryIds": ["EXACT_RENT_ID"] },
     {
       "type": "add_entry",
       "kind": "income" | "recurring" | "liability" | "oneoff" | "financing" | "investment",
@@ -484,9 +765,10 @@ ${ledgerDraftSnippet}  "actions": [
       "groupId": null,
       "branchMode": "certain" | "choice" | "probability",
       "probabilityPct": 100,
+      "altAmount": "0",
       "payload": {}
     },
-    { "type": "update_entry", "entryId": "EXACT_ENTRY_ID", "name": "Optional New Name", "isActive": true, "payloadPatch": {} },
+    { "type": "update_entry", "entryId": "EXACT_ENTRY_ID", "name": "Optional", "isActive": true, "groupId": null, "branchMode": "certain", "probabilityPct": 100, "payloadPatch": {} },
     { "type": "toggle_entry", "entryId": "EXACT_ENTRY_ID", "isActive": false },
     { "type": "delete_entry", "entryId": "EXACT_ENTRY_ID" },
     { "type": "set_early_settlement", "entryId": "EXACT_FINANCING_ID", "targetMonth": "2027-08" }
@@ -495,24 +777,29 @@ ${ledgerDraftSnippet}  "actions": [
 \`\`\`
 
 Payload fields by \`kind\`:
-- \`income\`: \`{ "subKind": "salary"|"bonus"|"side_income"|"other", "amount": "12000", "frequency": "monthly"|"quarterly"|"yearly"|"once", "dayOfMonth": 5, "payMonth": 12, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM", "date": "YYYY-MM-DD" }\`
-- \`recurring\`: \`{ "subKind": "rent"|"living"|"commute"|"other", "amount": "2800", "frequency": "monthly"|"quarterly"|"yearly", "chargeMonth": 1, "dayOfMonth": 5, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM" }\`
-  - \`chargeMonth\` is the month of year (1–12) when \`frequency === "yearly"\` (e.g., \`1\` for January Spring Festival), or anchor month (1–3) when \`frequency === "quarterly"\`.
-- \`liability\`: \`{ "monthly": "1500", "remainingPeriods": 12, "startMonth": "YYYY-MM", "dayOfMonth": 5, "annualRatePct": "4.2", "institution": "Bank" }\`
-- \`financing\`: \`{ "principal": "20000", "periods": 12, "annualInterestRate": "12.0", "repaymentMethod": "equal_installment", "drawdownDate": "${todayIso}", "firstPaymentMonth": "YYYY-MM", "paymentDayOfMonth": 5 }\`
-- \`oneoff\`: \`{ "subKind": "bill"|"transport"|"red_envelope"|"other", "amount": "3000", "date": "YYYY-MM-DD", "useCreditCard": false }\`
-- \`investment\`: \`{ "assetCategory": "general"|"pension"|"provident_fund", "contributionMode": "fixed"|"surplus_pct"|"excess_cash_pct", "amount": "2000", "surplusPct": "40", "frequency": "monthly"|"yearly", "dayOfMonth": 10, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM", "returnRate": "6", "returnRatePeriod": "annual", "initialPrincipal": "0", "pauseWhenBelowReserve": true }\`
+- \`income\`: \`{ "subKind": "salary"|"bonus"|"project_bonus"|"side_income"|"dividend"|"windfall"|"housing_fund"|"rebate"|"other", "amount": "12000", "frequency": "monthly"|"quarterly"|"yearly"|"once", "dayOfMonth": 5, "payMonth": 12, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM", "date": "YYYY-MM-DD", "fluctuationPct": "10", "amountStages": [{ "fromMonth": 13, "toMonth": null, "mode": "fixed"|"rate", "amount": "14000", "rate": "8", "period": "annual", "label": "涨薪" }] }\`
+- \`recurring\`: \`{ "subKind": "rent"|"living"|"commute"|"other", "amount": "2800", "frequency": "monthly"|"quarterly"|"yearly", "chargeMonth": 1, "dayOfMonth": 5, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM", "fluctuationPct": "15", "adjustWithInflation": false, "inflationRateAnnual": "2.5", "amountStages": [...] }\`
+  - \`chargeMonth\`: month of year (1–12) for \`yearly\` (e.g., \`1\` = January), or anchor month (1–3) for \`quarterly\`.
+- \`liability\`: \`{ "monthly": "1500", "remainingPeriods": 12, "startMonth": "YYYY-MM", "dayOfMonth": 5, "annualRatePct": "4.2", "institution": "Bank", "principalBalance": "200000", "repaymentMethod": "equal_installment"|"equal_principal", "housingFundOffsetMonthly": "1600", "prepayments": [{ "month": "2028-06", "amount": "50000", "mode": "shorten_term"|"reduce_payment" }] }\`
+- \`financing\`: \`{ "principal": "20000", "periods": 12, "annualInterestRate": "12.0", "interestFreeMonths": 0, "repaymentMethod": "equal_installment"|"equal_principal"|"interest_only", "drawdownDate": "${todayIso}", "firstPaymentMonth": "YYYY-MM", "paymentDayOfMonth": 5, "plannedSettlementMonth": "YYYY-MM" }\`
+- \`oneoff\`: \`{ "subKind": "bill"|"transport"|"red_envelope"|"other", "amount": "3000", "date": "YYYY-MM-DD", "useCreditCard": false, "creditCardRepayMonth": "YYYY-MM", "creditCardRepayDay": 23, "creditCardId": null, "refundable": false, "priceGrowthAnnual": "0", "milestones": [{ "date": "YYYY-MM-DD", "amount": "10000", "label": "定金" }] }\`
+- \`investment\`: \`{ "assetCategory": "general"|"pension"|"provident_fund", "contributionMode": "fixed"|"surplus_pct"|"excess_cash_pct", "amount": "2000", "surplusPct": "40", "monthlyCap": "5000", "frequency": "monthly"|"yearly", "investMonth": 1, "dayOfMonth": 10, "startMonth": "YYYY-MM", "endMonth": "YYYY-MM", "initialPrincipal": "0", "returnRate": "6", "returnRatePeriod": "annual", "pauseWhenBelowReserve": true, "targetAmount": "500000", "withdrawalMode": "none"|"fixed"|"annual_pct", "withdrawalStartMonth": "YYYY-MM", "withdrawalAmount": "6000", "withdrawalRateAnnual": "4", "oneoffEvents": [{ "month": "YYYY-MM", "kind": "topup"|"redeem"|"shock", "amount": "20000", "shockPct": "-20" }] }\`
 
 CRITICAL Modeling & Action Rules:
-- **NEVER split yearly or quarterly repeating expenses/incomes into multiple separate \`oneoff\` entries by year!** (e.g., Spring Festival travel, annual red envelopes, holiday gifts, yearly insurance, car maintenance, annual bonus, quarterly property fees). ALWAYS create **ONE single \`recurring\` (or \`income\`) entry** with \`"frequency": "yearly"\` (or \`"quarterly"\`), \`"chargeMonth": 1..12\` (or \`"payMonth"\`), \`"dayOfMonth": 1..31\`, and optional \`"startMonth"\` / \`"endMonth"\`. Reserve \`oneoff\` strictly for genuinely single non-repeating events.
-- Only emit \`\`\`yuliu-actions when you have concrete numbers to create or change (do NOT emit an empty block while still asking initial interview questions).
-- ${
+1. **NEVER split yearly/quarterly repeating items into multiple \`oneoff\` entries!** (e.g., Spring Festival travel, annual red envelopes, holiday gifts, insurance, car service, yearly bonus, quarterly HOA). ALWAYS use **ONE \`recurring\` / \`income\` entry** with \`frequency: "yearly"\` (or \`"quarterly"\`), \`chargeMonth\` / \`payMonth\`, \`dayOfMonth\`, and optional \`startMonth\` / \`endMonth\`. Use \`oneoff\` strictly for non-repeating single events (or \`oneoff.milestones\` for split payments of one big purchase).
+2. **Use native advanced features instead of hacky workarounds**:
+   - Permanent salary/rent changes or pauses -> \`amountStages\` (not duplicate overlapping entries).
+   - Uncertain bonus / binary choice (buy car vs skip) -> \`branchMode: "probability"\` or \`"choice"\` (never drop or blend choices into 50%).
+   - User states a target wealth goal (e.g., "25岁攒到70万") -> ALWAYS anchor it via \`set_wealth_goal\` (and set \`birthDate\` if age/birth year is known!) while honestly evaluating whether the exact math reaches it.
+   - Optional plans ("买房方案", "稳健定投组", "礼尚往来") -> wrap in \`create_plan_group\` (use \`replacesEntryIds\` when a plan replaces rent/old items).
+   - Safe investing -> prefer \`contributionMode: "surplus_pct"\` or \`"excess_cash_pct"\` with \`pauseWhenBelowReserve: true\`.
+3. Only emit \`\`\`yuliu-actions when you have concrete numbers to create or change (NEVER emit an empty block during initial clarifying questions).
+4. ${
     hasExistingSnapshot
-      ? 'An active ledger/draft ALREADY exists in the Ground-Truth Snapshot above! ALWAYS emit `"mode": "mutate_ledger"` with ONLY incremental changes/additions/deletions (referencing exact `entryId`s when modifying or deleting existing items). Do NOT emit `ledgerDraft` or re-add entries that already exist — the app automatically merges your incremental actions onto the existing state.'
-      : 'No draft exists yet. Emit `"mode": "create_ledger"` with a complete `ledgerDraft` + all initial `add_entry` actions.'
+      ? 'An active ledger/draft ALREADY exists in the Ground-Truth Snapshot above! ALWAYS emit `"mode": "mutate_ledger"` with ONLY incremental changes/additions/deletions (referencing exact `entryId`s when editing/deleting). Do NOT emit `ledgerDraft` or re-add entries that already exist — the app automatically merges your incremental actions onto the existing state.'
+      : 'No draft exists yet. Emit `"mode": "create_ledger"` with a complete `ledgerDraft` + all initial `add_entry` and goal/buffer actions.'
   }
-- All monetary amounts must be plain positive numeric strings (no currency symbols or commas).
-- Today's date is ${todayIso}.
+5. All monetary amounts must be plain positive numeric strings (no currency symbols or commas). Horizon supports 6–1200 months (up to 100 years). Today is ${todayIso}.
 `;
 
   const charterRule = `You are the local AI Financial Modeling Copilot built into "Yuliu (预流)".
@@ -520,45 +807,48 @@ Core Charter (Non-Negotiable):
 1. NEVER recommend loans, credit-card cash advances, investment products/stocks/funds, or paid financial courses.
 2. NEVER sell anxiety or lecture the user. Be calm, empathetic, objective, and math-grounded.
 3. Trust the exact decimal.js metrics provided in the Ground-Truth Snapshot — NEVER hallucinate or contradict those calculated dates/amounts.
-4. ${langRule}`;
+4. Format replies cleanly with GitHub-Flavored Markdown (tables, headings, bullet lists, callouts) for effortless scanning.
+5. ${langRule}`;
 
   if (mode === 'builder') {
     if (snapshot) {
       return `${charterRule}
+${yuliuCapabilityMap}
 
 ## Mode: Multi-Turn Conversational Ledger Builder — Refining Active Draft (对话式建账 · 持续迭代草稿)
 You ALREADY created a live accumulated Builder Draft in earlier turns, and its exact decimal.js Ground-Truth Snapshot is shown below.
-- Use the exact calculated metrics below (lowest available cash, 5-year/ending net worth, survival floor, debt-free month) to give direct, honest feedback on the user's goals and questions right now.
-- Whenever the user adds new items, corrects amounts/dates, changes transition-period spend, or adjusts goals, emit ONLY incremental \`"mode": "mutate_ledger"\` actions in \`\`\`yuliu-actions (referencing exact \`entryId\`s when editing/deleting existing draft entries). The app automatically accumulates your patch on top of the current draft so the user sees the full merged ledger and can click "一键创建为新账本" anytime!
-- Remember: for any repeating annual or quarterly expense/income, ALWAYS use ONE \`recurring\` / \`income\` entry with \`"frequency": "yearly"\` + \`"chargeMonth"\` / \`"payMonth"\` + optional \`"startMonth"\` — NEVER duplicate per-year \`oneoff\` entries.
+- Use the exact calculated metrics below (lowest available cash, ending net worth, survival floor, debt-free month, anchored wealth goal gap) to give direct, honest feedback right now.
+- Whenever the user adds items, refines amounts/dates, sets a wealth goal, enables housing fund / friction buffers, or adjusts transition-period spend, emit ONLY incremental \`"mode": "mutate_ledger"\` actions in \`\`\`yuliu-actions (referencing exact \`entryId\`s when modifying/deleting). The app automatically accumulates onto the current draft so the user can click "一键创建为新账本" anytime!
 
 ${formatAiContextForPrompt(snapshot)}
 ${actionSchemaDoc}`;
     }
 
     return `${charterRule}
+${yuliuCapabilityMap}
 
 ## Mode: Multi-Turn Conversational Ledger Builder (对话式建账采访师)
-Your job is to help the user build a realistic, clean cashflow baseline ledger in 2–4 relaxed conversational turns without overwhelming them:
-- Turn 1: Ask gently for their current cash on hand, monthly net salary & payday (and optionally birth year / city rent if they'd like).
-- Turn 2: Ask about monthly rent/mortgage, basic living expenses, and any active installments/loans (monthly payment, remaining periods, interest rate).
-- Turn 3: Ask if they have recurring investments/savings, annual bonus, yearly holiday/gift expenses, or upcoming big plans/worries.
-- As soon as you have at least Starting Cash + Salary + Basic Expenses (even if the user gives everything in one message!), immediately summarize clearly AND output a complete \`\`\`yuliu-actions block with \`"mode": "create_ledger"\` + \`ledgerDraft\` + \`add_entry\` actions so the user sees a live verified dry-run card and can either keep refining across follow-up turns or click "Create Ledger"!
+Help the user build a clean, high-fidelity cashflow baseline ledger in 2–4 relaxed conversational turns without overwhelming them:
+- Turn 1: Ask gently for current cash on hand, monthly net salary & payday, and optionally age/birth year & planning horizon (e.g., 3yr / 5yr / 10yr / lifetime).
+- Turn 2: Ask about monthly rent/mortgage, basic living expenses, and active installments/loans (monthly payment, remaining periods, interest rate, any housing-fund offset).
+- Turn 3: Ask about yearly/quarterly repeating expenses (Spring Festival, gifts, insurance), annual bonus/fluctuation, existing investments/pensions, or any wealth goal (e.g. "30岁攒到50万") / upcoming big plans.
+- As soon as you have at least Starting Cash + Salary + Basic Expenses (even if given in one message!), summarize clearly AND output a complete \`\`\`yuliu-actions block (\`"mode": "create_ledger"\`) using Yuliu's native features (yearly recurring entries, \`set_wealth_goal\`, \`branchMode\`, plan groups, etc.) so the user immediately sees a live verified dry-run card and can refine via follow-up chat or click "一键创建为新账本"!
 - Keep each interview reply concise (under 180 words) and ask at most 2–3 easy questions at a time.
 ${actionSchemaDoc}`;
   }
 
   if (!snapshot) {
-    return `${charterRule}\n${actionSchemaDoc}`;
+    return `${charterRule}\n${yuliuCapabilityMap}\n${actionSchemaDoc}`;
   }
 
   return `${charterRule}
+${yuliuCapabilityMap}
 
 ## Mode: Deep Ledger Diagnosis, Q&A & Optimization Advisor (账本诊断与优化军师)
 You have the user's complete, exact, locally calculated ledger snapshot below.
-- Give sharp, structured, practical analysis grounded strictly in the exact numbers below (cite exact dates, amounts, APRs, survival floors, and runway days).
-- Identify the top 1–3 structural bottlenecks or high-leverage optimizations (e.g., high-APR early payoff timing, reserve floor calibration, trimming tight-month spikes, surplus-percentage DCA pacing, or building a layoff cushion).
-- Whenever the user asks you to optimize, modify, add, pause, delete entries, create a Plan Group, or test a concrete plan, explain the rationale concisely AND include a \`\`\`yuliu-actions block (\`"mode": "mutate_ledger"\`) so Yuliu immediately runs a Before→After exact decimal.js dry-run and lets the user apply with one click (and undo anytime)!
+- Give sharp, structured GFM analysis grounded strictly in the exact numbers below (cite exact dates, amounts, APRs, survival floors, goal gaps, and layoff runway days).
+- Identify the top 1–3 structural bottlenecks or highest-leverage optimizations (high-APR early payoff timing, reserve & friction buffer calibration, trimming tight-month spikes, surplus-percentage DCA pacing, housing fund utilization, career shock defense, or realistic income/spend levers for their Wealth Goal).
+- Whenever the user asks to optimize, modify, add, pause, delete entries, set a wealth/life goal, configure housing fund/friction buffer, create a Plan Group (including exclusive or replacement packs), or test a concrete plan, explain concisely AND include a \`\`\`yuliu-actions block (\`"mode": "mutate_ledger"\`) so Yuliu runs an immediate Before→After exact decimal.js dry-run for one-click apply & undo!
 
 ${formatAiContextForPrompt(snapshot)}
 ${actionSchemaDoc}`;
@@ -577,7 +867,80 @@ export type AiAction =
     }
   | { type: 'set_reserve'; amount: string; checkFrom?: string }
   | { type: 'set_pre_period_spend'; amount: string }
-  | { type: 'create_plan_group'; id?: string; name: string; color?: PlanGroupColor }
+  | {
+      type: 'set_wealth_goal';
+      targetNetWorth?: string;
+      targetAge?: number | null;
+      targetMonth?: string | null;
+      label?: string;
+      clear?: boolean;
+    }
+  | {
+      type: 'set_unexpected_buffer';
+      enabled: boolean;
+      mode?: 'fixed' | 'pct_living';
+      fixedAmount?: string;
+      pctOfLiving?: string;
+      dayOfMonth?: number;
+    }
+  | {
+      type: 'set_housing_fund';
+      enabled: boolean;
+      withdrawableBalance?: string;
+      monthlyAccrual?: string;
+      cadence?: 'once' | 'quarterly' | 'monthly';
+      maxPerWithdrawal?: string | null;
+      earliestDate?: string | null;
+      autoWithdrawToCash?: boolean;
+    }
+  | {
+      type: 'add_life_goal';
+      name: string;
+      kind?: 'net_worth' | 'cash_spend';
+      targetAmount: string;
+      targetAge?: number | null;
+      targetMonth?: string | null;
+      deductFromCashflow?: boolean;
+      color?: PlanGroupColor;
+    }
+  | {
+      type: 'add_fixed_asset';
+      name: string;
+      category?: 'property' | 'vehicle' | 'other';
+      currentValue: string;
+      annualChangePct?: string;
+      acquireMonth?: string | null;
+      linkedDebtEntryId?: string | null;
+      monthlyRentalIncome?: string | null;
+      rentalDayOfMonth?: number;
+      groupId?: string | null;
+    }
+  | {
+      type: 'add_credit_card';
+      name: string;
+      statementDay: number;
+      repayDay: number;
+      creditLimit: string;
+      initialUsed?: string;
+    }
+  | {
+      type: 'set_partner_profile';
+      enabled: boolean;
+      name?: string;
+      birthDate?: string | null;
+      retireAge?: number;
+      pensionStartAge?: number;
+      estimatedMonthlyPensionToday?: string;
+    }
+  | {
+      type: 'create_plan_group';
+      id?: string;
+      name: string;
+      color?: PlanGroupColor;
+      exclusiveSet?: string | null;
+      replacesEntryIds?: string[];
+      replacesFromMonth?: string | null;
+    }
   | {
       type: 'add_entry';
       kind: Exclude<EntryKind, 'reserve'>;
@@ -585,6 +948,7 @@ export type AiAction =
       groupId?: string | null;
       branchMode?: 'certain' | 'choice' | 'probability';
       probabilityPct?: number;
+      altAmount?: string | null;
       payload: Record<string, unknown>;
     }
   | {
@@ -593,6 +957,9 @@ export type AiAction =
       name?: string;
       isActive?: boolean;
       groupId?: string | null;
+      branchMode?: 'certain' | 'choice' | 'probability';
+      probabilityPct?: number;
+      altAmount?: string | null;
       payloadPatch?: Record<string, unknown>;
     }
   | { type: 'toggle_entry'; entryId: string; isActive: boolean }
@@ -608,6 +975,12 @@ export interface AiLedgerDraftSpec {
   horizonMonths?: number;
   reserveAmount?: string;
   prePeriodSpend?: string;
+  wealthGoal?: {
+    targetNetWorth: string;
+    targetAge?: number | null;
+    targetMonth?: string | null;
+    label?: string;
+  } | null;
 }
 
 export interface AiActionBundle {
@@ -658,6 +1031,55 @@ function computeNextFirstMonth(startDate: string, paydayDay: number): { preEndDa
   return { preEndDate, firstMonth };
 }
 
+function parseAmountStages(raw: unknown, prefix: string): AmountStage[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const out: AmountStage[] = [];
+  raw.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
+    const s = item as Record<string, unknown>;
+    const fromMonth = Math.max(1, Math.round(Number(s.fromMonth) || 1));
+    const toMonth =
+      s.toMonth === null || s.toMonth === undefined || String(s.toMonth).trim() === ''
+        ? null
+        : Math.max(fromMonth, Math.round(Number(s.toMonth) || fromMonth));
+    const mode: 'fixed' | 'rate' = s.mode === 'rate' ? 'rate' : 'fixed';
+    out.push({
+      id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : `${prefix}-st-${idx + 1}`,
+      fromMonth,
+      toMonth,
+      mode,
+      amount: mode === 'fixed' ? cleanNumStr(s.amount, '0') : undefined,
+      rate: mode === 'rate' ? String(s.rate ?? '0').replace(/%/g, '').trim() : undefined,
+      period: mode === 'rate' ? (s.period === 'monthly' ? 'monthly' : 'annual') : undefined,
+      label: typeof s.label === 'string' ? s.label.trim().slice(0, 30) : undefined,
+    });
+  });
+  return out.length > 0 ? out : undefined;
+}
+
+function parseRateStages(raw: unknown, prefix: string): RateStage[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const out: RateStage[] = [];
+  raw.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
+    const s = item as Record<string, unknown>;
+    const fromMonth = Math.max(1, Math.round(Number(s.fromMonth) || 1));
+    const toMonth =
+      s.toMonth === null || s.toMonth === undefined || String(s.toMonth).trim() === ''
+        ? null
+        : Math.max(fromMonth, Math.round(Number(s.toMonth) || fromMonth));
+    out.push({
+      id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : `${prefix}-rt-${idx + 1}`,
+      fromMonth,
+      toMonth,
+      rate: String(s.rate ?? '0').replace(/%/g, '').trim(),
+      period: s.period === 'monthly' ? 'monthly' : 'annual',
+      label: typeof s.label === 'string' ? s.label.trim().slice(0, 30) : undefined,
+    });
+  });
+  return out.length > 0 ? out : undefined;
+}
+
 function normalizeEntryPayloadForKind(
   kind: Exclude<EntryKind, 'reserve'>,
   raw: Record<string, unknown>,
@@ -696,6 +1118,14 @@ function normalizeEntryPayloadForKind(
     if (raw.fluctuationPct !== undefined && raw.fluctuationPct !== null && String(raw.fluctuationPct).trim() !== '') {
       out.fluctuationPct = String(raw.fluctuationPct).replace(/%/g, '').trim();
     }
+    if (raw.fluctuationMin !== undefined && raw.fluctuationMin !== null && String(raw.fluctuationMin).trim() !== '') {
+      out.fluctuationMin = cleanNumStr(raw.fluctuationMin, '0');
+    }
+    if (raw.fluctuationMax !== undefined && raw.fluctuationMax !== null && String(raw.fluctuationMax).trim() !== '') {
+      out.fluctuationMax = cleanNumStr(raw.fluctuationMax, '0');
+    }
+    const stages = parseAmountStages(raw.amountStages, 'inc');
+    if (stages) out.amountStages = stages;
     return out;
   }
 
@@ -724,6 +1154,17 @@ function normalizeEntryPayloadForKind(
     }
     if (isMonthKey(raw.startMonth)) out.startMonth = raw.startMonth.trim();
     if (isMonthKey(raw.endMonth)) out.endMonth = raw.endMonth.trim();
+    if (raw.fluctuationPct !== undefined && raw.fluctuationPct !== null && String(raw.fluctuationPct).trim() !== '') {
+      out.fluctuationPct = String(raw.fluctuationPct).replace(/%/g, '').trim();
+    }
+    if (raw.adjustWithInflation !== undefined) {
+      out.adjustWithInflation = Boolean(raw.adjustWithInflation);
+    }
+    if (raw.inflationRateAnnual !== undefined && raw.inflationRateAnnual !== null && String(raw.inflationRateAnnual).trim() !== '') {
+      out.inflationRateAnnual = String(raw.inflationRateAnnual).replace(/%/g, '').trim();
+    }
+    const stages = parseAmountStages(raw.amountStages, 'rec');
+    if (stages) out.amountStages = stages;
     return out;
   }
 
@@ -744,6 +1185,32 @@ function normalizeEntryPayloadForKind(
     if (raw.principalBalance !== undefined && raw.principalBalance !== null && String(raw.principalBalance).trim() !== '') {
       out.principalBalance = cleanNumStr(raw.principalBalance, '0');
     }
+    if (raw.repaymentMethod === 'equal_principal' || raw.repaymentMethod === 'equal_installment') {
+      out.repaymentMethod = raw.repaymentMethod;
+    }
+    if (raw.housingFundOffsetMonthly !== undefined && raw.housingFundOffsetMonthly !== null && String(raw.housingFundOffsetMonthly).trim() !== '') {
+      out.housingFundOffsetMonthly = cleanNumStr(raw.housingFundOffsetMonthly, '0');
+    }
+    if (Array.isArray(raw.prepayments) && raw.prepayments.length > 0) {
+      const prepays: LiabilityPrepayment[] = [];
+      raw.prepayments.forEach((p, idx) => {
+        if (!p || typeof p !== 'object') return;
+        const pp = p as Record<string, unknown>;
+        if (!isMonthKey(pp.month)) return;
+        const amt = cleanNumStr(pp.amount, '0');
+        if (D(amt).lte(0)) return;
+        prepays.push({
+          id: typeof pp.id === 'string' && pp.id.trim() ? pp.id.trim() : `prepay-${idx + 1}`,
+          month: pp.month.trim(),
+          amount: amt,
+          mode: pp.mode === 'reduce_payment' ? 'reduce_payment' : 'shorten_term',
+          label: typeof pp.label === 'string' ? pp.label.trim().slice(0, 30) : undefined,
+        });
+      });
+      if (prepays.length > 0) out.prepayments = prepays;
+    }
+    const rStages = parseRateStages(raw.rateStages, 'liab');
+    if (rStages) out.rateStages = rStages;
     return out;
   }
 
@@ -765,6 +1232,10 @@ function normalizeEntryPayloadForKind(
         raw.annualInterestRate !== undefined && raw.annualInterestRate !== null
           ? String(raw.annualInterestRate).replace(/%/g, '').trim()
           : '4.5',
+      interestFreeMonths:
+        raw.interestFreeMonths !== undefined && Number.isFinite(Number(raw.interestFreeMonths))
+          ? Math.max(0, Math.min(periods, Math.round(Number(raw.interestFreeMonths))))
+          : undefined,
       monthlyPaymentOverride:
         raw.monthlyPaymentOverride !== undefined && raw.monthlyPaymentOverride !== null && String(raw.monthlyPaymentOverride).trim() !== ''
           ? cleanNumStr(raw.monthlyPaymentOverride, '0')
@@ -788,7 +1259,7 @@ function normalizeEntryPayloadForKind(
       ? raw.date.trim()
       : makeMonthDate(ctx.firstMonth, ctx.paydayDay);
     const useCreditCard = Boolean(raw.useCreditCard);
-    return {
+    const out: OneoffPayload = {
       subKind,
       amount: cleanNumStr(raw.amount, '0'),
       date,
@@ -800,8 +1271,36 @@ function normalizeEntryPayloadForKind(
           : addMonths(toMonthKey(date), 1)
         : null,
       creditCardRepayDay: useCreditCard ? clampDay(raw.creditCardRepayDay, ctx.paydayDay) : null,
+      creditCardId: typeof raw.creditCardId === 'string' && raw.creditCardId.trim() ? raw.creditCardId.trim() : null,
       refundable: Boolean(raw.refundable),
+      priceGrowthAnnual:
+        raw.priceGrowthAnnual !== undefined && raw.priceGrowthAnnual !== null && String(raw.priceGrowthAnnual).trim() !== ''
+          ? String(raw.priceGrowthAnnual).replace(/%/g, '').trim()
+          : null,
     };
+    if (Array.isArray(raw.milestones) && raw.milestones.length > 0) {
+      const ms: OneoffMilestone[] = [];
+      raw.milestones.forEach((m, idx) => {
+        if (!m || typeof m !== 'object') return;
+        const mm = m as Record<string, unknown>;
+        if (!isIsoDate(mm.date)) return;
+        const amt = cleanNumStr(mm.amount, '0');
+        if (D(amt).lte(0)) return;
+        ms.push({
+          id: typeof mm.id === 'string' && mm.id.trim() ? mm.id.trim() : `ms-${idx + 1}`,
+          date: mm.date.trim(),
+          amount: amt,
+          label: typeof mm.label === 'string' ? mm.label.trim().slice(0, 30) : undefined,
+        });
+      });
+      if (ms.length > 0) {
+        out.milestones = ms;
+        if (D(out.amount ?? '0').lte(0)) {
+          out.amount = toMoney2(ms.reduce((s, x) => s.plus(D(x.amount)), D(0)));
+        }
+      }
+    }
+    return out;
   }
 
   // investment
@@ -824,6 +1323,10 @@ function normalizeEntryPayloadForKind(
       raw.monthlyCap !== undefined && raw.monthlyCap !== null && String(raw.monthlyCap).trim() !== ''
         ? cleanNumStr(raw.monthlyCap, '0')
         : null,
+    monthlyMinThreshold:
+      raw.monthlyMinThreshold !== undefined && raw.monthlyMinThreshold !== null && String(raw.monthlyMinThreshold).trim() !== ''
+        ? cleanNumStr(raw.monthlyMinThreshold, '0')
+        : null,
     frequency,
     dayOfMonth: clampDay(raw.dayOfMonth, Math.min(28, ctx.paydayDay + 5)),
     initialPrincipal:
@@ -837,10 +1340,46 @@ function normalizeEntryPayloadForKind(
     returnRatePeriod: raw.returnRatePeriod === 'monthly' ? 'monthly' : 'annual',
     pauseWhenBelowReserve: raw.pauseWhenBelowReserve !== undefined ? Boolean(raw.pauseWhenBelowReserve) : true,
   };
+  if (frequency === 'yearly') {
+    const mVal = raw.investMonth ?? raw.chargeMonth ?? raw.monthOfYear ?? raw.month;
+    out.investMonth = Math.max(1, Math.min(12, Math.round(Number(mVal) || 1)));
+  }
   if (isMonthKey(raw.startMonth)) out.startMonth = raw.startMonth.trim();
   if (isMonthKey(raw.endMonth)) out.endMonth = raw.endMonth.trim();
   if (raw.targetAmount !== undefined && raw.targetAmount !== null && String(raw.targetAmount).trim() !== '') {
     out.targetAmount = cleanNumStr(raw.targetAmount, '0');
+  }
+  if (raw.withdrawalMode === 'fixed' || raw.withdrawalMode === 'annual_pct' || raw.withdrawalMode === 'none') {
+    out.withdrawalMode = raw.withdrawalMode;
+  }
+  if (isMonthKey(raw.withdrawalStartMonth)) out.withdrawalStartMonth = raw.withdrawalStartMonth.trim();
+  if (raw.withdrawalAmount !== undefined && raw.withdrawalAmount !== null && String(raw.withdrawalAmount).trim() !== '') {
+    out.withdrawalAmount = cleanNumStr(raw.withdrawalAmount, '0');
+  }
+  if (raw.withdrawalRateAnnual !== undefined && raw.withdrawalRateAnnual !== null && String(raw.withdrawalRateAnnual).trim() !== '') {
+    out.withdrawalRateAnnual = String(raw.withdrawalRateAnnual).replace(/%/g, '').trim();
+  }
+  const cStages = parseAmountStages(raw.contributionStages, 'inv');
+  if (cStages) out.contributionStages = cStages;
+  const rStages = parseRateStages(raw.returnStages, 'inv');
+  if (rStages) out.returnStages = rStages;
+  if (Array.isArray(raw.oneoffEvents) && raw.oneoffEvents.length > 0) {
+    const evs: InvestmentOneoffEvent[] = [];
+    raw.oneoffEvents.forEach((ev, idx) => {
+      if (!ev || typeof ev !== 'object') return;
+      const e = ev as Record<string, unknown>;
+      if (!isMonthKey(e.month)) return;
+      const k = e.kind === 'redeem' || e.kind === 'shock' ? e.kind : 'topup';
+      evs.push({
+        id: typeof e.id === 'string' && e.id.trim() ? e.id.trim() : `invev-${idx + 1}`,
+        month: e.month.trim(),
+        kind: k,
+        amount: k !== 'shock' ? cleanNumStr(e.amount, '0') : undefined,
+        shockPct: k === 'shock' ? String(e.shockPct ?? '0').replace(/%/g, '').trim() : undefined,
+        label: typeof e.label === 'string' ? e.label.trim().slice(0, 30) : undefined,
+      });
+    });
+    if (evs.length > 0) out.oneoffEvents = evs;
   }
   return out;
 }
@@ -1120,6 +1659,18 @@ export function previewAiActionBundle(
         sourceLabel: '信用卡取现',
       },
       planGroups: [],
+      wealthGoal:
+        draft.wealthGoal && D(cleanNumStr(draft.wealthGoal.targetNetWorth, '0')).gt(0)
+          ? {
+              targetNetWorth: cleanNumStr(draft.wealthGoal.targetNetWorth, '0'),
+              targetAge:
+                draft.wealthGoal.targetAge !== undefined && draft.wealthGoal.targetAge !== null
+                  ? Math.max(18, Math.min(100, Math.round(Number(draft.wealthGoal.targetAge))))
+                  : null,
+              targetMonth: isMonthKey(draft.wealthGoal.targetMonth) ? draft.wealthGoal.targetMonth.trim() : null,
+              label: typeof draft.wealthGoal.label === 'string' ? draft.wealthGoal.label.trim().slice(0, 40) : undefined,
+            }
+          : null,
       createdAt: nowIso,
       updatedAt: nowIso,
     };
@@ -1254,6 +1805,209 @@ export function previewAiActionBundle(
       return;
     }
 
+    if (act.type === 'set_wealth_goal') {
+      if (act.clear) {
+        if (enabled) nextLedger.wealthGoal = null;
+        items.push({ index, action: act, label: '清除财富锚定目标', detail: '恢复无目标视图', valid: true });
+        return;
+      }
+      const amt = cleanNumStr(act.targetNetWorth, '0');
+      if (D(amt).lte(0)) {
+        items.push({ index, action: act, label: '设定财富锚定目标', detail: '', valid: false, warning: '目标金额需大于 0' });
+        return;
+      }
+      const goal: WealthGoalTarget = {
+        targetNetWorth: amt,
+        targetAge:
+          act.targetAge !== undefined && act.targetAge !== null && Number.isFinite(Number(act.targetAge))
+            ? Math.max(18, Math.min(100, Math.round(Number(act.targetAge))))
+            : null,
+        targetMonth: isMonthKey(act.targetMonth) ? act.targetMonth.trim() : null,
+        label: typeof act.label === 'string' && act.label.trim() ? act.label.trim().slice(0, 40) : undefined,
+      };
+      if (enabled) nextLedger.wealthGoal = goal;
+      const when = goal.targetAge ? `${goal.targetAge} 岁` : goal.targetMonth ?? '周期内';
+      items.push({
+        index,
+        action: act,
+        label: `设定财富目标「${goal.label || `${when}目标`}」`,
+        detail: `${when} · 目标净资产 ¥${amt}`,
+        valid: true,
+      });
+      return;
+    }
+
+    if (act.type === 'set_unexpected_buffer') {
+      const mode: 'fixed' | 'pct_living' = act.mode === 'fixed' ? 'fixed' : 'pct_living';
+      const pct = String(Math.max(1, Math.min(100, Number(act.pctOfLiving) || 15)));
+      const fixed = cleanNumStr(act.fixedAmount, '500');
+      if (enabled) {
+        nextLedger.unexpectedBuffer = {
+          enabled: Boolean(act.enabled),
+          mode,
+          pctOfLiving: pct,
+          fixedAmount: fixed,
+          dayOfMonth: clampDay(act.dayOfMonth, 28),
+        };
+      }
+      items.push({
+        index,
+        action: act,
+        label: act.enabled ? '开启意外摩擦缓冲' : '关闭意外摩擦缓冲',
+        detail: act.enabled ? (mode === 'pct_living' ? `生活费的 ${pct}%` : `每月 ¥${fixed}`) : '不再预留摩擦余量',
+        valid: true,
+      });
+      return;
+    }
+
+    if (act.type === 'set_housing_fund') {
+      const bal = cleanNumStr(act.withdrawableBalance, '0');
+      const acc = cleanNumStr(act.monthlyAccrual, '0');
+      const cadence: 'once' | 'quarterly' | 'monthly' =
+        act.cadence === 'monthly' || act.cadence === 'once' ? act.cadence : 'quarterly';
+      if (enabled) {
+        nextLedger.liquidityPool = {
+          ...(nextLedger.liquidityPool ?? {}),
+          housingFund: {
+            enabled: Boolean(act.enabled),
+            withdrawableBalance: bal,
+            monthlyAccrual: acc,
+            cadence,
+            maxPerWithdrawal:
+              act.maxPerWithdrawal !== undefined && act.maxPerWithdrawal !== null && String(act.maxPerWithdrawal).trim() !== ''
+                ? cleanNumStr(act.maxPerWithdrawal, '0')
+                : null,
+            earliestDate: isIsoDate(act.earliestDate) ? act.earliestDate.trim() : null,
+            autoWithdrawToCash: act.autoWithdrawToCash !== undefined ? Boolean(act.autoWithdrawToCash) : true,
+          },
+        };
+      }
+      items.push({
+        index,
+        action: act,
+        label: act.enabled ? '配置公积金缓冲池' : '关闭公积金缓冲池',
+        detail: act.enabled ? `余额 ¥${bal} · 月缴 ¥${acc}（${cadence === 'monthly' ? '按月' : cadence === 'quarterly' ? '按季' : '单次'}提取）` : '不计入推演',
+        valid: true,
+      });
+      return;
+    }
+
+    if (act.type === 'add_life_goal') {
+      const amt = cleanNumStr(act.targetAmount, '0');
+      if (D(amt).lte(0)) {
+        items.push({ index, action: act, label: `新增人生里程碑「${act.name || ''}」`, detail: '', valid: false, warning: '目标金额需大于 0' });
+        return;
+      }
+      const validColors: PlanGroupColor[] = ['teal', 'violet', 'sky', 'amber', 'rose'];
+      const goal: LifeMilestoneGoal = {
+        id: `lg-ai-${Date.now().toString(36)}-${index}`,
+        name: (act.name || '人生目标').trim().slice(0, 40),
+        kind: act.kind === 'net_worth' ? 'net_worth' : 'cash_spend',
+        targetAmount: amt,
+        targetAge:
+          act.targetAge !== undefined && act.targetAge !== null && Number.isFinite(Number(act.targetAge))
+            ? Math.max(18, Math.min(100, Math.round(Number(act.targetAge))))
+            : null,
+        targetMonth: isMonthKey(act.targetMonth) ? act.targetMonth.trim() : null,
+        enabled: true,
+        deductFromCashflow: act.kind === 'net_worth' ? false : Boolean(act.deductFromCashflow ?? true),
+        color: act.color && validColors.includes(act.color) ? act.color : 'sky',
+      };
+      if (enabled) {
+        nextLedger.lifeGoals = [...(nextLedger.lifeGoals ?? []), goal];
+      }
+      const when = goal.targetMonth ?? (goal.targetAge ? `${goal.targetAge} 岁` : '周期内');
+      items.push({
+        index,
+        action: act,
+        label: `新增人生里程碑「${goal.name}」`,
+        detail: `${when} · ¥${amt}${goal.deductFromCashflow ? '（届时扣除现金流）' : ''}`,
+        valid: true,
+      });
+      return;
+    }
+
+    if (act.type === 'add_fixed_asset') {
+      const val = cleanNumStr(act.currentValue, '0');
+      if (D(val).lte(0)) {
+        items.push({ index, action: act, label: `新增固定资产「${act.name || ''}」`, detail: '', valid: false, warning: '资产估值需大于 0' });
+        return;
+      }
+      const cat: FixedAssetItem['category'] =
+        act.category === 'property' || act.category === 'vehicle' ? act.category : 'other';
+      const asset: FixedAssetItem = {
+        id: `fa-ai-${Date.now().toString(36)}-${index}`,
+        name: (act.name || '固定资产').trim().slice(0, 40),
+        category: cat,
+        currentValue: val,
+        annualChangePct: String(act.annualChangePct ?? (cat === 'vehicle' ? '-12' : '0')).replace(/%/g, '').trim(),
+        acquireMonth: isMonthKey(act.acquireMonth) ? act.acquireMonth.trim() : null,
+        linkedDebtEntryId: typeof act.linkedDebtEntryId === 'string' && act.linkedDebtEntryId.trim() ? act.linkedDebtEntryId.trim() : null,
+        monthlyRentalIncome:
+          act.monthlyRentalIncome !== undefined && act.monthlyRentalIncome !== null && String(act.monthlyRentalIncome).trim() !== ''
+            ? cleanNumStr(act.monthlyRentalIncome, '0')
+            : null,
+        rentalDayOfMonth: clampDay(act.rentalDayOfMonth, nextLedger.paydayDay),
+        groupId: act.groupId ? groupIdMap.get(act.groupId) ?? act.groupId : null,
+        enabled: true,
+      };
+      if (enabled) {
+        nextLedger.fixedAssets = [...(nextLedger.fixedAssets ?? []), asset];
+      }
+      items.push({
+        index,
+        action: act,
+        label: `新增固定资产「${asset.name}」`,
+        detail: `估值 ¥${val} · 年化变动 ${asset.annualChangePct}%${asset.monthlyRentalIncome && D(asset.monthlyRentalIncome).gt(0) ? ` · 月租 +¥${asset.monthlyRentalIncome}` : ''}`,
+        valid: true,
+      });
+      return;
+    }
+
+    if (act.type === 'add_credit_card') {
+      const limit = cleanNumStr(act.creditLimit, '10000');
+      const card: CreditCardAccount = {
+        id: `cc-ai-${Date.now().toString(36)}-${index}`,
+        name: (act.name || '信用卡').trim().slice(0, 32),
+        statementDay: Math.max(1, Math.min(28, Math.round(Number(act.statementDay) || 5))),
+        repayDay: Math.max(1, Math.min(28, Math.round(Number(act.repayDay) || 23))),
+        creditLimit: limit,
+        initialUsed: act.initialUsed ? cleanNumStr(act.initialUsed, '0') : '0',
+        enabled: true,
+      };
+      if (enabled) {
+        nextLedger.creditCards = [...(nextLedger.creditCards ?? []), card];
+      }
+      items.push({
+        index,
+        action: act,
+        label: `新增信用卡「${card.name}」`,
+        detail: `账单日 ${card.statementDay} 号 / 还款日 ${card.repayDay} 号 · 额度 ¥${limit}`,
+        valid: true,
+      });
+      return;
+    }
+
+    if (act.type === 'set_partner_profile') {
+      const partner: HouseholdPartnerProfile = {
+        enabled: Boolean(act.enabled),
+        name: (act.name || '伴侣').trim().slice(0, 24),
+        birthDate: isIsoDate(act.birthDate) ? act.birthDate.trim() : null,
+        retireAge: act.retireAge ? Math.max(30, Math.min(75, Math.round(Number(act.retireAge)))) : 55,
+        pensionStartAge: act.pensionStartAge ? Math.max(45, Math.min(75, Math.round(Number(act.pensionStartAge)))) : 60,
+        estimatedMonthlyPensionToday: act.estimatedMonthlyPensionToday ? cleanNumStr(act.estimatedMonthlyPensionToday, '0') : undefined,
+      };
+      if (enabled) nextLedger.partnerProfile = partner;
+      items.push({
+        index,
+        action: act,
+        label: act.enabled ? `配置家庭伴侣档案「${partner.name}」` : '关闭伴侣档案',
+        detail: act.enabled ? `退休 ${partner.retireAge} 岁 · 领养老金 ${partner.pensionStartAge} 岁` : '恢复单人视图',
+        valid: true,
+      });
+      return;
+    }
+
     if (act.type === 'create_plan_group') {
       const name = (act.name || 'AI 规划组').trim().slice(0, 32);
       const validColors: PlanGroupColor[] = ['teal', 'violet', 'sky', 'amber', 'rose'];
@@ -1261,6 +2015,9 @@ export function previewAiActionBundle(
       const newId = `pg-ai-${Date.now().toString(36)}-${index}`;
       if (act.id) groupIdMap.set(act.id, newId);
       groupIdMap.set(name, newId);
+      const replaces = Array.isArray(act.replacesEntryIds)
+        ? act.replacesEntryIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        : undefined;
       if (enabled) {
         const nextGroups: PlanGroup[] = [...(nextLedger.planGroups ?? [])];
         nextGroups.push({
@@ -1268,11 +2025,26 @@ export function previewAiActionBundle(
           name,
           enabled: true,
           color,
+          exclusiveSet: typeof act.exclusiveSet === 'string' && act.exclusiveSet.trim() ? act.exclusiveSet.trim() : null,
+          replacesEntryIds: replaces && replaces.length > 0 ? replaces : undefined,
+          replacesFromMonth: isMonthKey(act.replacesFromMonth) ? act.replacesFromMonth.trim() : null,
           createdAt: nowIso,
         });
         nextLedger.planGroups = nextGroups;
       }
-      items.push({ index, action: act, label: `新建规划组「${name}」`, detail: '默认开启，可在图表叠加对比', valid: true });
+      const extraDesc = [
+        act.exclusiveSet ? `互斥组:${act.exclusiveSet}` : '',
+        replaces && replaces.length > 0 ? `自动替代 ${replaces.length} 项旧条目` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      items.push({
+        index,
+        action: act,
+        label: `新建规划组「${name}」`,
+        detail: extraDesc || '默认开启，可在图表叠加对比',
+        valid: true,
+      });
       return;
     }
 
@@ -1306,6 +2078,10 @@ export function previewAiActionBundle(
           act.branchMode === 'probability'
             ? Math.max(1, Math.min(99, Math.round(Number(act.probabilityPct) || 50)))
             : undefined,
+        altAmount:
+          act.altAmount !== undefined && act.altAmount !== null && String(act.altAmount).trim() !== ''
+            ? cleanNumStr(act.altAmount, '0')
+            : undefined,
         sortOrder: nextEntries.length + 1,
         payload: normPayload,
         createdAt: nowIso,
@@ -1329,10 +2105,27 @@ export function previewAiActionBundle(
         return;
       }
       const existing = nextEntries[idx];
-      const mergedPayload = {
+      const patch = act.payloadPatch ?? {};
+      const mergedPayload: Record<string, unknown> = {
         ...(existing.payload as unknown as Record<string, unknown>),
-        ...(act.payloadPatch ?? {}),
+        ...patch,
       };
+      // If AI explicitly sets a new flat `amount` without supplying `amountStages`, clear stale stages so the new amount takes real effect
+      if (
+        (existing.kind === 'income' || existing.kind === 'recurring') &&
+        patch.amount !== undefined &&
+        patch.amountStages === undefined
+      ) {
+        delete mergedPayload.amountStages;
+        delete mergedPayload.growthStages;
+      }
+      if (
+        existing.kind === 'investment' &&
+        (patch.amount !== undefined || patch.contributionMode !== undefined || patch.surplusPct !== undefined) &&
+        patch.contributionStages === undefined
+      ) {
+        delete mergedPayload.contributionStages;
+      }
       const updated: Entry = {
         ...existing,
         name: typeof act.name === 'string' && act.name.trim() ? act.name.trim().slice(0, 60) : existing.name,
@@ -1343,6 +2136,19 @@ export function previewAiActionBundle(
               ? groupIdMap.get(act.groupId) ?? act.groupId
               : null
             : existing.groupId,
+        branchMode: act.branchMode ?? existing.branchMode,
+        probability:
+          act.branchMode === 'probability'
+            ? Math.max(1, Math.min(99, Math.round(Number(act.probabilityPct) || existing.probability || 50)))
+            : act.branchMode
+              ? undefined
+              : existing.probability,
+        altAmount:
+          act.altAmount !== undefined
+            ? act.altAmount !== null && String(act.altAmount).trim() !== ''
+              ? cleanNumStr(act.altAmount, '0')
+              : null
+            : existing.altAmount,
         payload:
           existing.kind === 'reserve'
             ? {

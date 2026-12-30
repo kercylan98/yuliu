@@ -305,4 +305,107 @@ describe('Local BYOK AI Ledger Bridge (Context Snapshot, Protocol Extraction & D
     ]);
     expect(kept).toHaveLength(2);
   });
+
+  it('7. supports full Yuliu strategic capabilities (wealthGoal, lifeGoals, fixedAssets, housingFund, friction buffer, creditCards, partner, exclusive/replace planGroup, amountStages, milestones & FIRE drawdown)', () => {
+    const built = buildLifeTemplate('cashflow_cliff', 'ai-test-full');
+    const rentEntry = built.entries.find((e) => e.kind === 'recurring' && (e.payload as { subKind?: string }).subKind === 'rent');
+
+    const bundle = {
+      summary: '全能力配置：锚定财富目标 + 公积金缓冲 + 意外缓冲 + 买房替代租房方案 + 4% FIRE 提取',
+      mode: 'mutate_ledger' as const,
+      actions: [
+        { type: 'set_wealth_goal' as const, targetNetWorth: '700000', targetAge: 35, label: '35岁70万' },
+        { type: 'set_unexpected_buffer' as const, enabled: true, mode: 'pct_living' as const, pctOfLiving: '15' },
+        { type: 'set_housing_fund' as const, enabled: true, withdrawableBalance: '25000', monthlyAccrual: '1600', cadence: 'quarterly' as const, autoWithdrawToCash: true },
+        { type: 'add_life_goal' as const, name: '换车基金', kind: 'cash_spend' as const, targetAmount: '120000', targetMonth: '2028-06', deductFromCashflow: true },
+        { type: 'add_credit_card' as const, name: '招行主卡', statementDay: 5, repayDay: 23, creditLimit: '40000' },
+        { type: 'set_partner_profile' as const, enabled: true, name: '伴侣', birthDate: '1999-05-01', retireAge: 55, pensionStartAge: 60, estimatedMonthlyPensionToday: '3800' },
+        {
+          type: 'create_plan_group' as const,
+          id: 'grp_buy_home',
+          name: '买房方案',
+          color: 'teal' as const,
+          exclusiveSet: 'housing',
+          replacesEntryIds: rentEntry ? [rentEntry.id] : [],
+        },
+        {
+          type: 'add_fixed_asset' as const,
+          name: '首套自住房',
+          category: 'property' as const,
+          currentValue: '1600000',
+          annualChangePct: '1.5',
+          acquireMonth: '2028-01',
+          groupId: 'grp_buy_home',
+        },
+        {
+          type: 'add_entry' as const,
+          kind: 'oneoff' as const,
+          name: '装修分阶段付款',
+          groupId: 'grp_buy_home',
+          branchMode: 'choice' as const,
+          payload: {
+            subKind: 'bill',
+            date: '2028-02-01',
+            milestones: [
+              { date: '2028-02-01', amount: '30000', label: '定金' },
+              { date: '2028-05-01', amount: '50000', label: '尾款' },
+            ],
+          },
+        },
+        {
+          type: 'add_entry' as const,
+          kind: 'investment' as const,
+          name: '个人养老金 FIRE 账户',
+          payload: {
+            assetCategory: 'pension',
+            contributionMode: 'surplus_pct',
+            surplusPct: '25',
+            frequency: 'monthly',
+            returnRate: '6',
+            returnRatePeriod: 'annual',
+            withdrawalMode: 'annual_pct',
+            withdrawalStartMonth: '2035-01',
+            withdrawalRateAnnual: '4',
+          },
+        },
+      ],
+    };
+
+    const preview = previewAiActionBundle(bundle, built, '2026-12-30');
+    expect(preview.identityPassed).toBe(true);
+    expect(preview.validCount).toBe(10);
+    expect(preview.nextLedger.wealthGoal?.targetNetWorth).toBe('700000.00');
+    expect(preview.nextLedger.unexpectedBuffer?.enabled).toBe(true);
+    expect(preview.nextLedger.liquidityPool?.housingFund?.enabled).toBe(true);
+    expect(preview.nextLedger.lifeGoals).toHaveLength(1);
+    expect(preview.nextLedger.fixedAssets).toHaveLength(1);
+    expect(preview.nextLedger.creditCards).toHaveLength(1);
+    expect(preview.nextLedger.partnerProfile?.enabled).toBe(true);
+
+    const snap = buildLedgerAiContextSnapshot(preview.nextLedger, preview.nextPrePeriod, preview.nextEntries);
+    expect(snap.wealthGoal?.targetNetWorth).toBe('700000.00');
+    expect(snap.housingFund?.withdrawableBalance).toBe('25000.00');
+    expect(snap.fixedAssets).toHaveLength(1);
+    expect(snap.creditCards).toHaveLength(1);
+    expect(snap.partnerProfile?.name).toBe('伴侣');
+
+    const promptText = formatAiContextForPrompt(snap);
+    expect(promptText).toContain('Strategic Goals, Buffers & Balance Sheet');
+    expect(promptText).toContain('Anchored Wealth Goal');
+    expect(promptText).toContain('Housing Fund Buffer');
+    expect(promptText).toContain('Fixed Asset');
+    expect(promptText).toContain('Household Partner');
+
+    const sysPrompt = buildAiCopilotSystemPrompt({
+      mode: 'advisor',
+      lang: 'zh-CN',
+      todayIso: '2026-12-30',
+      snapshot: snap,
+    });
+    expect(sysPrompt).toContain('Yuliu (预流) Full Built-In Capabilities Map');
+    expect(sysPrompt).toContain('set_wealth_goal');
+    expect(sysPrompt).toContain('amountStages');
+    expect(sysPrompt).toContain('replacesEntryIds');
+    expect(sysPrompt).toContain('withdrawalRateAnnual');
+  });
 });
