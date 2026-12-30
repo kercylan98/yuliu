@@ -68,6 +68,11 @@ export interface RetirementPlanInput {
   earlyBearShock: boolean;
   /** Annual portfolio volatility % for 500-path Monte Carlo (default 14) */
   annualVolatilityPct: number;
+  /** Optional Household Partner dual-member pension stream */
+  partnerEnabled?: boolean;
+  partnerAgeOffset?: number; // partnerAge - primaryAge (e.g. -2 means partner is 2 years younger)
+  partnerPensionStartAge?: number;
+  partnerMonthlyPensionToday?: string;
 }
 
 export interface RetirementYearPoint {
@@ -409,6 +414,17 @@ export function seedRetirementInputFromLedger(
     }
   }
 
+  // Seed household dual-member partner pension stream if enabled on ledger
+  if (ledger.partnerProfile?.enabled) {
+    const pp = ledger.partnerProfile;
+    const partnerCurrentAge = computeAgeFromBirthDate(pp.birthDate, referenceDate);
+    base.partnerEnabled = true;
+    base.partnerAgeOffset =
+      partnerCurrentAge !== null ? partnerCurrentAge - base.currentAge : 0;
+    base.partnerPensionStartAge = Math.max(50, Math.min(75, Math.round(pp.pensionStartAge ?? 58)));
+    base.partnerMonthlyPensionToday = pp.estimatedMonthlyPensionToday || '0';
+  }
+
   return base;
 }
 
@@ -717,6 +733,15 @@ function simulatePath(
         const yearsSinceRetire = age - input.retireAge;
         if (yearsSinceRetire < pensionInfo.selfPaidBridgeYears) {
           annualSocialSelfPayReal = bridgeSelfPayMonthly * 12;
+        }
+      }
+      // Add household partner pension stream once partner reaches their own statutory pensionStartAge!
+      if (input.partnerEnabled && input.partnerMonthlyPensionToday) {
+        const partnerMonthly = Math.max(0, Number(D(input.partnerMonthlyPensionToday).toFixed(2)));
+        const partnerAge = age + (input.partnerAgeOffset ?? 0);
+        const partnerClaimAge = input.partnerPensionStartAge ?? 58;
+        if (partnerMonthly > 0 && partnerAge >= partnerClaimAge) {
+          annualPensionReal += partnerMonthly * 12;
         }
       }
     }

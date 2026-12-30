@@ -3653,6 +3653,210 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '债务省息路线': ['債務省息路線', 'Debt Payoff Plan', '債務節約プラン', '부채 절약 로드맵'],
   '债务清偿优先级路线图': ['債務清償優先級路線圖', 'Debt Payoff Priority Roadmap', '債務完済優先ロードマップ', '부채 상환 우선순위 로드맵'],
   '随时可离职': ['隨時可離職', 'Ready to Quit', 'いつでも退職可', '언제든 퇴사 가능'],
+  '方案 PK 对比': ['方案 PK 對比', 'Compare Plans', 'プラン比較', '플랜 비교'],
+  '平行宇宙方案 PK': ['平行宇宙方案 PK', 'Parallel Scenario PK', 'パラレルプラン比較', '평행 시나리오 비교'],
+  '拍板采用此方案': ['拍板採用此方案', 'Adopt This Plan', 'この案を採用', '이 플랜 채택'],
+  '联动/互斥': ['聯動/互斥', 'Link / Mutex', '連動・排他', '연동/배타'],
+  '互斥方案组（同组内只能启用一个，如买房 vs 租房）': [
+    '互斥方案組（同組內只能啟用一個，如買房 vs 租房）',
+    'Exclusive Set (only 1 active, e.g. Buy vs Rent)',
+    '排他グループ（同グループ内1案のみ有効）',
+    '배타 시나리오 그룹 (한 번에 1개만 활성)',
+  ],
+  '不设互斥（可自由叠加）': ['不設互斥（可自由疊加）', 'Independent (stack freely)', '排他なし（重ね掛け可）', '배타 없음 (자유 중첩)'],
+  '互斥组 A（住房/买房决策）': ['互斥組 A（住房/買房決策）', 'Exclusive Set A (Housing)', '排他グループA（住宅）', '배타 그룹 A (주거/매수)'],
+  '互斥组 B（购车/大额决策）': ['互斥組 B（購車/大額決策）', 'Exclusive Set B (Vehicle / Major)', '排他グループB（車・大型）', '배타 그룹 B (차량/대형)'],
+  '互斥组 C（职业/投资路线）': ['互斥組 C（職業/投資路線）', 'Exclusive Set C (Career / Investing)', '排他グループC（仕事・投資）', '배타 그룹 C (커리어/투자)'],
+  '替代生效月份（留空=自动按本组最早条目月份）': [
+    '替代生效月份（留空=自動按本組最早條目月份）',
+    'Replace From Month (blank = auto earliest in group)',
+    '置換開始月（空欄=グループ最古月に自動連動）',
+    '대체 시작월 (비우면 그룹 최초 항목월 자동 적용)',
+  ],
+  '启用本规划组时，自动停用以下基础条目（如开启买房方案自动停付房租）：': [
+    '啟用本規劃組時，自動停用以下基礎條目（如開啟買房方案自動停付房租）：',
+    'Auto-suppress these base entries when this group is ON (e.g. stop Rent when buying a home):',
+    'このグループ有効時に自動停止する基本項目（例：マイホーム案ONで家賃停止）：',
+    '이 그룹 활성화 시 자동 중지할 기본 항목 (예: 매수 플랜 ON 시 월세 중지):',
+  ],
+  '滚动推演 · 现实校准与偏差复盘': [
+    '滾動推演 · 現實校準與偏差復盤',
+    'Rolling Forecast · Balance Calibration & Variance',
+    'ローリング予測・残高キャリブレーション',
+    '롤링 예측 · 실제 잔액 보정 및 편차 복기',
+  ],
+  '填今天实际余额，保留历史轨迹并从真实余额无缝向前滚动推演': [
+    '填今天實際餘額，保留歷史軌跡並從真實餘額無縫向前滾動推演',
+    'Enter today’s real balance to freeze history and roll future forecasts forward seamlessly',
+    '本日の実残高を入力し、履歴を保持したまま未来予測をシームレスに更新',
+    '오늘 실제 잔액을 입력하면 과거 이력을 유지한 채 미래 예측이 자동 롤링됩니다',
+  ],
+  '清除滚动锚点': ['清除滾動錨點', 'Clear Anchor', 'アンカー解除', '앵커 삭제'],
+  '滚动锚点（冻结历史 · 推荐）': ['滾動錨點（凍結歷史 · 推薦）', 'Rolling Anchor (Freeze History · Recommended)', 'ローリング基準点（履歴保持・推奨）', '롤링 앵커 (이력 유지 · 추천)'],
+  '直接调整起算现金': ['直接調整起算現金', 'Shift Starting Cash', '開始残高を直接調整', '시작 현금 직접 조정'],
+  '原计划当日预期余额': ['原計畫當日預期餘額', 'Planned Balance on Date', '当初予測残高', '원래 계획 예상 잔액'],
+  '偏差归因备注（选填）': ['偏差歸因備註（選填）', 'Variance Note (Optional)', '差異メモ（任意）', '편차 사유 메모 (선택)'],
+  '如：本月少聚餐两次 / 临时修车多花 2400 / 收到项目奖金': [
+    '如：本月少聚餐兩次 / 臨時修車多花 2400 / 收到項目獎金',
+    'e.g. Car repair 2,400 / project bonus received',
+    '例：車の修理2,400 / プロジェクト賞与',
+    '예: 차량 수리 2,400 / 프로젝트 보너스 수령',
+  ],
+  '期间已记日常消费': ['期間已記日常消費', 'Logged Daily Spend', '期間内の記録支出', '기간 내 기록 일상지출'],
+  '滚动锚点': ['滾動錨點', 'Rolling Anchor', 'ローリング点', '롤링 앵커'],
+  '锁定锚点并滚动推演': ['鎖定錨點並滾動推演', 'Lock Anchor & Roll Forward', '基準点を確定し更新', '앵커 확정 및 롤링 예측'],
+  '已清除滚动推演锚点': ['已清除滾動推演錨點', 'Rolling forecast anchor cleared', 'ローリング基準点を解除しました', '롤링 예측 앵커가 삭제되었습니다'],
+  '已更新串联多阶段目标时间线': ['已更新串聯多階段目標時間線', 'Chained life goals updated', '連続ライフ目標を更新しました', '연쇄 생애 목표 타임라인이 업데이트되었습니다'],
+  '单目标破局反推': ['單目標破局反推', 'Single Goal Solver', '単一目標逆算', '단일 목표 역산'],
+  '串联多目标时间线': ['串聯多目標時間線', 'Chained Multi-Goals', '連続ライフ目標', '연쇄 다중 목표'],
+  '把人生连续阶段的大目标（如「30岁 留15万买车/结婚（扣现金）→ 34岁 攒60万首付 → 45岁 200万自由垫」）串在一条时间线上：前序专项支出扣除现金流后，系统自动测算对后续每一个目标的多米诺推迟效应。': [
+    '把人生連續階段的大目標（如「30歲 留15萬買車/結婚（扣現金）→ 34歲 攢60萬首付 → 45歲 200萬自由墊」）串在一條時間線上：前序專項支出扣除現金流後，系統自動測算對後續每一個目標的多米諾推遲效應。',
+    'Chain sequential life milestones (e.g. Car/Wedding -> Downpayment -> Financial Cushion) on one timeline: earlier cash spends automatically ripple into exact domino delays on later goals.',
+    '人生の連続マイルストーン（車・結婚→頭金→自由資金）を1本の軸で管理。先行支出による後続目標へのドミノ遅延を自動算出します。',
+    '인생의 연속 목표(결혼/차량 → 계약금 → 자유 자금)를 한 타임라인에 연결합니다. 선행 현금 지출이 후속 목표에 미치는 도미노 지연을 자동 계산합니다.',
+  ],
+  '专项扣现金': ['專項扣現金', 'Cash Spend (Deducted)', '現金控除あり', '현금 차감'],
+  '现金检验': ['現金檢驗', 'Cash Check', '現金チェック', '현금 점검'],
+  '按期可达成': ['按期可達成', 'On Schedule', '予定通り達成', '예정대로 달성'],
+  '此笔扣款当月将触发活期断流': ['此筆扣款當月將觸發活期斷流', 'Cash spend triggers negative cashflow in target month', 'この支出月に現金不足が発生します', '이 지출월에 현금 부족이 발생합니다'],
+  '快速添加阶段目标：': ['快速新增階段目標：', 'Quick presets:', 'クイック追加：', '빠른 프리셋:'],
+  '买车/结婚基金': ['買車/結婚基金', 'Car / Wedding Fund', '車・結婚資金', '차량/결혼 자금'],
+  '买房首付目标': ['買房首付目標', 'Home Downpayment', '住宅頭金', '주택 계약금'],
+  '百万净资产里程碑': ['百萬淨資產里程碑', '1M Net Worth Milestone', '純資産100万達成', '순자산 100만 달성'],
+  '目标名称，如：买房首付': ['目標名稱，如：買房首付', 'Goal name, e.g. Home Downpayment', '目標名（例：住宅頭金）', '목표 이름 (예: 주택 계약금)'],
+  '目标金额 (¥)': ['目標金額 (¥)', 'Target Amount', '目標額', '목표 금액'],
+  '岁达成': ['歲達成', 'yrs old', '歳で達成', '세 달성'],
+  '专项现金支出': ['專項現金支出', 'Cash Spend Goal', '現金支出目標', '현금 지출 목표'],
+  '总净资产里程碑': ['總淨資產里程碑', 'Net Worth Milestone', '純資産目標', '순자산 목표'],
+  '实扣现金流（测多米诺推迟）': ['實扣現金流（測多米諾推遲）', 'Deduct from cashflow (domino test)', '現金控除して連鎖遅延を試算', '현금 흐름 차감 (도미노 테스트)'],
+  '加入时间线': ['加入時間線', 'Add to Timeline', 'タイムライン追加', '타임라인에 추가'],
+  '进阶规划（专业房贷本息 / LPR / 提前还本 / 阶段月供）': [
+    '進階規劃（專業房貸本息 / LPR / 提前還本 / 階段月供）',
+    'Advanced (Pro Mortgage / LPR / Prepayment / Payment Stages)',
+    '詳細設定（住宅ローン元利・LPR・繰上返済・段階支払）',
+    '고급 설정 (주택담보대출 원리금 / LPR / 중도상환 / 단계 납부)',
+  ],
+  '本息精算': ['本息精算', 'Amortized', '元利精算', '원리금 정산'],
+  'LPR分段': ['LPR分段', 'LPR Stages', 'LPR段階', 'LPR 단계'],
+  '房贷 / 贷款本息精算（选填 · 填剩余本金即启用）': [
+    '房貸 / 貸款本息精算（選填 · 填剩餘本金即啟用）',
+    'Pro Mortgage Amortization (Optional · enter principal to enable)',
+    '住宅ローン元利精算（任意・残元本入力で有効化）',
+    '전문 대출 원리금 정산 (선택 · 잔여 원금 입력 시 활성)',
+  ],
+  '剩余本金 (¥)': ['剩餘本金 (¥)', 'Remaining Principal', '残元本', '잔여 원금'],
+  '留空=按上方固定月供': ['留空=按上方固定月供', 'Blank = fixed monthly payment', '空欄=上の固定月額を使用', '비우면 위 고정 월납부액 사용'],
+  '如 3.6': ['如 3.6', 'e.g. 3.6', '例 3.6', '예: 3.6'],
+  '等额本金（月供递减）': ['等額本金（月供遞減）', 'Equal Principal (Declining)', '元金均等（月額逓減）', '원금균등 (월납 감소)'],
+  '公积金月冲抵 (¥)': ['公積金月沖抵 (¥)', 'Housing Fund Monthly Offset', '公積金月額充当', '주택기금 월 상계'],
+  'LPR 利率分段调整（选填）': ['LPR 利率分段調整（選填）', 'LPR Rate Stages (Optional)', 'LPR段階金利（任意）', 'LPR 단계별 금리 (선택)'],
+  '默认按上方单一利率；如预计 LPR 下调可添加新阶段利率': [
+    '預設按上方單一利率；如預計 LPR 下調可新增新階段利率',
+    'Uses single APR above by default; add stages for expected LPR repricing',
+    '既定は上の単一金利。LPR変動を見込む場合は段階を追加できます',
+    '기본은 위 단일 금리 적용. 향후 금리 조정 예정 시 단계를 추가하세요',
+  ],
+  '提前还本「缩期 vs 减月供」对比': [
+    '提前還本「縮期 vs 減月供」對比',
+    'Prepay Compare: Shorten Term vs Reduce Payment',
+    '繰上返済「期間短縮 vs 返済額軽減」比較',
+    '중도상환 「기간 단축 vs 월납 감액」 비교',
+  ],
+  '缩短年限（更省息）': ['縮短年限（更省息）', 'Shorten Term (Max Interest Saved)', '期間短縮（利息節約大）', '기간 단축 (이자 절약 최대)'],
+  '减少月供（现金流更松）': ['減少月供（現金流更鬆）', 'Reduce Payment (Easier Cashflow)', '返済額軽減（資金繰り楽）', '월납 감액 (현금흐름 여유)'],
+  '选择信用卡（自动按账单日/还款日算免息期）': [
+    '選擇信用卡（自動按帳單日/還款日算免息期）',
+    'Select Credit Card (Auto statement/due grace period)',
+    'クレジットカード選択（締日・支払日から自動算出）',
+    '신용카드 선택 (결제일·상환일 자동 계산)',
+  ],
+  '手动指定还卡月份/日期': ['手動指定還卡月份/日期', 'Manual repay month/day', '返済月・日を手動指定', '상환월/일 직접 지정'],
+  '进阶资产与账户': ['進階資產與帳戶', 'Advanced Assets & Accounts', '詳細資産・口座管理', '고급 자산 및 계좌'],
+  '房产 · 公积金 · 信用卡 · 定期 · 伴侣': [
+    '房產 · 公積金 · 信用卡 · 定期 · 伴侶',
+    'Property · Fund · Cards · Deposits · Partner',
+    '不動産・公積金・カード・定期・配偶者',
+    '부동산 · 기금 · 카드 · 예금 · 배우자',
+  ],
+  '房产估值 / 公积金自动提取 / 多张信用卡账单日 / 定期存款 / 家庭伴侣': [
+    '房產估值 / 公積金自動提取 / 多張信用卡帳單日 / 定期存款 / 家庭伴侶',
+    'Property equity / Auto Housing Fund / Multi-card billing cycles / Term deposits / Household partner',
+    '不動産評価 / 公積金自動引出 / 複数カード締日 / 定期預金 / 世帯パートナー',
+    '부동산 자산 / 기금 자동 인출 / 다중 카드 결제일 / 정기예금 / 가구 배우자',
+  ],
+  '公积金自动提取': ['公積金自動提取', 'Auto Housing Fund', '公積金自動引出', '기금 자동 인출'],
+  '家庭双成员': ['家庭雙成員', 'Household Couple', '世帯2名モード', '부부/2인 가구'],
+  '按需配置': ['按需配置', 'Configure', '設定を開く', '선택 설정'],
+  '房产/固定资产': ['房產/固定資產', 'Property / Assets', '不動産・固定資産', '부동산/고정자산'],
+  '公积金账户': ['公積金帳戶', 'Housing Fund', '公積金口座', '주택기금 계좌'],
+  '多张信用卡': ['多張信用卡', 'Credit Cards', 'クレジットカード', '다중 신용카드'],
+  '定期/锁定资金': ['定期/鎖定資金', 'Term Deposits', '定期・ロック資金', '정기예금/잠금자금'],
+  '开': ['開', 'ON', 'ON', 'ON'],
+  '房产': ['房產', 'Property', '不動産', '부동산'],
+  '车辆': ['車輛', 'Vehicle', '車両', '차량'],
+  '其他资产': ['其他資產', 'Other Asset', 'その他資産', '기타 자산'],
+  '暂停': ['暫停', 'Pause', '一時停止', '일시중지'],
+  '资产名，如：广州自住房': ['資產名，如：廣州自住房', 'Asset name, e.g. Primary Home', '資産名（例：マイホーム）', '자산명 (예: 자가 주택)'],
+  '当前估值 (¥)': ['當前估值 (¥)', 'Market Value', '現在評価額', '현재 평가액'],
+  '年涨跌% (如1.5/-12)': ['年漲跌% (如1.5/-12)', 'Annual % (e.g. 1.5 / -12)', '年率% (例 1.5 / -12)', '연 변동% (예: 1.5 / -12)'],
+  '购入月（空=已持有）': ['購入月（空=已持有）', 'Buy Month (blank = owned)', '取得月（空欄=保有済）', '취득월 (비우면 보유 중)'],
+  '月租金/收益（选填）': ['月租金/收益（選填）', 'Monthly Rent/Yield (Opt.)', '月額賃料・収益（任意）', '월 임대/배당 수익 (선택)'],
+  '不绑定规划组': ['不綁定規劃組', 'No Plan Group', 'グループ連携なし', '플랜 그룹 미연동'],
+  '添加资产': ['新增資產', 'Add Asset', '資産追加', '자산 추가'],
+  '录入房产、车辆等固定资产后，全貌净资产会自动计入估值涨跌与房贷本金偿还形成的真实净值；还可绑定「规划组」做买房方案联动。': [
+    '錄入房產、車輛等固定資產後，全貌淨資產會自動計入估值漲跌與房貸本金償還形成的真實淨值；還可綁定「規劃組」做買房方案聯動。',
+    'Add properties or vehicles to reflect real Balance Sheet equity (valuation changes minus amortized mortgage principal) and optionally link them to a Plan Group.',
+    '不動産や車を追加すると評価変動とローン元本返済を反映した純資産を算出でき、プラン組との連動も可能です。',
+    '부동산·차량 등 고정자산을 등록하면 가치 변동과 대출 원금 상환이 반영된 실제 순자산을 계산하며 플랜 그룹과 연동할 수 있습니다.',
+  ],
+  '开启自动运转后，每月双边缴存会自动累积进公积金余额，并按你设定的周期自动提取回流活期现金或冲抵房贷月供。': [
+    '開啟自動運轉後，每月雙邊繳存會自動累積進公積金餘額，並按你設定的週期自動提取回流活期現金或沖抵房貸月供。',
+    'When enabled, monthly deposits accrue automatically and withdraw into spendable cash on your cadence or offset monthly mortgage payments.',
+    '有効化すると毎月の積立が自動累積し、設定周期で現金へ還流または住宅ローンへ充当されます。',
+    '활성화하면 매월 납입액이 자동 누적되고 설정 주기에 따라 현금으로 인출되거나 대출 월납에 상계됩니다.',
+  ],
+  '开启自动累积与提取': ['開啟自動累積與提取', 'Enable Auto Accrual & Withdraw', '自動積立・引出を有効化', '자동 누적 및 인출 켜기'],
+  '当前账户余额 (¥)': ['當前帳戶餘額 (¥)', 'Current Balance', '現在残高', '현재 잔액'],
+  '双边月缴存额 (¥/月)': ['雙邊月繳存額 (¥/月)', 'Monthly Accrual', '月額積立合計', '월 납입 합계'],
+  '自动提取频率': ['自動提取頻率', 'Withdrawal Cadence', '引出頻度', '자동 인출 주기'],
+  '每月自动提取': ['每月自動提取', 'Monthly', '毎月', '매월'],
+  '每季提取（3/6/9/12月）': ['每季提取（3/6/9/12月）', 'Quarterly (Mar/Jun/Sep/Dec)', '四半期（3/6/9/12月）', '분기별 (3/6/9/12월)'],
+  '仅一次性提取': ['僅一次性提取', 'One-time Lump Sum', '一括1回のみ', '1회 일괄 인출'],
+  '单次提取上限 (空=全额)': ['單次提取上限 (空=全額)', 'Max per Withdrawal (blank=all)', '1回上限（空欄=全額）', '1회 인출 상한 (비우면 전액)'],
+  '录入各张信用卡的账单日、还款日与信用额度。刷卡消费绑定卡片后，系统按真实账单日精确推算还款日（最长 50 天免息期）并预警爆卡风险。': [
+    '錄入各張信用卡的帳單日、還款日與信用額度。刷卡消費綁定卡片後，系統按真實帳單日精確推算還款日（最長 50 天免息期）並預警爆卡風險。',
+    'Configure statement day, due day, and credit limit per card for exact grace-period repayment dates and over-limit alerts.',
+    '各カードの締日・支払日・利用枠を設定すると、正確な支払日と枠超過アラートを自動計算します。',
+    '카드별 결제일·상환일·한도를 등록하면 정확한 상환일과 한도 초과 경고를 자동 계산합니다.',
+  ],
+  '卡名，如：招行信用卡': ['卡名，如：招行信用卡', 'Card name, e.g. Visa Gold', 'カード名（例：楽天カード）', '카드명 (예: 현대카드)'],
+  '账单日 (1-28)': ['帳單日 (1-28)', 'Statement Day', '締日 (1-28)', '결제일 (1-28)'],
+  '还款日 (1-28)': ['還款日 (1-28)', 'Due Day', '支払日 (1-28)', '상환일 (1-28)'],
+  '额度 (¥)': ['額度 (¥)', 'Credit Limit', '利用枠', '신용한도'],
+  '添加卡片': ['新增卡片', 'Add Card', 'カード追加', '카드 추가'],
+  '把未到期的定期存单、大额存单或暂不可动用的资金录在这里：到期前计入「全貌总资产」但不虚增眼前可花活期，到期日自动解锁回流活期池。': [
+    '把未到期的定期存單、大額存單或暫不可動用的資金錄在這裡：到期前計入「全貌總資產」但不虛增眼前可花活期，到期日自動解鎖回流活期池。',
+    'Track locked term deposits here: counted in Total Wealth before maturity without inflating liquid cash, then automatically released into cash on maturity date.',
+    '満期前の定期預金などを登録すると、総資産に含めつつ手元現金を過大評価せず、満期日に自動で現金へ解放されます。',
+    '만기 전 정기예금을 등록하면 총자산에는 반영하되 가용 현금을 부풀리지 않으며, 만기일에 자동으로 현금으로 해제됩니다.',
+  ],
+  '名称，如：1年期大额存单': ['名稱，如：1年期大額存單', 'Name, e.g. 1-Yr Term Deposit', '名称（例：1年定期預金）', '이름 (예: 1년 정기예금)'],
+  '锁定金额 (¥)': ['鎖定金額 (¥)', 'Locked Amount', 'ロック金額', '잠금 금액'],
+  '选择到期日': ['選擇到期日', 'Maturity Date', '満期日を選択', '만기일 선택'],
+  '到期转活期': ['到期轉活期', 'Auto-release', '満期時現金化', '만기 시 현금화'],
+  '开启家庭双成员后，早退与养老金规划会自动并入伴侣到达法定领龄后的第二份养老金流，按双方真实年龄差联动计算。': [
+    '開啟家庭雙成員後，早退與養老金規劃會自動併入伴侶到達法定領齡後的第二份養老金流，按雙方真實年齡差聯動計算。',
+    'Include a household partner’s statutory pension stream aligned by real age difference inside Early Retirement & Pension planning.',
+    '有効化すると配偶者の年金受給開始年齢と年齢差を連動させ、世帯合算の退職計画を自動試算します。',
+    '활성화하면 배우자의 연금 수령 시기와 연령 차이를 연동하여 부부 합산 은퇴 플랜을 자동 계산합니다.',
+  ],
+  '启用家庭双成员': ['啟用家庭雙成員', 'Enable Partner', '世帯2名を有効化', '2인 가구 켜기'],
+  '伴侣': ['伴侶', 'Partner', '配偶者', '배우자'],
+  '成员称呼': ['成員稱呼', 'Member Name', '呼び名', '호칭'],
+  '伴侣出生日期': ['伴侶出生日期', 'Partner Birth Date', '配偶者生年月日', '배우자 생년월일'],
+  '选填出生日期': ['選填出生日期', 'Optional birth date', '生年月日（任意）', '생년월일 (선택)'],
+  '伴侣领养老金岁数': ['伴侶領養老金歲數', 'Partner Pension Age', '配偶者受給年齢', '배우자 연금 수령 연령'],
+  '预估伴侣月养老金 (现值 ¥)': ['預估伴侶月養老金 (現值 ¥)', 'Est. Partner Pension / mo', '配偶者月額年金（現在価値）', '배우자 예상 월 연금 (현재가치)'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -6797,6 +7001,137 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `当月の特別支出：${trDriver} (${amt})`,
       `당월 특별 지출: ${trDriver} (${amt})`,
     ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^互斥组\s*·\s*(.+)$/))) {
+    const [, s] = m;
+    const out: Quad = [`互斥組 · ${s}`, `Exclusive · ${s}`, `排他・${s}`, `배타 · ${s}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^联动替代\s*(\d+)\s*项$/))) {
+    const [, n] = m;
+    const out: Quad = [`聯動替代 ${n} 項`, `Replaces ${n}`, `${n}件を置換`, `${n}개 대체`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^净资产差额\s*\(A−B\)：(.+)$/))) {
+    const [, d] = m;
+    const out: Quad = [`淨資產差額 (A−B)：${d}`, `Net Worth Delta (A−B): ${d}`, `純資産差 (A−B)：${d}`, `순자산 차이 (A−B): ${d}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^方案\s*([AB])\s*·\s*(.+)$/))) {
+    const [, ab, name] = m;
+    const out: Quad = [`方案 ${ab} · ${name}`, `Plan ${ab} · ${name}`, `プラン${ab}・${name}`, `플랜 ${ab} · ${name}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^断流\s*(\d{4}-\d{2}-\d{2})?$/))) {
+    const [, dt] = m;
+    const out: Quad = [`斷流 ${dt ?? ''}`.trim(), `Cash Gap ${dt ?? ''}`.trim(), `資金不足 ${dt ?? ''}`.trim(), `자금 공백 ${dt ?? ''}`.trim()];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^串联多目标\s*\((\d+)\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`串聯多目標 (${n})`, `Chained Goals (${n})`, `連続目標 (${n})`, `연쇄 목표 (${n})`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^前序目标支出致推迟\s*(\d+)\s*个月$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `前序目標支出致推遲 ${n} 個月`,
+      `Delayed +${n} mo by earlier goal spend`,
+      `先行目標の支出で ${n}ヶ月遅延`,
+      `선행 목표 지출로 ${n}개월 지연`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^固定资产\s*(.+)$/))) {
+    const [, v] = m;
+    const out: Quad = [`固定資產 ${v}`, `Assets ${v}`, `固定資産 ${v}`, `고정자산 ${v}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*张信用卡$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 張信用卡`, `${n} ${Number(n) === 1 ? 'Card' : 'Cards'}`, `カード${n}枚`, `카드 ${n}장`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^锁定定期\s*(.+)$/))) {
+    const [, v] = m;
+    const out: Quad = [`鎖定定期 ${v}`, `Locked ${v}`, `定期 ${v}`, `정기 ${v}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)\s*笔超额预警$/))) {
+    const [, n] = m;
+    const out: Quad = [`${n} 筆超額預警`, `${n} Over-Limit Alert`, `${n}件枠超過`, `${n}건 한도초과`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已锚定\s*(\d{4}-\d{2}-\d{2})\s*实测余额\s*([^（]+)（偏差\s*([^）]+)）$/))) {
+    const [, dt, bal, v] = m;
+    const out: Quad = [
+      `已錨定 ${dt} 實測餘額 ${bal.trim()}（偏差 ${v.trim()}）`,
+      `Anchored ${dt} actual ${bal.trim()} (drift ${v.trim()})`,
+      `${dt} 実残高 ${bal.trim()} を基準化（差 ${v.trim()}）`,
+      `${dt} 실제 잔액 ${bal.trim()} 앵커 고정 (편차 ${v.trim()})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^历史校准与偏差复盘\s*\((\d+)\s*次\)$/))) {
+    const [, n] = m;
+    const out: Quad = [`歷史校準與偏差復盤 (${n} 次)`, `Calibration & Variance History (${n})`, `残高履歴・差異レビュー (${n}件)`, `보정 및 편차 이력 (${n}회)`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^已锚定\s*(\d{4}-\d{2}-\d{2})\s*余额并开启滚动推演$/))) {
+    const [, dt] = m;
+    const out: Quad = [
+      `已錨定 ${dt} 餘額並開啟滾動推演`,
+      `Anchored ${dt} balance — rolling forecast active`,
+      `${dt} の実残高でローリング予測を開始しました`,
+      `${dt} 잔액 앵커 고정 및 롤링 예측 활성화`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^家庭双成员\s*·\s*含(.+?)养老金$/))) {
+    const [, name] = m;
+    const tn = translateText(name, lang);
+    const out: Quad = [
+      `家庭雙成員 · 含${tn}養老金`,
+      `Couple Mode · Incl. ${tn} Pension`,
+      `世帯2名・${tn}の年金を含む`,
+      `2인 가구 · ${tn} 연금 포함`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^账单日\s*(\d+)\s*号\s*·\s*还款日\s*(\d+)\s*号\s*·\s*额度\s*(.+)$/))) {
+    const [, s, r, lim] = m;
+    const out: Quad = [
+      `帳單日 ${s} 號 · 還款日 ${r} 號 · 額度 ${lim}`,
+      `Stmt day ${s} · Due day ${r} · Limit ${lim}`,
+      `締日${s}日・支払${r}日・枠 ${lim}`,
+      `결제일 ${s}일 · 상환일 ${r}일 · 한도 ${lim}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^省息\s*([^·]+?)\s*·\s*少还\s*(\d+)\s*期$/))) {
+    const [, saved, mos] = m;
+    const out: Quad = [
+      `省息 ${saved.trim()} · 少還 ${mos} 期`,
+      `Save ${saved.trim()} · ${mos} mo shorter`,
+      `利息 ${saved.trim()} 節約・${mos}ヶ月短縮`,
+      `이자 ${saved.trim()} 절약 · ${mos}개월 단축`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^月供\s*([^·]+?)\s*·\s*省息\s*(.+)$/))) {
+    const [, red, saved] = m;
+    const out: Quad = [
+      `月供 ${red.trim()} · 省息 ${saved.trim()}`,
+      `Payment ${red.trim()} · Save ${saved.trim()}`,
+      `月額 ${red.trim()}・利息 ${saved.trim()} 節約`,
+      `월납 ${red.trim()} · 이자 ${saved.trim()} 절약`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^伴侣出生日期\s*\((\d+)岁\)$/))) {
+    const [, a] = m;
+    const out: Quad = [`伴侶出生日期 (${a}歲)`, `Partner Birth Date (Age ${a})`, `配偶者生年月日 (${a}歳)`, `배우자 생년월일 (${a}세)`];
     return out[idx];
   }
   if ((m = trimmed.match(/^可安全离职\s*(\d{2}-\d{2})$/))) {

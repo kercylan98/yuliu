@@ -59,6 +59,8 @@ export interface HousingFundBufferConfig {
   maxPerWithdrawal?: string | null;
   /** Earliest date cash can land (YYYY-MM-DD) */
   earliestDate?: string | null;
+  /** When true, monthly accrual & cadence withdrawals automatically flow into the live cashflow engine */
+  autoWithdrawToCash?: boolean;
 }
 
 export interface LiquidAssetBufferItem {
@@ -70,6 +72,10 @@ export interface LiquidAssetBufferItem {
   haircutPct: number;
   /** Earliest date cash can arrive (YYYY-MM-DD) */
   availableDate?: string | null;
+  /** Optional term-deposit maturity date (YYYY-MM-DD); locked until maturity, counts in total wealth */
+  maturityDate?: string | null;
+  /** When true and maturityDate is set, unlocks into spendable cash as an inflow on maturityDate */
+  autoReleaseToCash?: boolean;
   enabled: boolean;
 }
 
@@ -168,6 +174,8 @@ export interface DailyExpenseItem {
   category: DailyExpenseCategory;
   /** Payment channel: cash/debit deducts in current month; credit_card overspend shifts to next month's bill */
   payMethod?: DailyExpensePayMethod;
+  /** Optional specific CreditCardAccount ID for exact statement-day / repay-day billing cycle */
+  creditCardId?: string | null;
   note: string;
   createdAt: string;
 }
@@ -186,7 +194,98 @@ export interface PlanGroup {
   enabled: boolean;
   color: PlanGroupColor;
   notes?: string;
+  /** Optional mutually exclusive scenario set key (e.g. 'housing'); enabling one pauses rivals in same set */
+  exclusiveSet?: string | null;
+  /** Optional base entry IDs automatically suppressed when this PlanGroup is active (e.g. buying house suppresses rent!) */
+  replacesEntryIds?: string[];
+  /** Optional YYYY-MM from which replacesEntryIds are suppressed (defaults to earliest entry start in group) */
+  replacesFromMonth?: string | null;
   createdAt: string;
+}
+
+export interface RollingForecastSnapshot {
+  date: string;
+  actualCash: string;
+  plannedCash: string;
+  variance: string;
+  note?: string;
+}
+
+export interface RollingForecastAnchor {
+  /** Verified balance date YYYY-MM-DD; history <= anchorDate is reconciled and future rolls forward from actualCash */
+  anchorDate: string;
+  actualCash: string;
+  plannedCashAtAnchor: string;
+  variance: string;
+  note?: string;
+  history?: RollingForecastSnapshot[];
+}
+
+export interface LifeMilestoneGoal {
+  id: string;
+  name: string;
+  /** 'net_worth' checks total net worth target; 'cash_spend' tracks earmarked cash goal (can deduct from cashflow for domino effect!) */
+  kind: 'net_worth' | 'cash_spend';
+  targetAmount: string;
+  targetAge?: number | null;
+  targetMonth?: string | null;
+  enabled: boolean;
+  /** When kind === 'cash_spend' and true, deducts targetAmount on targetMonth so downstream goals feel the real domino shift */
+  deductFromCashflow?: boolean;
+  color?: PlanGroupColor;
+}
+
+export interface FixedAssetItem {
+  id: string;
+  name: string;
+  category: 'property' | 'vehicle' | 'other';
+  /** Market valuation or purchase price (Decimal string) */
+  currentValue: string;
+  /** Annual appreciation (+) or depreciation (-) %, e.g. '1.5' or '-12' */
+  annualChangePct: string;
+  /** Optional acquisition month YYYY-MM (null = already owned at startDate) */
+  acquireMonth?: string | null;
+  /** Optional linked mortgage/loan entry ID to display exact equity */
+  linkedDebtEntryId?: string | null;
+  /** Optional monthly rental/dividend cash inflow (Decimal string) */
+  monthlyRentalIncome?: string | null;
+  rentalDayOfMonth?: number;
+  /** Optional PlanGroup ID so toggling a scenario (e.g. "买房方案") toggles this asset atomically */
+  groupId?: string | null;
+  enabled: boolean;
+}
+
+export interface CreditCardAccount {
+  id: string;
+  name: string;
+  /** Statement closing day 1..28 (账单日) */
+  statementDay: number;
+  /** Payment due day 1..28 (还款日) */
+  repayDay: number;
+  /** Credit limit (Decimal string) */
+  creditLimit: string;
+  /** Optional initial billed/unbilled used balance at startDate */
+  initialUsed?: string;
+  enabled: boolean;
+}
+
+export interface CreditCardCycleAlert {
+  cardId: string;
+  cardName: string;
+  repayMonth: string;
+  repayDate: string;
+  cycleSpend: string;
+  creditLimit: string;
+  overLimitAmount: string;
+}
+
+export interface HouseholdPartnerProfile {
+  enabled: boolean;
+  name: string;
+  birthDate?: string | null;
+  retireAge?: number;
+  pensionStartAge?: number;
+  estimatedMonthlyPensionToday?: string;
 }
 
 /**
@@ -227,6 +326,16 @@ export interface Ledger {
   dailyExpenses?: DailyExpenseItem[];
   /** Optional explicit monthly discretionary spending budget override (otherwise auto-linked to living/commute recurring entries) */
   dailyBudgetMonthlyOverride?: string | null;
+  /** Optional Rolling Forecast balance anchor (freezes history & rolls future forward from real balance) */
+  rollingAnchor?: RollingForecastAnchor | null;
+  /** Optional chained multi-milestone life goals (e.g. Debt-Free -> Car/Wedding -> Downpayment -> FIRE) */
+  lifeGoals?: LifeMilestoneGoal[];
+  /** Optional fixed assets (property, vehicle, rental equity) for full Balance Sheet net worth */
+  fixedAssets?: FixedAssetItem[];
+  /** Optional multi-credit-card accounts with exact statementDay / repayDay billing cycles & credit limits */
+  creditCards?: CreditCardAccount[];
+  /** Optional household partner profile for dual-member age & retirement/pension trajectories */
+  partnerProfile?: HouseholdPartnerProfile | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -358,6 +467,16 @@ export interface LiabilityPayload {
   startMonth: string; // YYYY-MM, e.g. 2027-01
   dayOfMonth: number; // e.g. 5
   institution?: string;
+  /** Optional real remaining loan principal (enables pro mortgage amortization, LPR repricing & exact equity!) */
+  principalBalance?: string | null;
+  /** Optional annual interest rate % (e.g. '3.6' for mortgage APR) */
+  annualRatePct?: string | null;
+  /** Optional repayment structure when principalBalance is set (defaults to 'equal_installment') */
+  repaymentMethod?: 'equal_installment' | 'equal_principal';
+  /** Optional multi-stage annual interest rate schedule (e.g. LPR repricing from 3.6% to 3.1%) */
+  rateStages?: RateStage[];
+  /** Optional monthly housing fund auto-offset deducted from housing fund instead of cash */
+  housingFundOffsetMonthly?: string | null;
   /** Optional multi-stage payment adjustments (e.g. LPR floating repricing or grace period) */
   paymentStages?: AmountStage[];
   /** Optional planned lump-sum prepayments that shorten term or reduce monthly payment */
@@ -403,6 +522,8 @@ export interface OneoffPayload {
   creditCardRepayMonth?: string | null; // YYYY-MM
   creditCardRepayDay?: number | null;
   creditCardInterestFree?: boolean;
+  /** Optional CreditCardAccount ID for exact statement-day / repay-day cycle calculation */
+  creditCardId?: string | null;
   refundable: boolean;
   grossAmount?: string | null;
   rebateAmount?: string | null;
@@ -658,9 +779,17 @@ export interface MonthlyView {
   endingProvidentFundBalance?: string;
   /** Cumulative investment gain (balance - principal) at period end */
   endingInvestmentGain?: string;
-  /** Total assets = cash + investments */
+  /** Fixed assets valuation (property, vehicle, etc.) at period end */
+  endingFixedAssetsValue?: string;
+  /** Auto-accruing housing fund unwithdrawn balance at period end */
+  endingHousingFundBalance?: string;
+  /** Locked term-deposit / illiquid cash balance not yet matured */
+  endingLockedLiquidityValue?: string;
+  /** Remaining amortized liability principal (for pro mortgage/loan entries with principalBalance) */
+  endingLiabilityPrincipal?: string;
+  /** Total assets = cash + investments + fixedAssets + housingFund + lockedCash */
   endingTotalAssets?: string;
-  /** Net worth = cash + investments - financing debt */
+  /** Net worth = total assets - financing debt - liability principal */
   endingNetWorth?: string;
   monthlyRigidOutflow: string;
   hasAssumedEvents: boolean;
@@ -876,8 +1005,24 @@ export interface RunSummary {
   /** Ending balance at final period */
   finalBalance: string;
   finalMonthKey: string;
-  /** Ending net worth = finalBalance + finalInvestmentBalance - finalDebt */
+  /** Ending net worth = finalBalance + finalInvestmentBalance + fixedAssets + housingFund + lockedCash - finalDebt */
   finalNetWorth?: string;
+  /** Ending fixed assets valuation (property/vehicle) */
+  finalFixedAssetsValue?: string;
+  /** Ending unwithdrawn auto-accrued housing fund balance */
+  finalHousingFundBalance?: string;
+  /** Ending locked term-deposit / illiquid cash balance */
+  finalLockedLiquidityValue?: string;
+  /** Ending amortized liability principal (for pro mortgage/loan entries with principalBalance) */
+  finalLiabilityPrincipal?: string;
+  /** Per-card billing cycle over-limit warnings (when ledger.creditCards are configured) */
+  creditCardAlerts?: CreditCardCycleAlert[];
+  /** Active rolling forecast anchor summary */
+  rollingAnchorSummary?: {
+    anchorDate: string;
+    actualCash: string;
+    variance: string;
+  } | null;
   /** Investment portfolio & goal summary */
   investmentSummary?: InvestmentPortfolioSummary;
   /** Checkpoints */

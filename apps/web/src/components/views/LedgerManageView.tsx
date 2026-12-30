@@ -53,6 +53,7 @@ import {
 } from '../../lib/ledgerStructure.js';
 import { Money } from '../common/Money.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
+import { AdvancedAssetsAndAccountsBar } from '../ledger/AdvancedAssetsAndAccountsBar.js';
 import { LedgerHealthAndDebtBar } from '../ledger/LedgerHealthAndDebtBar.js';
 import { Select } from '../common/Select.js';
 import { PlanGroupsSection } from '../ledger/PlanGroupsSection.js';
@@ -573,6 +574,14 @@ export function LedgerManageView({
           const found = entries.find((e) => e.id === entryId);
           if (found) onSelectEntry(found);
         }}
+      />
+
+      {/* 2.6 Cohesive 1-Row Collapsible Advanced Assets & Accounts Bar (Property / Housing Fund / Multi-Cards / Term Deposits / Partner) */}
+      <AdvancedAssetsAndAccountsBar
+        ledger={ledger}
+        creditCardAlerts={runData.run.summary.creditCardAlerts}
+        disabled={disabled}
+        onUpdateLedger={onUpdateLedger}
       />
 
       {/* 3. Filter Bar + Search */}
@@ -1295,6 +1304,8 @@ export function LedgerManageView({
 
       {/* 6. Modular Overlay Plan Groups (Default ON, Kill-Line Safety Audit, View-Excludable!) */}
       <PlanGroupsSection
+        ledger={ledger}
+        prePeriod={prePeriod}
         planGroups={planGroups}
         entries={entries}
         analysis={planGroupsAnalysis}

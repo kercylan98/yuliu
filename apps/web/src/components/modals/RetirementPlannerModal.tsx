@@ -374,9 +374,16 @@ export function RetirementPlannerModal({
       <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3.5 space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900/60">
         {existingLedger && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
-              <Sparkles className="h-3 w-3" />
-              <span>{pack.fields.seededFromLedger}</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                <Sparkles className="h-3 w-3" />
+                <span>{pack.fields.seededFromLedger}</span>
+              </div>
+              {existingLedger.ledger.partnerProfile?.enabled && (
+                <div className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 tabular-nums">
+                  <span>{`家庭双成员 · 含${existingLedger.ledger.partnerProfile.name || '伴侣'}养老金`}</span>
+                </div>
+              )}
             </div>
             {onUpdateBirthDate && (
               <div className="flex flex-wrap items-center gap-2 text-[11px]">

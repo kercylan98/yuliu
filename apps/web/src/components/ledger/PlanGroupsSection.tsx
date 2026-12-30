@@ -1,28 +1,37 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Check,
   CheckCircle2,
   Eye,
   EyeOff,
   Layers,
+  Link2,
   Pencil,
   Plus,
   ShieldAlert,
+  SlidersHorizontal,
   Trash2,
   Unlink,
 } from 'lucide-react';
 import {
   D,
+  comparePlanGroupScenarios,
+  togglePlanGroupWithExclusivity,
   type AllPlanGroupsAnalysis,
   type Entry,
   type EntryKind,
+  type Ledger,
   type PlanGroup,
   type PlanGroupColor,
   type PlanGroupImpactReport,
+  type PrePeriod,
 } from '@yuliu/shared';
-import { ENTRY_KIND_META, fmtCompactMoney, fmtMoney } from '../../lib/format.js';
+import { ENTRY_KIND_META, fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
 import { usePreferences } from '../../lib/preferences.js';
+import { MonthPicker } from '../common/DatePicker.js';
+import { Select } from '../common/Select.js';
 
 export const PLAN_GROUP_COLORS: Array<{
   id: PlanGroupColor;
@@ -74,6 +83,8 @@ const QUICK_GROUP_PRESETS: Array<{ name: string; color: PlanGroupColor; defaultK
 ];
 
 interface PlanGroupsSectionProps {
+  ledger?: Ledger;
+  prePeriod?: PrePeriod;
   planGroups: PlanGroup[];
   entries: Entry[];
   analysis: AllPlanGroupsAnalysis;
@@ -99,6 +110,8 @@ function formatSignedDelta(val: string, compact = true): string {
 }
 
 export function PlanGroupsSection({
+  ledger,
+  prePeriod,
   planGroups,
   entries,
   analysis,
@@ -116,10 +129,31 @@ export function PlanGroupsSection({
   const [newColor, setNewColor] = useState<PlanGroupColor>('violet');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [showPk, setShowPk] = useState(false);
+  const [pkIdA, setPkIdA] = useState<string>('');
+  const [pkIdB, setPkIdB] = useState<string>('');
 
   const reportById = new Map<string, PlanGroupImpactReport>(
     analysis.perGroup.map((r) => [r.groupId, r]),
   );
+
+  // Base entries eligible to be automatically replaced when a PlanGroup is active (e.g. Rent replaced by Buy House!)
+  const replaceableBaseEntries = useMemo(
+    () => entries.filter((e) => e.isActive && !e.groupId && e.kind !== 'reserve'),
+    [entries],
+  );
+
+  const effectivePkA = pkIdA && planGroups.some((g) => g.id === pkIdA) ? pkIdA : (planGroups[0]?.id ?? '');
+  const effectivePkB =
+    pkIdB && pkIdB !== effectivePkA && planGroups.some((g) => g.id === pkIdB)
+      ? pkIdB
+      : (planGroups.find((g) => g.id !== effectivePkA)?.id ?? '');
+
+  const pkComparison = useMemo(() => {
+    if (!showPk || !ledger || !prePeriod || !effectivePkA || !effectivePkB) return null;
+    return comparePlanGroupScenarios(ledger, prePeriod, entries, effectivePkA, effectivePkB);
+  }, [showPk, ledger, prePeriod, entries, effectivePkA, effectivePkB]);
 
   const handleCreate = (nameStr: string, color: PlanGroupColor) => {
     const trimmed = nameStr.trim();
@@ -147,9 +181,13 @@ export function PlanGroupsSection({
   };
 
   const handleToggleEnabled = (groupId: string) => {
-    onUpdatePlanGroups(
-      planGroups.map((g) => (g.id === groupId ? { ...g, enabled: !g.enabled } : g)),
-    );
+    const target = planGroups.find((g) => g.id === groupId);
+    if (!target) return;
+    onUpdatePlanGroups(togglePlanGroupWithExclusivity(planGroups, groupId, !target.enabled));
+  };
+
+  const patchGroup = (groupId: string, patch: Partial<PlanGroup>) => {
+    onUpdatePlanGroups(planGroups.map((g) => (g.id === groupId ? { ...g, ...patch } : g)));
   };
 
   const handleCommitRename = (groupId: string) => {
@@ -184,17 +222,132 @@ export function PlanGroupsSection({
           </div>
         </div>
 
-        {!disabled && (
-          <button
-            type="button"
-            onClick={() => setCreating((v) => !v)}
-            className="btn-press inline-flex shrink-0 items-center gap-1 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>新建规划组</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {planGroups.length >= 2 && ledger && prePeriod && (
+            <button
+              type="button"
+              onClick={() => setShowPk((v) => !v)}
+              className={`btn-press inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                showPk
+                  ? 'bg-violet-600 text-white'
+                  : 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25'
+              }`}
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              <span>方案 PK 对比</span>
+            </button>
+          )}
+          {!disabled && (
+            <button
+              type="button"
+              onClick={() => setCreating((v) => !v)}
+              className="btn-press inline-flex shrink-0 items-center gap-1 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>新建规划组</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Parallel-Universe PlanGroup Scenario PK Comparison Panel */}
+      {showPk && pkComparison && (
+        <div className="animate-field-swap border-b border-violet-200/70 bg-violet-50/40 p-4 space-y-3 text-xs dark:border-violet-500/25 dark:bg-violet-500/8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-violet-900 dark:text-violet-200">平行宇宙方案 PK</span>
+              <Select
+                size="sm"
+                variant="bordered"
+                className="w-[136px]"
+                value={effectivePkA}
+                onChange={setPkIdA}
+                options={planGroups.map((g) => ({ value: g.id, label: g.name }))}
+              />
+              <span className="text-[11px] font-bold text-zinc-400">VS</span>
+              <Select
+                size="sm"
+                variant="bordered"
+                className="w-[136px]"
+                value={effectivePkB}
+                onChange={setPkIdB}
+                options={planGroups
+                  .filter((g) => g.id !== effectivePkA)
+                  .map((g) => ({ value: g.id, label: g.name }))}
+              />
+            </div>
+            <span className="text-[11px] font-semibold text-violet-700 tabular-nums dark:text-violet-300">
+              {`净资产差额 (A−B)：${fmtDelta(pkComparison.deltaAminusB.finalNetWorth)}`}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 tabular-nums">
+            {[
+              { tag: '方案 A', data: pkComparison.groupA, id: effectivePkA },
+              { tag: '方案 B', data: pkComparison.groupB, id: effectivePkB },
+            ].map((side) => (
+              <div
+                key={side.tag}
+                className="rounded-xl border border-zinc-200/80 bg-white p-3 space-y-1.5 dark:border-zinc-800 dark:bg-zinc-950/70"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-zinc-900 dark:text-zinc-100">
+                    {`${side.tag} · ${side.data.name}`}
+                  </span>
+                  {side.data.hitsZero ? (
+                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                      {`断流 ${side.data.firstNegativeDate ?? ''}`}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+                      全程不断流
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+                  <div>
+                    <div className="text-[10px] text-zinc-400">最紧日可花</div>
+                    <div className="font-bold text-zinc-900 dark:text-zinc-100">
+                      {fmtCompactMoney(side.data.minAvail)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-zinc-400">期末现金</div>
+                    <div className="font-bold text-zinc-900 dark:text-zinc-100">
+                      {fmtCompactMoney(side.data.finalCash)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-zinc-400">期末净资产</div>
+                    <div className="font-bold text-teal-700 dark:text-teal-400">
+                      {fmtCompactMoney(side.data.finalNetWorth)}
+                    </div>
+                  </div>
+                </div>
+                {!disabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdatePlanGroups(
+                        planGroups.map((g) => {
+                          if (g.id === side.id) return { ...g, enabled: true };
+                          if (g.id === (side.id === effectivePkA ? effectivePkB : effectivePkA)) {
+                            return { ...g, enabled: false };
+                          }
+                          return g;
+                        }),
+                      );
+                    }}
+                    className="btn-press mt-1 w-full rounded-lg bg-zinc-100 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                  >
+                    拍板采用此方案
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Inline Create Form */}
       {creating && !disabled && (
@@ -310,6 +463,17 @@ export function PlanGroupsSection({
                         <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-500 tabular-nums dark:bg-zinc-800 dark:text-zinc-400">
                           {`${memberEntries.length} 条`}
                         </span>
+                        {grp.exclusiveSet && (
+                          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                            {`互斥组 · ${grp.exclusiveSet}`}
+                          </span>
+                        )}
+                        {(grp.replacesEntryIds?.length ?? 0) > 0 && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                            <Link2 className="h-2.5 w-2.5" />
+                            <span>{`联动替代 ${grp.replacesEntryIds!.length} 项`}</span>
+                          </span>
+                        )}
                         {!grp.enabled && (
                           <span className="rounded-full bg-zinc-200/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                             整组已停用
@@ -354,6 +518,19 @@ export function PlanGroupsSection({
                       </button>
                       <button
                         type="button"
+                        onClick={() => setLinkingId(linkingId === grp.id ? null : grp.id)}
+                        title="设置互斥方案组与联动替代基础条目"
+                        className={`btn-press inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium ${
+                          linkingId === grp.id
+                            ? 'bg-violet-600 text-white'
+                            : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                        }`}
+                      >
+                        <SlidersHorizontal className="h-3 w-3" />
+                        <span>联动/互斥</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => {
                           setRenamingId(grp.id);
                           setRenameDraft(grp.name);
@@ -374,6 +551,78 @@ export function PlanGroupsSection({
                     </div>
                   )}
                 </div>
+
+                {/* Collapsible Linked Replacement & Mutual Exclusivity Settings */}
+                {linkingId === grp.id && !disabled && (
+                  <div className="animate-field-swap rounded-xl border border-zinc-200/80 bg-zinc-50/80 p-3 space-y-2.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <span className="text-[10px] font-medium text-zinc-500">
+                          互斥方案组（同组内只能启用一个，如买房 vs 租房）
+                        </span>
+                        <Select
+                          size="sm"
+                          variant="bordered"
+                          className="mt-1 w-full"
+                          value={grp.exclusiveSet ?? ''}
+                          onChange={(v) => patchGroup(grp.id, { exclusiveSet: v || null })}
+                          options={[
+                            { value: '', label: '不设互斥（可自由叠加）' },
+                            { value: 'A', label: '互斥组 A（住房/买房决策）' },
+                            { value: 'B', label: '互斥组 B（购车/大额决策）' },
+                            { value: 'C', label: '互斥组 C（职业/投资路线）' },
+                          ]}
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-medium text-zinc-500">
+                          替代生效月份（留空=自动按本组最早条目月份）
+                        </span>
+                        <MonthPicker
+                          size="sm"
+                          clearable
+                          value={grp.replacesFromMonth ?? ''}
+                          onChange={(v) => patchGroup(grp.id, { replacesFromMonth: v || null })}
+                          className="mt-1 w-full"
+                        />
+                      </div>
+                    </div>
+
+                    {replaceableBaseEntries.length > 0 && (
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-medium text-zinc-500">
+                          启用本规划组时，自动停用以下基础条目（如开启买房方案自动停付房租）：
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {replaceableBaseEntries.map((be) => {
+                            const selected = (grp.replacesEntryIds ?? []).includes(be.id);
+                            return (
+                              <button
+                                key={be.id}
+                                type="button"
+                                onClick={() => {
+                                  const cur = grp.replacesEntryIds ?? [];
+                                  const next = selected
+                                    ? cur.filter((id) => id !== be.id)
+                                    : [...cur, be.id];
+                                  patchGroup(grp.id, { replacesEntryIds: next });
+                                }}
+                                className={`btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                                  selected
+                                    ? 'bg-amber-600 text-white'
+                                    : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-950 dark:text-zinc-300 dark:ring-zinc-700'
+                                }`}
+                              >
+                                {selected && <Check className="h-3 w-3" />}
+                                <span>{be.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Live Kill-Line & Cash-Gap Safety Impact Audit Banner */}
                 {report && memberEntries.some((e) => e.isActive) && (

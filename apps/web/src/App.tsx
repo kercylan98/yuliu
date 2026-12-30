@@ -1125,6 +1125,12 @@ function YuliuWorkspaceApp() {
                 setUndoToast(goal ? '已钉上目标资产靶点' : '已清除目标资产靶点');
               }
             }}
+            onSaveLifeGoals={(lifeGoals) => {
+              if (!isPreviewMode) {
+                ws.updateLedger({ lifeGoals });
+                setUndoToast('已更新串联多阶段目标时间线');
+              }
+            }}
             onApplyPacing={(action) => {
               if (!isPreviewMode) {
                 ws.applyWealthGoalPacing(action);
@@ -1186,6 +1192,14 @@ function YuliuWorkspaceApp() {
             onCommitCheckIn={(input) => {
               ws.commitCheckIn(input);
               setUndoToast(`已完成 ${input.date} 现实校准`);
+            }}
+            onCommitRollingAnchor={(rollingAnchor) => {
+              ws.updateLedger({ rollingAnchor });
+              setUndoToast(`已锚定 ${rollingAnchor.anchorDate} 余额并开启滚动推演`);
+            }}
+            onClearRollingAnchor={() => {
+              ws.updateLedger({ rollingAnchor: null });
+              setUndoToast('已清除滚动推演锚点');
             }}
             onClose={() => setShowCheckIn(false)}
           />
@@ -1908,6 +1922,12 @@ function YuliuWorkspaceApp() {
                 setUndoToast(goal ? '已钉上目标资产靶点' : '已清除目标资产靶点');
               }
             }}
+            onSaveLifeGoals={(lifeGoals) => {
+              if (!isPreviewMode) {
+                ws.updateLedger({ lifeGoals });
+                setUndoToast('已更新串联多阶段目标时间线');
+              }
+            }}
             onApplyPacing={(action) => {
               if (!isPreviewMode) {
                 ws.applyWealthGoalPacing(action);
@@ -1969,6 +1989,14 @@ function YuliuWorkspaceApp() {
             onCommitCheckIn={(input) => {
               ws.commitCheckIn(input);
               setUndoToast(`已完成 ${input.date} 现实校准`);
+            }}
+            onCommitRollingAnchor={(rollingAnchor) => {
+              ws.updateLedger({ rollingAnchor });
+              setUndoToast(`已锚定 ${rollingAnchor.anchorDate} 余额并开启滚动推演`);
+            }}
+            onClearRollingAnchor={() => {
+              ws.updateLedger({ rollingAnchor: null });
+              setUndoToast('已清除滚动推演锚点');
             }}
             onClose={() => setShowCheckIn(false)}
           />

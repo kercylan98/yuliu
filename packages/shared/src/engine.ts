@@ -10,6 +10,8 @@ import type {
   ChangeSummary,
   ChartMilestone,
   CheckpointMetrics,
+  CreditCardAccount,
+  CreditCardCycleAlert,
   DailyExpenseItem,
   DayViewResponse,
   DecisionComparison,
@@ -149,24 +151,118 @@ export function isEntryEffectivelyActive(
 }
 
 /**
+ * Resolves exact repayment month/date from a credit card's statementDay & repayDay.
+ */
+function calcCardRepayCycle(
+  spendDate: string,
+  statementDay: number,
+  repayDay: number,
+): { repayMonth: string; repayDate: string } {
+  const { d } = parseIsoDate(spendDate);
+  const spendMonth = toMonthKey(spendDate);
+  const stmtDay = Math.max(1, Math.min(28, Math.round(statementDay || 5)));
+  const dueDay = Math.max(1, Math.min(28, Math.round(repayDay || 23)));
+  const statementMonth = d <= stmtDay ? spendMonth : addMonths(spendMonth, 1);
+  const repayMonth = dueDay > stmtDay ? statementMonth : addMonths(statementMonth, 1);
+  return { repayMonth, repayDate: makeMonthDate(repayMonth, dueDay) };
+}
+
+function resolveEarliestGroupStartMonth(groupId: string, entries: Entry[]): string | null {
+  let earliest: string | null = null;
+  for (const e of entries) {
+    if (!e.isActive || e.groupId !== groupId) continue;
+    let candidate: string | null = null;
+    if (e.kind === 'income') {
+      const p = e.payload as IncomePayload;
+      candidate = p.startMonth ?? (p.date ? toMonthKey(p.date) : null);
+    } else if (e.kind === 'recurring') {
+      candidate = (e.payload as RecurringPayload).startMonth ?? null;
+    } else if (e.kind === 'liability') {
+      candidate = (e.payload as LiabilityPayload).startMonth ?? null;
+    } else if (e.kind === 'oneoff') {
+      const p = e.payload as OneoffPayload;
+      candidate = p.date ? toMonthKey(p.date) : null;
+    } else if (e.kind === 'financing') {
+      const p = e.payload as FinancingPayload;
+      candidate = p.firstPaymentMonth || (p.drawdownDate ? toMonthKey(p.drawdownDate) : null);
+    } else if (e.kind === 'investment') {
+      candidate = (e.payload as InvestmentPayload).startMonth ?? null;
+    }
+    if (!candidate && e.effectiveDate) candidate = toMonthKey(e.effectiveDate);
+    if (candidate && (!earliest || candidate < earliest)) {
+      earliest = candidate;
+    }
+  }
+  return earliest;
+}
+
+/**
  * Returns a new entries array where entries belonging to disabled or view-excluded PlanGroups
- * are marked `isActive: false` (non-destructive, zero mutation to caller's entries).
+ * are marked `isActive: false`, AND any base entries targeted by an ACTIVE PlanGroup's
+ * `replacesEntryIds` are automatically suppressed from `replacesFromMonth` onwards (non-destructive).
  */
 export function applyPlanGroupFilter(
   ledger: Pick<Ledger, 'planGroups'>,
   entries: Entry[],
   excludedGroupIds?: ReadonlySet<string> | string[] | null,
 ): Entry[] {
-  const disabledSet = new Set<string>(
-    (ledger.planGroups ?? []).filter((g) => !g.enabled).map((g) => g.id),
-  );
+  const groups = ledger.planGroups ?? [];
+  const disabledSet = new Set<string>(groups.filter((g) => !g.enabled).map((g) => g.id));
   if (excludedGroupIds) {
     for (const id of excludedGroupIds) disabledSet.add(id);
   }
-  if (disabledSet.size === 0) return entries;
-  return entries.map((e) =>
-    e.isActive && e.groupId && disabledSet.has(e.groupId) ? { ...e, isActive: false } : e,
-  );
+
+  // Collect linked entry replacements from currently ACTIVE (enabled & not excluded) PlanGroups
+  const replaceCutoffByEntryId = new Map<string, string | null>(); // null = immediate full suppress
+  for (const g of groups) {
+    if (disabledSet.has(g.id)) continue;
+    if (!g.replacesEntryIds || g.replacesEntryIds.length === 0) continue;
+    const cutoffMonth =
+      g.replacesFromMonth && /^\d{4}-\d{2}$/.test(g.replacesFromMonth)
+        ? g.replacesFromMonth
+        : resolveEarliestGroupStartMonth(g.id, entries);
+    for (const targetId of g.replacesEntryIds) {
+      if (!replaceCutoffByEntryId.has(targetId)) {
+        replaceCutoffByEntryId.set(targetId, cutoffMonth);
+      } else {
+        const prev = replaceCutoffByEntryId.get(targetId) ?? null;
+        if (prev === null || cutoffMonth === null) {
+          replaceCutoffByEntryId.set(targetId, null);
+        } else if (cutoffMonth < prev) {
+          replaceCutoffByEntryId.set(targetId, cutoffMonth);
+        }
+      }
+    }
+  }
+
+  if (disabledSet.size === 0 && replaceCutoffByEntryId.size === 0) return entries;
+
+  return entries.map((e) => {
+    if (e.isActive && e.groupId && disabledSet.has(e.groupId)) {
+      return { ...e, isActive: false };
+    }
+    if (e.isActive && replaceCutoffByEntryId.has(e.id)) {
+      const cutoffMonth = replaceCutoffByEntryId.get(e.id) ?? null;
+      if (cutoffMonth === null) {
+        return { ...e, isActive: false };
+      }
+      const cutoffEndDate = addDays(`${cutoffMonth}-01`, -1);
+      const nextEndDate =
+        e.endDate && e.endDate < cutoffEndDate ? e.endDate : cutoffEndDate;
+      const prevMonth = addMonths(cutoffMonth, -1);
+      if (e.kind === 'recurring' || e.kind === 'income' || e.kind === 'investment') {
+        const p = e.payload as RecurringPayload | IncomePayload | InvestmentPayload;
+        const nextEndMonth = p.endMonth && p.endMonth < prevMonth ? p.endMonth : prevMonth;
+        return {
+          ...e,
+          endDate: nextEndDate,
+          payload: { ...p, endMonth: nextEndMonth } as Entry['payload'],
+        };
+      }
+      return { ...e, endDate: nextEndDate };
+    }
+    return e;
+  });
 }
 
 export function computeParamsHash(
@@ -184,7 +280,20 @@ export function computeParamsHash(
       planGroups: (ledger.planGroups ?? []).map((g) => ({
         id: g.id,
         enabled: g.enabled,
+        exclusiveSet: g.exclusiveSet ?? null,
+        replacesEntryIds: g.replacesEntryIds ?? [],
+        replacesFromMonth: g.replacesFromMonth ?? null,
       })),
+      rollingAnchor: ledger.rollingAnchor ?? null,
+      lifeGoals: ledger.lifeGoals ?? [],
+      fixedAssets: ledger.fixedAssets ?? [],
+      creditCards: ledger.creditCards ?? [],
+      liquidityPool: ledger.liquidityPool
+        ? {
+            housingFund: ledger.liquidityPool.housingFund ?? null,
+            liquidAssets: ledger.liquidityPool.liquidAssets ?? [],
+          }
+        : null,
     },
     prePeriod: {
       startDate: prePeriod.startDate,
@@ -965,10 +1074,90 @@ export function calculateCashflow(
   const disabledGroupIds = new Set(
     (ledger.planGroups ?? []).filter((g) => !g.enabled).map((g) => g.id),
   );
-  const activeEntries = [...entries]
-    .filter((e) => e.isActive && (!e.groupId || !disabledGroupIds.has(e.groupId)))
+  const filteredEntries = applyPlanGroupFilter(ledger, entries);
+  const activeEntries = [...filteredEntries]
+    .filter((e) => e.isActive)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
   const activeEntryById = new Map(activeEntries.map((e) => [e.id, e]));
+
+  // Active multi-credit-card lookup & per-cycle spend ledger
+  const enabledCardsById = new Map<string, CreditCardAccount>(
+    (ledger.creditCards ?? []).filter((c) => c.enabled).map((c) => [c.id, c]),
+  );
+  const cardCycleSpend = new Map<string, { card: CreditCardAccount; repayMonth: string; repayDate: string; spend: Decimal }>();
+  const recordCardSpend = (card: CreditCardAccount, repayMonth: string, repayDate: string, amt: Decimal) => {
+    const key = `${card.id}::${repayMonth}`;
+    const existing = cardCycleSpend.get(key);
+    if (existing) {
+      existing.spend = existing.spend.plus(amt);
+    } else {
+      cardCycleSpend.set(key, { card, repayMonth, repayDate, spend: amt });
+    }
+  };
+
+  // Fixed assets balance-sheet trackers (property / vehicle / rental income)
+  const fixedAssetTrackers = (ledger.fixedAssets ?? [])
+    .filter((fa) => fa.enabled && (!fa.groupId || !disabledGroupIds.has(fa.groupId)))
+    .map((fa) => {
+      const changePct = D(fa.annualChangePct || '0');
+      const monthlyGrowth = changePct.isZero()
+        ? new Decimal(0)
+        : new Decimal(1)
+            .plus(changePct.div(100))
+            .pow(new Decimal(1).div(12))
+            .minus(1);
+      const ownedAtStart = !fa.acquireMonth || fa.acquireMonth <= toMonthKey(prePeriod.startDate);
+      return {
+        asset: fa,
+        monthlyGrowth,
+        owned: ownedAtStart,
+        value: ownedAtStart ? D(fa.currentValue || '0') : new Decimal(0),
+      };
+    });
+  const getFixedAssetsTotal = () =>
+    fixedAssetTrackers.reduce((s, t) => s.plus(t.owned ? t.value : new Decimal(0)), new Decimal(0));
+
+  // Auto-accruing housing fund balance tracker (only active when autoWithdrawToCash is enabled)
+  const hfConfig = ledger.liquidityPool?.housingFund;
+  const autoHfActive = Boolean(hfConfig?.enabled && hfConfig.autoWithdrawToCash);
+  let autoHfBalance = autoHfActive ? D(hfConfig?.withdrawableBalance || '0') : new Decimal(0);
+  let autoHfOnceDone = false;
+
+  // Locked term-deposit / illiquid cash items with maturityDate
+  const lockedLiquidityTrackers = (ledger.liquidityPool?.liquidAssets ?? [])
+    .filter((la) => la.enabled && Boolean(la.maturityDate) && D(la.amount || '0').gt(0))
+    .map((la) => ({
+      item: la,
+      realizable: D(la.amount || '0').mul(Math.max(0, Math.min(100, la.haircutPct ?? 100))).div(100),
+      released: false,
+    }));
+  const getLockedLiquidityTotal = () =>
+    lockedLiquidityTrackers.reduce((s, t) => s.plus(t.released ? new Decimal(0) : t.realizable), new Decimal(0));
+
+  // Rolling Forecast Anchor state (reconciles runningCash to exact actualCash on anchorDate)
+  const rollingAnchor =
+    ledger.rollingAnchor && ledger.rollingAnchor.anchorDate >= prePeriod.startDate
+      ? ledger.rollingAnchor
+      : null;
+  let rollingAnchorApplied = false;
+
+  // Chained life goals with cash_spend + deductFromCashflow
+  const scheduledLifeGoalSpends = (ledger.lifeGoals ?? [])
+    .filter((g) => g.enabled && g.kind === 'cash_spend' && g.deductFromCashflow && D(g.targetAmount).gt(0))
+    .map((g) => {
+      let targetYm: string | null = null;
+      if (g.targetAge && ledger.birthDate) {
+        const [by, bm] = ledger.birthDate.slice(0, 7).split('-').map(Number);
+        if (Number.isFinite(by) && Number.isFinite(bm)) {
+          targetYm = `${String(by + Math.round(g.targetAge)).padStart(4, '0')}-${String(bm).padStart(2, '0')}`;
+        }
+      }
+      if (!targetYm && g.targetMonth && /^\d{4}-\d{2}$/.test(g.targetMonth)) {
+        targetYm = g.targetMonth;
+      }
+      return targetYm ? { goal: g, targetMonthKey: targetYm } : null;
+    })
+    .filter((x): x is { goal: NonNullable<Ledger['lifeGoals']>[number]; targetMonthKey: string } => x !== null);
 
   // Resolve reserve rule (supports multiple reserve entries summed, earliest checkFrom)
   const reserveEntries = activeEntries.filter((e) => e.kind === 'reserve');
@@ -1024,10 +1213,20 @@ export function calculateCashflow(
       currentMonthly: Decimal;
       remainingPeriods: number;
       remainingTotal: Decimal | null;
+      proPrincipal: Decimal | null;
       paidPeriods: number;
       lastPaidPeriod: number | null;
     }
   >();
+  const getLiabilityPrincipalTotal = () => {
+    let total = new Decimal(0);
+    for (const st of liabilityStateMap.values()) {
+      if (st.proPrincipal && st.proPrincipal.gt(0)) {
+        total = total.plus(st.proPrincipal);
+      }
+    }
+    return total;
+  };
   const financingStateMap = new Map<
     string,
     {
@@ -1058,11 +1257,15 @@ export function calculateCashflow(
       const p = e.payload as LiabilityPayload;
       const monthly = D(p.monthly);
       const periods = Math.max(0, p.remainingPeriods ?? 0);
+      const hasProPrincipal = isNonEmptyDecimal(p.principalBalance) && D(p.principalBalance).gt(0);
       liabilityStateMap.set(e.id, {
         currentMonthly: monthly,
         remainingPeriods: periods,
         remainingTotal:
-          p.prepayments && p.prepayments.length > 0 ? monthly.mul(periods) : null,
+          !hasProPrincipal && p.prepayments && p.prepayments.length > 0
+            ? monthly.mul(periods)
+            : null,
+        proPrincipal: hasProPrincipal ? D(p.principalBalance) : null,
         paidPeriods: 0,
         lastPaidPeriod: null,
       });
@@ -1425,18 +1628,33 @@ export function calculateCashflow(
                 tags: ['oneoff', 'credit_card', p.subKind, 'pre_period'],
                 notes: entry.notes,
               });
-              const repayMonth =
-                p.creditCardRepayMonth && p.creditCardRepayMonth >= firstMonthKey
-                  ? p.creditCardRepayMonth
-                  : firstMonthKey;
-              const repayDate = makeMonthDate(repayMonth, p.creditCardRepayDay ?? ledger.paydayDay);
+              const matchedCard = p.creditCardId ? enabledCardsById.get(p.creditCardId) : undefined;
+              let repayMonth: string;
+              let repayDate: string;
+              if (matchedCard) {
+                const cycle = calcCardRepayCycle(ch.date, matchedCard.statementDay, matchedCard.repayDay);
+                repayMonth = cycle.repayMonth < firstMonthKey ? firstMonthKey : cycle.repayMonth;
+                repayDate =
+                  cycle.repayMonth < firstMonthKey
+                    ? makeMonthDate(firstMonthKey, matchedCard.repayDay)
+                    : cycle.repayDate;
+                recordCardSpend(matchedCard, repayMonth, repayDate, ch.amount);
+              } else {
+                repayMonth =
+                  p.creditCardRepayMonth && p.creditCardRepayMonth >= firstMonthKey
+                    ? p.creditCardRepayMonth
+                    : firstMonthKey;
+                repayDate = makeMonthDate(repayMonth, p.creditCardRepayDay ?? ledger.paydayDay);
+              }
               scheduleDeferred(repayMonth, {
                 date: repayDate,
                 priority: 42,
                 order: 0,
                 entryId: entry.id,
                 entryCode: entry.code,
-                title: `还信用卡（${ch.title}）`,
+                title: matchedCard
+                  ? `还${matchedCard.name}（${ch.title}）`
+                  : `还信用卡（${ch.title}）`,
                 flowType: 'repayment',
                 columnKey: 'out_cc_repay',
                 columnLabel: '还信用卡',
@@ -1444,7 +1662,7 @@ export function calculateCashflow(
                 debtDelta: ch.amount.neg(),
                 confirmedStatus: entry.confirmedStatus,
                 tags: ['repayment', 'credit_card_repay'],
-                notes: `${ch.date} 刷卡消费于 ${repayMonth} 偿还`,
+                notes: `${ch.date} 刷卡消费于 ${repayDate} 偿还`,
               });
             } else {
               prePending.push({
@@ -1533,6 +1751,36 @@ export function calculateCashflow(
       }
     }
 
+    // Release any locked term deposits maturing inside pre-period
+    for (const lt of lockedLiquidityTrackers) {
+      if (
+        !lt.released &&
+        lt.item.maturityDate &&
+        lt.item.maturityDate >= prePeriod.startDate &&
+        lt.item.maturityDate < prePeriod.endDate
+      ) {
+        lt.released = true;
+        if (lt.item.autoReleaseToCash && lt.realizable.gt(0)) {
+          prePending.push({
+            date: lt.item.maturityDate,
+            priority: 15,
+            order: ++preOrder,
+            entryId: null,
+            entryCode: `deposit_${lt.item.id}`,
+            title: `${lt.item.name}（到期转活期）`,
+            flowType: 'own_inflow',
+            columnKey: 'in_deposit_maturity',
+            columnLabel: '定期到期回流',
+            amount: lt.realizable,
+            debtDelta: new Decimal(0),
+            confirmedStatus: 'confirmed',
+            tags: ['income', 'deposit_maturity', 'pre_period'],
+            notes: `定期资产到期解锁转入活期现金池`,
+          });
+        }
+      }
+    }
+
     prePending.sort((a, b) => {
       if (a.date !== b.date) return a.date.localeCompare(b.date);
       if (a.priority !== b.priority) return a.priority - b.priority;
@@ -1542,13 +1790,55 @@ export function calculateCashflow(
     const periodEvents: CashEvent[] = [];
     let minIntraday = opening;
     let minIntradayDate = prePeriod.startDate;
+    const preHasAnchor = Boolean(
+      rollingAnchor &&
+        !rollingAnchorApplied &&
+        rollingAnchor.anchorDate >= prePeriod.startDate &&
+        rollingAnchor.anchorDate <= prePeriodEndInclusive,
+    );
+    const applyAnchorNow = (pIdx: number, mKey: string, targetList: CashEvent[]) => {
+      if (!rollingAnchor || rollingAnchorApplied) return;
+      rollingAnchorApplied = true;
+      const drift = D(rollingAnchor.actualCash).minus(runningCash);
+      if (drift.abs().gte('0.01')) {
+        const isPos = drift.gt(0);
+        const ev = commitEvent(pIdx, mKey, {
+          date: rollingAnchor.anchorDate,
+          priority: 95,
+          order: 9999,
+          entryId: null,
+          entryCode: 'rolling_anchor',
+          title: `滚动推演现实校准（偏差 ${isPos ? '+' : '-'}¥${toMoney2(drift.abs())}）`,
+          flowType: isPos ? 'own_inflow' : 'outflow',
+          columnKey: isPos ? 'in_rolling_anchor' : 'out_rolling_anchor',
+          columnLabel: '滚动校准',
+          amount: drift.abs(),
+          debtDelta: new Decimal(0),
+          confirmedStatus: 'confirmed',
+          tags: ['rolling_anchor'],
+          notes: rollingAnchor.note || `${rollingAnchor.anchorDate} 核对实际余额 ¥${toMoney2(D(rollingAnchor.actualCash))}`,
+        });
+        targetList.push(ev);
+        if (runningCash.lt(minIntraday)) {
+          minIntraday = runningCash;
+          minIntradayDate = ev.date;
+        }
+      }
+    };
+
     for (const pev of prePending) {
+      if (preHasAnchor && !rollingAnchorApplied && pev.date > rollingAnchor!.anchorDate) {
+        applyAnchorNow(0, 'PRE', periodEvents);
+      }
       const ev = commitEvent(0, 'PRE', pev);
       periodEvents.push(ev);
       if (runningCash.lt(minIntraday)) {
         minIntraday = runningCash;
         minIntradayDate = ev.date;
       }
+    }
+    if (preHasAnchor && !rollingAnchorApplied) {
+      applyAnchorNow(0, 'PRE', periodEvents);
     }
 
     const inflowByColumn: Record<string, Decimal> = {};
@@ -1608,15 +1898,27 @@ export function calculateCashflow(
       endingFinancingDebt: toExactStr(runningDebt),
       ...(() => {
         const inv = getInvestmentTotals();
-        const totalAssets = closing.plus(inv.balance);
+        const fixedAssetsVal = getFixedAssetsTotal();
+        const lockedVal = getLockedLiquidityTotal();
+        const hfVal = autoHfActive ? autoHfBalance : new Decimal(0);
+        const liabPrincipal = getLiabilityPrincipalTotal();
+        const totalAssets = closing
+          .plus(inv.balance)
+          .plus(fixedAssetsVal)
+          .plus(hfVal)
+          .plus(lockedVal);
         return {
           endingInvestmentPrincipal: toExactStr(inv.principal),
           endingInvestmentBalance: toExactStr(inv.balance),
           endingPensionBalance: toExactStr(inv.pensionBalance),
           endingProvidentFundBalance: toExactStr(inv.providentBalance),
           endingInvestmentGain: toExactStr(inv.gain),
+          ...(fixedAssetsVal.gt(0) ? { endingFixedAssetsValue: toExactStr(fixedAssetsVal) } : {}),
+          ...(hfVal.gt(0) ? { endingHousingFundBalance: toExactStr(hfVal) } : {}),
+          ...(lockedVal.gt(0) ? { endingLockedLiquidityValue: toExactStr(lockedVal) } : {}),
+          ...(liabPrincipal.gt(0) ? { endingLiabilityPrincipal: toExactStr(liabPrincipal) } : {}),
           endingTotalAssets: toExactStr(totalAssets),
-          endingNetWorth: toExactStr(totalAssets.minus(runningDebt)),
+          endingNetWorth: toExactStr(totalAssets.minus(runningDebt).minus(liabPrincipal)),
         };
       })(),
       monthlyRigidOutflow: '0',
@@ -1860,101 +2162,251 @@ export function calculateCashflow(
         const origPeriods = p.remainingPeriods ?? 0;
         if (lState && origPeriods > 0 && p.startMonth) {
           const k = monthDiff(p.startMonth, monthKey) + 1;
-          // Apply paymentStages if configured (e.g. LPR repricing / grace step)
-          const payStages = p.paymentStages ?? [];
-          if (payStages.length > 0 && k >= 1) {
-            lState.currentMonthly = stepAmountForPeriod(
-              lState.currentMonthly,
-              D(p.monthly),
-              payStages,
-              k,
-            );
-          }
 
-          // Execute any planned prepayment scheduled for this month
-          if (p.prepayments && p.prepayments.length > 0 && lState.remainingPeriods > 0) {
-            const monthPreps = p.prepayments.filter((pr) => pr.month === monthKey && D(pr.amount).gt(0));
-            for (const prep of monthPreps) {
-              const remTotal =
-                lState.remainingTotal !== null
-                  ? lState.remainingTotal
-                  : lState.currentMonthly.mul(lState.remainingPeriods);
-              const actualPrep = Decimal.min(D(prep.amount), remTotal);
-              if (actualPrep.gt(0)) {
-                const prepDate = makeMonthDate(monthKey, p.dayOfMonth ?? ledger.paydayDay);
-                pending.push({
-                  date: prepDate,
-                  priority: 29,
-                  order: ++orderCounter,
-                  entryId: entry.id,
-                  entryCode: entry.code,
-                  title: `${entry.name}（提前还本${prep.label ? `·${prep.label}` : ''}）`,
-                  flowType: 'repayment',
-                  columnKey: `out_${entry.code}`,
-                  columnLabel: entry.name,
-                  amount: actualPrep,
-                  debtDelta: new Decimal(0),
-                  confirmedStatus: entry.confirmedStatus,
-                  tags: ['installment', 'prepayment'],
-                  notes:
-                    prep.mode === 'reduce_payment'
-                      ? '提前还本降月供'
-                      : '提前还本缩期数',
-                });
-                const newRemTotal = Decimal.max(0, remTotal.minus(actualPrep));
-                lState.remainingTotal = newRemTotal;
-                if (newRemTotal.lte(new Decimal('0.01'))) {
-                  lState.remainingPeriods = 0;
-                  lState.currentMonthly = new Decimal(0);
-                } else if (prep.mode === 'reduce_payment') {
-                  lState.currentMonthly = newRemTotal.div(lState.remainingPeriods);
-                } else if (lState.currentMonthly.gt(0)) {
-                  lState.remainingPeriods = Math.ceil(
-                    newRemTotal.div(lState.currentMonthly).toNumber(),
-                  );
+          // Pro Mortgage exact amortization branch (when principalBalance is configured)
+          if (lState.proPrincipal !== null) {
+            const method = p.repaymentMethod ?? 'equal_installment';
+            // Resolve active APR for period k (honoring LPR rateStages if set)
+            let aprPct = D(p.annualRatePct || '0');
+            if (p.rateStages && p.rateStages.length > 0 && k >= 1) {
+              for (let i = p.rateStages.length - 1; i >= 0; i--) {
+                const st = p.rateStages[i];
+                if (k >= st.fromMonth && (st.toMonth === null || k <= st.toMonth)) {
+                  const rv = D(st.rate || '0');
+                  aprPct = st.period === 'monthly' ? rv.mul(12) : rv;
+                  break;
                 }
               }
             }
-          }
+            const r = Decimal.max(0, aprPct).div(100).div(12);
 
-          // Regular installment payment if still active
-          if (k >= 1 && lState.remainingPeriods > 0 && lState.currentMonthly.gt(0)) {
-            const date = makeMonthDate(monthKey, p.dayOfMonth ?? ledger.paydayDay);
-            if (isWithinDateRange(date, entry.effectiveDate, entry.endDate)) {
-              let payAmt = lState.currentMonthly;
-              if (lState.remainingTotal !== null && payAmt.gt(lState.remainingTotal)) {
-                payAmt = lState.remainingTotal;
+            // Execute planned lump-sum principal prepayments (shorten_term vs reduce_payment)
+            if (p.prepayments && p.prepayments.length > 0 && lState.remainingPeriods > 0 && lState.proPrincipal.gt('0.01')) {
+              const monthPreps = p.prepayments.filter((pr) => pr.month === monthKey && D(pr.amount).gt(0));
+              for (const prep of monthPreps) {
+                const actualPrep = Decimal.min(D(prep.amount), lState.proPrincipal);
+                if (actualPrep.gt(0)) {
+                  // Snapshot current PMT before prepayment for shorten_term solving
+                  const prevPmt = (() => {
+                    if (method === 'equal_principal') {
+                      return lState.proPrincipal!.div(Math.max(1, lState.remainingPeriods));
+                    }
+                    if (r.lte(0)) return lState.proPrincipal!.div(Math.max(1, lState.remainingPeriods));
+                    const pow = new Decimal(1).plus(r).pow(lState.remainingPeriods);
+                    return lState.proPrincipal!.mul(r).mul(pow).div(pow.minus(1));
+                  })();
+
+                  const prepDate = makeMonthDate(monthKey, p.dayOfMonth ?? ledger.paydayDay);
+                  pending.push({
+                    date: prepDate,
+                    priority: 29,
+                    order: ++orderCounter,
+                    entryId: entry.id,
+                    entryCode: entry.code,
+                    title: `${entry.name}（提前还本${prep.label ? `·${prep.label}` : ''}）`,
+                    flowType: 'repayment',
+                    columnKey: `out_${entry.code}`,
+                    columnLabel: entry.name,
+                    amount: actualPrep,
+                    debtDelta: new Decimal(0),
+                    confirmedStatus: entry.confirmedStatus,
+                    tags: ['installment', 'prepayment'],
+                    notes: prep.mode === 'reduce_payment' ? '提前还本降月供' : '提前还本缩期数',
+                  });
+
+                  lState.proPrincipal = Decimal.max(0, lState.proPrincipal.minus(actualPrep));
+                  if (lState.proPrincipal.lte('0.01')) {
+                    lState.proPrincipal = new Decimal(0);
+                    lState.remainingPeriods = 0;
+                  } else if (prep.mode === 'shorten_term') {
+                    if (method === 'equal_principal' || r.lte(0)) {
+                      lState.remainingPeriods = Math.max(
+                        1,
+                        Math.min(
+                          lState.remainingPeriods,
+                          Math.ceil(lState.proPrincipal.div(Decimal.max('0.01', prevPmt)).toNumber()),
+                        ),
+                      );
+                    } else {
+                      const ratio = lState.proPrincipal.mul(r).div(prevPmt).toNumber();
+                      if (ratio < 0.999999) {
+                        const solvedN = Math.ceil(-Math.log(1 - ratio) / Math.log(1 + r.toNumber()));
+                        lState.remainingPeriods = Math.max(1, Math.min(lState.remainingPeriods, solvedN));
+                      }
+                    }
+                  }
+                }
               }
-              if (payAmt.gt(0)) {
+            }
+
+            // Regular pro mortgage payment
+            if (k >= 1 && lState.remainingPeriods > 0 && lState.proPrincipal.gt('0.01')) {
+              const date = makeMonthDate(monthKey, p.dayOfMonth ?? ledger.paydayDay);
+              if (isWithinDateRange(date, entry.effectiveDate, entry.endDate)) {
+                let pPart: Decimal;
+                let interest: Decimal;
+                if (method === 'equal_principal') {
+                  pPart =
+                    lState.remainingPeriods === 1
+                      ? lState.proPrincipal
+                      : lState.proPrincipal.div(lState.remainingPeriods);
+                  interest = lState.proPrincipal.mul(r);
+                } else if (r.lte(0)) {
+                  pPart =
+                    lState.remainingPeriods === 1
+                      ? lState.proPrincipal
+                      : lState.proPrincipal.div(lState.remainingPeriods);
+                  interest = new Decimal(0);
+                } else {
+                  const pow = new Decimal(1).plus(r).pow(lState.remainingPeriods);
+                  const pmt = lState.proPrincipal.mul(r).mul(pow).div(pow.minus(1));
+                  interest = lState.proPrincipal.mul(r);
+                  pPart =
+                    lState.remainingPeriods === 1
+                      ? lState.proPrincipal
+                      : Decimal.min(lState.proPrincipal, Decimal.max(0, pmt.minus(interest)));
+                }
+                const totalPmt = pPart.plus(interest);
+                lState.proPrincipal = Decimal.max(0, lState.proPrincipal.minus(pPart));
                 lState.paidPeriods += 1;
                 lState.remainingPeriods = Math.max(0, lState.remainingPeriods - 1);
                 lState.lastPaidPeriod = periodIndex;
-                if (lState.remainingTotal !== null) {
-                  lState.remainingTotal = Decimal.max(0, lState.remainingTotal.minus(payAmt));
+                lState.currentMonthly = totalPmt;
+
+                // Optional monthly housing-fund auto-offset (reduces out-of-pocket cash portion!)
+                const rawOffset = D(p.housingFundOffsetMonthly || '0');
+                let appliedOffset = Decimal.min(totalPmt, Decimal.max(0, rawOffset));
+                if (appliedOffset.gt(0) && autoHfActive) {
+                  appliedOffset = Decimal.min(appliedOffset, autoHfBalance);
+                  autoHfBalance = Decimal.max(0, autoHfBalance.minus(appliedOffset));
                 }
+                const cashPay = Decimal.max(0, totalPmt.minus(appliedOffset));
                 const totalDisplayPeriods = lState.paidPeriods + lState.remainingPeriods;
-                pending.push({
-                  date,
-                  priority: 30,
-                  order: ++orderCounter,
-                  entryId: entry.id,
-                  entryCode: entry.code,
-                  title: `${entry.name}（第 ${lState.paidPeriods}/${totalDisplayPeriods} 期）`,
-                  flowType: 'outflow',
-                  columnKey: `out_${entry.code}`,
-                  columnLabel: entry.name,
-                  amount: payAmt,
-                  debtDelta: new Decimal(0),
-                  confirmedStatus: entry.confirmedStatus,
-                  tags: ['installment', 'bill'],
-                  notes: entry.notes,
-                  isRigid: true,
-                });
-                rigidItems.set(entry.code, {
-                  code: entry.code,
-                  name: entry.name,
-                  amount: payAmt,
-                });
+                if (cashPay.gt(0)) {
+                  pending.push({
+                    date,
+                    priority: 30,
+                    order: ++orderCounter,
+                    entryId: entry.id,
+                    entryCode: entry.code,
+                    title: `${entry.name}（第 ${lState.paidPeriods}/${totalDisplayPeriods} 期）`,
+                    flowType: 'outflow',
+                    columnKey: `out_${entry.code}`,
+                    columnLabel: entry.name,
+                    amount: cashPay,
+                    debtDelta: new Decimal(0),
+                    confirmedStatus: entry.confirmedStatus,
+                    tags: ['installment', 'bill', 'mortgage'],
+                    notes: appliedOffset.gt(0)
+                      ? `本金 ¥${toMoney2(pPart)} + 利息 ¥${toMoney2(interest)} − 公积金冲抵 ¥${toMoney2(appliedOffset)}`
+                      : `本金 ¥${toMoney2(pPart)} + 利息 ¥${toMoney2(interest)}（余本 ¥${toMoney2(lState.proPrincipal)}）`,
+                    isRigid: true,
+                  });
+                  rigidItems.set(entry.code, {
+                    code: entry.code,
+                    name: entry.name,
+                    amount: cashPay,
+                  });
+                }
+              }
+            }
+          } else {
+            // Standard fixed-monthly installment path (100% preserved legacy behavior)
+            const payStages = p.paymentStages ?? [];
+            if (payStages.length > 0 && k >= 1) {
+              lState.currentMonthly = stepAmountForPeriod(
+                lState.currentMonthly,
+                D(p.monthly),
+                payStages,
+                k,
+              );
+            }
+
+            // Execute any planned prepayment scheduled for this month
+            if (p.prepayments && p.prepayments.length > 0 && lState.remainingPeriods > 0) {
+              const monthPreps = p.prepayments.filter((pr) => pr.month === monthKey && D(pr.amount).gt(0));
+              for (const prep of monthPreps) {
+                const remTotal =
+                  lState.remainingTotal !== null
+                    ? lState.remainingTotal
+                    : lState.currentMonthly.mul(lState.remainingPeriods);
+                const actualPrep = Decimal.min(D(prep.amount), remTotal);
+                if (actualPrep.gt(0)) {
+                  const prepDate = makeMonthDate(monthKey, p.dayOfMonth ?? ledger.paydayDay);
+                  pending.push({
+                    date: prepDate,
+                    priority: 29,
+                    order: ++orderCounter,
+                    entryId: entry.id,
+                    entryCode: entry.code,
+                    title: `${entry.name}（提前还本${prep.label ? `·${prep.label}` : ''}）`,
+                    flowType: 'repayment',
+                    columnKey: `out_${entry.code}`,
+                    columnLabel: entry.name,
+                    amount: actualPrep,
+                    debtDelta: new Decimal(0),
+                    confirmedStatus: entry.confirmedStatus,
+                    tags: ['installment', 'prepayment'],
+                    notes:
+                      prep.mode === 'reduce_payment'
+                        ? '提前还本降月供'
+                        : '提前还本缩期数',
+                  });
+                  const newRemTotal = Decimal.max(0, remTotal.minus(actualPrep));
+                  lState.remainingTotal = newRemTotal;
+                  if (newRemTotal.lte(new Decimal('0.01'))) {
+                    lState.remainingPeriods = 0;
+                    lState.currentMonthly = new Decimal(0);
+                  } else if (prep.mode === 'reduce_payment') {
+                    lState.currentMonthly = newRemTotal.div(lState.remainingPeriods);
+                  } else if (lState.currentMonthly.gt(0)) {
+                    lState.remainingPeriods = Math.ceil(
+                      newRemTotal.div(lState.currentMonthly).toNumber(),
+                    );
+                  }
+                }
+              }
+            }
+
+            // Regular installment payment if still active
+            if (k >= 1 && lState.remainingPeriods > 0 && lState.currentMonthly.gt(0)) {
+              const date = makeMonthDate(monthKey, p.dayOfMonth ?? ledger.paydayDay);
+              if (isWithinDateRange(date, entry.effectiveDate, entry.endDate)) {
+                let payAmt = lState.currentMonthly;
+                if (lState.remainingTotal !== null && payAmt.gt(lState.remainingTotal)) {
+                  payAmt = lState.remainingTotal;
+                }
+                if (payAmt.gt(0)) {
+                  lState.paidPeriods += 1;
+                  lState.remainingPeriods = Math.max(0, lState.remainingPeriods - 1);
+                  lState.lastPaidPeriod = periodIndex;
+                  if (lState.remainingTotal !== null) {
+                    lState.remainingTotal = Decimal.max(0, lState.remainingTotal.minus(payAmt));
+                  }
+                  const totalDisplayPeriods = lState.paidPeriods + lState.remainingPeriods;
+                  pending.push({
+                    date,
+                    priority: 30,
+                    order: ++orderCounter,
+                    entryId: entry.id,
+                    entryCode: entry.code,
+                    title: `${entry.name}（第 ${lState.paidPeriods}/${totalDisplayPeriods} 期）`,
+                    flowType: 'outflow',
+                    columnKey: `out_${entry.code}`,
+                    columnLabel: entry.name,
+                    amount: payAmt,
+                    debtDelta: new Decimal(0),
+                    confirmedStatus: entry.confirmedStatus,
+                    tags: ['installment', 'bill'],
+                    notes: entry.notes,
+                    isRigid: true,
+                  });
+                  rigidItems.set(entry.code, {
+                    code: entry.code,
+                    name: entry.name,
+                    amount: payAmt,
+                  });
+                }
               }
             }
           }
@@ -2089,16 +2541,28 @@ export function calculateCashflow(
                 tags: ['oneoff', 'credit_card', p.subKind],
                 notes: entry.notes,
               });
-              const rawRepayMonth = p.creditCardRepayMonth || addMonths(monthKey, 2);
-              const repayMonth = rawRepayMonth < monthKey ? addMonths(monthKey, 1) : rawRepayMonth;
-              const repayDate = makeMonthDate(repayMonth, p.creditCardRepayDay ?? 5);
+              const matchedCard = p.creditCardId ? enabledCardsById.get(p.creditCardId) : undefined;
+              let repayMonth: string;
+              let repayDate: string;
+              if (matchedCard) {
+                const cycle = calcCardRepayCycle(ch.date, matchedCard.statementDay, matchedCard.repayDay);
+                repayMonth = cycle.repayMonth;
+                repayDate = cycle.repayDate;
+                recordCardSpend(matchedCard, repayMonth, repayDate, ch.amount);
+              } else {
+                const rawRepayMonth = p.creditCardRepayMonth || addMonths(monthKey, 2);
+                repayMonth = rawRepayMonth < monthKey ? addMonths(monthKey, 1) : rawRepayMonth;
+                repayDate = makeMonthDate(repayMonth, p.creditCardRepayDay ?? 5);
+              }
               scheduleDeferred(repayMonth, {
                 date: repayDate,
                 priority: 42,
                 order: 0,
                 entryId: entry.id,
                 entryCode: entry.code,
-                title: `还信用卡（${ch.title}）`,
+                title: matchedCard
+                  ? `还${matchedCard.name}（${ch.title}）`
+                  : `还信用卡（${ch.title}）`,
                 flowType: 'repayment',
                 columnKey: 'out_cc_repay',
                 columnLabel: '还信用卡',
@@ -2106,7 +2570,7 @@ export function calculateCashflow(
                 debtDelta: ch.amount.neg(),
                 confirmedStatus: entry.confirmedStatus,
                 tags: ['repayment', 'credit_card_repay'],
-                notes: `${ch.date} 刷卡消费于 ${repayMonth} 偿还`,
+                notes: `${ch.date} 刷卡消费于 ${repayDate} 偿还`,
               });
             } else {
               pending.push({
@@ -2321,6 +2785,123 @@ export function calculateCashflow(
       }
     }
 
+    // 2b. Fixed assets appreciation/depreciation & passive rental/dividend inflow
+    for (const ft of fixedAssetTrackers) {
+      if (!ft.owned && ft.asset.acquireMonth && monthKey >= ft.asset.acquireMonth) {
+        ft.owned = true;
+        ft.value = D(ft.asset.currentValue || '0');
+      } else if (ft.owned && !ft.monthlyGrowth.isZero()) {
+        ft.value = Decimal.max(0, ft.value.mul(new Decimal(1).plus(ft.monthlyGrowth)));
+      }
+      if (ft.owned && isNonEmptyDecimal(ft.asset.monthlyRentalIncome) && D(ft.asset.monthlyRentalIncome).gt(0)) {
+        const rentAmt = D(ft.asset.monthlyRentalIncome);
+        pending.push({
+          date: makeMonthDate(monthKey, ft.asset.rentalDayOfMonth ?? ledger.paydayDay),
+          priority: 15,
+          order: ++orderCounter,
+          entryId: null,
+          entryCode: `asset_rent_${ft.asset.id}`,
+          title: `${ft.asset.name}（租金/收益）`,
+          flowType: 'own_inflow',
+          columnKey: `in_asset_${ft.asset.id}`,
+          columnLabel: `${ft.asset.name}收益`,
+          amount: rentAmt,
+          debtDelta: new Decimal(0),
+          confirmedStatus: 'assumed',
+          tags: ['income', 'asset_rental'],
+          notes: `固定资产月度被动回流`,
+        });
+      }
+    }
+
+    // 2c. Auto-accruing housing fund monthly deposit + cadence withdrawal into cash
+    if (autoHfActive && hfConfig) {
+      autoHfBalance = autoHfBalance.plus(D(hfConfig.monthlyAccrual || '0'));
+      const canWithdrawDate = !hfConfig.earliestDate || monthEnd >= hfConfig.earliestDate;
+      const cadenceOk =
+        hfConfig.cadence === 'monthly' ||
+        (hfConfig.cadence === 'quarterly' && monthOfYear % 3 === 0) ||
+        (hfConfig.cadence === 'once' && !autoHfOnceDone);
+      if (canWithdrawDate && cadenceOk && autoHfBalance.gt(0)) {
+        const cap =
+          hfConfig.maxPerWithdrawal && D(hfConfig.maxPerWithdrawal).gt(0)
+            ? D(hfConfig.maxPerWithdrawal)
+            : autoHfBalance;
+        const drawAmt = Decimal.min(autoHfBalance, cap);
+        if (drawAmt.gt(0)) {
+          autoHfBalance = Decimal.max(0, autoHfBalance.minus(drawAmt));
+          if (hfConfig.cadence === 'once') autoHfOnceDone = true;
+          pending.push({
+            date: makeMonthDate(monthKey, ledger.paydayDay),
+            priority: 15,
+            order: ++orderCounter,
+            entryId: null,
+            entryCode: 'housing_fund_auto',
+            title: '公积金自动提取',
+            flowType: 'own_inflow',
+            columnKey: 'in_housing_fund_auto',
+            columnLabel: '公积金提取',
+            amount: drawAmt,
+            debtDelta: new Decimal(0),
+            confirmedStatus: 'assumed',
+            tags: ['income', 'housing_fund'],
+            notes: `提取后公积金余额 ¥${toMoney2(autoHfBalance)}`,
+          });
+        }
+      }
+    }
+
+    // 2d. Locked term deposits maturing in this month
+    for (const lt of lockedLiquidityTrackers) {
+      if (
+        !lt.released &&
+        lt.item.maturityDate &&
+        toMonthKey(lt.item.maturityDate) === monthKey
+      ) {
+        lt.released = true;
+        if (lt.item.autoReleaseToCash && lt.realizable.gt(0)) {
+          pending.push({
+            date: lt.item.maturityDate,
+            priority: 15,
+            order: ++orderCounter,
+            entryId: null,
+            entryCode: `deposit_${lt.item.id}`,
+            title: `${lt.item.name}（到期转活期）`,
+            flowType: 'own_inflow',
+            columnKey: 'in_deposit_maturity',
+            columnLabel: '定期到期回流',
+            amount: lt.realizable,
+            debtDelta: new Decimal(0),
+            confirmedStatus: 'confirmed',
+            tags: ['income', 'deposit_maturity'],
+            notes: `定期资产到期解锁转入活期现金池`,
+          });
+        }
+      }
+    }
+
+    // 2e. Chained Life Goals with cash_spend + deductFromCashflow (domino cash step-down!)
+    for (const lg of scheduledLifeGoalSpends) {
+      if (lg.targetMonthKey === monthKey) {
+        pending.push({
+          date: makeMonthDate(monthKey, ledger.paydayDay),
+          priority: 58,
+          order: ++orderCounter,
+          entryId: null,
+          entryCode: `goal_${lg.goal.id}`,
+          title: `目标拨付：${lg.goal.name}`,
+          flowType: 'outflow',
+          columnKey: `out_goal_${lg.goal.id}`,
+          columnLabel: lg.goal.name,
+          amount: D(lg.goal.targetAmount),
+          debtDelta: new Decimal(0),
+          confirmedStatus: 'assumed',
+          tags: ['oneoff', 'life_goal_spend', 'major_expense'],
+          notes: `串联人生目标专项支出`,
+        });
+      }
+    }
+
     // Reconcile logged daily expenses in this period against the monthly living budget pool
     // Cash overspend hits THIS period; credit-card overspend automatically shifts to NEXT month's card repayment!
     // For Period 1, exclude dates < prePeriod.endDate (e.g. Jan 1–4) so they are never double-counted with Pre-period.
@@ -2385,24 +2966,52 @@ export function calculateCashflow(
         }
 
         if (cardOver.gt(0)) {
-          const repayMonth = addMonths(monthKey, 1);
-          const repayDate = makeMonthDate(repayMonth, ledger.paydayDay);
-          scheduleDeferred(repayMonth, {
-            date: repayDate,
-            priority: 44,
-            order: 0,
-            entryId: null,
-            entryCode: 'daily_card_overspend_repay',
-            title: `日常刷卡超支还款（${monthKey}）`,
-            flowType: 'repayment',
-            columnKey: 'out_daily_overspend',
-            columnLabel: '日常消费核销',
-            amount: cardOver,
-            debtDelta: new Decimal(0),
-            confirmedStatus: 'confirmed',
-            tags: ['daily_overspend', 'credit_card_repay'],
-            notes: `${monthKey} 日常刷卡共 ${monthCardItems.length} 笔，超预算部分于 ${repayMonth} 还卡`,
-          });
+          // If card items are linked to specific CreditCardAccounts, schedule each by exact statement/repay cycle!
+          const cardBuckets = new Map<string, { card: CreditCardAccount | null; repayMonth: string; repayDate: string; sum: Decimal }>();
+          const totalCardRaw = monthCardTotal.gt(0) ? monthCardTotal : cardOver;
+          for (const ci of monthCardItems) {
+            const share = D(ci.amount).div(totalCardRaw).mul(cardOver);
+            const matchedCard = ci.creditCardId ? enabledCardsById.get(ci.creditCardId) ?? null : null;
+            const cycle = matchedCard
+              ? calcCardRepayCycle(ci.date, matchedCard.statementDay, matchedCard.repayDay)
+              : { repayMonth: addMonths(monthKey, 1), repayDate: makeMonthDate(addMonths(monthKey, 1), ledger.paydayDay) };
+            const bkKey = `${matchedCard?.id ?? 'default'}::${cycle.repayMonth}`;
+            const cur = cardBuckets.get(bkKey);
+            if (cur) cur.sum = cur.sum.plus(share);
+            else cardBuckets.set(bkKey, { card: matchedCard, repayMonth: cycle.repayMonth, repayDate: cycle.repayDate, sum: share });
+          }
+          if (cardBuckets.size === 0) {
+            const repayMonth = addMonths(monthKey, 1);
+            cardBuckets.set(`default::${repayMonth}`, {
+              card: null,
+              repayMonth,
+              repayDate: makeMonthDate(repayMonth, ledger.paydayDay),
+              sum: cardOver,
+            });
+          }
+          for (const bk of cardBuckets.values()) {
+            if (bk.card) {
+              recordCardSpend(bk.card, bk.repayMonth, bk.repayDate, bk.sum);
+            }
+            scheduleDeferred(bk.repayMonth, {
+              date: bk.repayDate,
+              priority: 44,
+              order: 0,
+              entryId: null,
+              entryCode: 'daily_card_overspend_repay',
+              title: bk.card
+                ? `还${bk.card.name}·日常刷卡（${monthKey}）`
+                : `日常刷卡超支还款（${monthKey}）`,
+              flowType: 'repayment',
+              columnKey: 'out_daily_overspend',
+              columnLabel: '日常消费核销',
+              amount: bk.sum,
+              debtDelta: new Decimal(0),
+              confirmedStatus: 'confirmed',
+              tags: ['daily_overspend', 'credit_card_repay'],
+              notes: `${monthKey} 日常刷卡超预算部分于 ${bk.repayDate} 还卡`,
+            });
+          }
         }
       }
     }
@@ -2427,9 +3036,47 @@ export function calculateCashflow(
 
     const jan5Date = periodIndex === 1 ? makeMonthDate(monthKey, ledger.paydayDay) : null;
     const feb6Date = periodIndex === 2 ? `${monthKey}-06` : null;
+    const monthHasAnchor = Boolean(
+      rollingAnchor &&
+        !rollingAnchorApplied &&
+        rollingAnchor.anchorDate >= monthStart &&
+        rollingAnchor.anchorDate <= monthEnd,
+    );
+    const applyMonthAnchor = () => {
+      if (!rollingAnchor || rollingAnchorApplied) return;
+      rollingAnchorApplied = true;
+      const drift = D(rollingAnchor.actualCash).minus(runningCash);
+      if (drift.abs().gte('0.01')) {
+        const isPos = drift.gt(0);
+        const ev = commitEvent(periodIndex, monthKey, {
+          date: rollingAnchor.anchorDate,
+          priority: 95,
+          order: 9999,
+          entryId: null,
+          entryCode: 'rolling_anchor',
+          title: `滚动推演现实校准（偏差 ${isPos ? '+' : '-'}¥${toMoney2(drift.abs())}）`,
+          flowType: isPos ? 'own_inflow' : 'outflow',
+          columnKey: isPos ? 'in_rolling_anchor' : 'out_rolling_anchor',
+          columnLabel: '滚动校准',
+          amount: drift.abs(),
+          debtDelta: new Decimal(0),
+          confirmedStatus: 'confirmed',
+          tags: ['rolling_anchor'],
+          notes: rollingAnchor.note || `${rollingAnchor.anchorDate} 核对实际余额 ¥${toMoney2(D(rollingAnchor.actualCash))}`,
+        });
+        monthEvents.push(ev);
+        if (runningCash.lt(minIntraday)) {
+          minIntraday = runningCash;
+          minIntradayDate = ev.date;
+        }
+      }
+    };
 
     for (let i = 0; i < pending.length; i++) {
       const ev = pending[i];
+      if (monthHasAnchor && !rollingAnchorApplied && ev.date > rollingAnchor!.anchorDate) {
+        applyMonthAnchor();
+      }
 
       // Auto cash advance check BEFORE executing post-payday living/outflow events that push cash below 0
       if (
@@ -2487,6 +3134,10 @@ export function calculateCashflow(
       if (feb6Date && ev.date === feb6Date && nextDate !== feb6Date) {
         feb6AfterRedEnvelope = runningCash;
       }
+    }
+
+    if (monthHasAnchor && !rollingAnchorApplied) {
+      applyMonthAnchor();
     }
 
     // If feb6 had no events directly on 2/6, capture runningCash as of 2/6
@@ -2809,8 +3460,25 @@ export function calculateCashflow(
       endingPensionBalance: toExactStr(monthInvTotals.pensionBalance),
       endingProvidentFundBalance: toExactStr(monthInvTotals.providentBalance),
       endingInvestmentGain: toExactStr(monthInvTotals.gain),
-      endingTotalAssets: toExactStr(closing.plus(monthInvTotals.balance)),
-      endingNetWorth: toExactStr(closing.plus(monthInvTotals.balance).minus(runningDebt)),
+      ...(() => {
+        const fixedAssetsVal = getFixedAssetsTotal();
+        const lockedVal = getLockedLiquidityTotal();
+        const hfVal = autoHfActive ? autoHfBalance : new Decimal(0);
+        const liabPrincipal = getLiabilityPrincipalTotal();
+        const totalAssets = closing
+          .plus(monthInvTotals.balance)
+          .plus(fixedAssetsVal)
+          .plus(hfVal)
+          .plus(lockedVal);
+        return {
+          ...(fixedAssetsVal.gt(0) ? { endingFixedAssetsValue: toExactStr(fixedAssetsVal) } : {}),
+          ...(hfVal.gt(0) ? { endingHousingFundBalance: toExactStr(hfVal) } : {}),
+          ...(lockedVal.gt(0) ? { endingLockedLiquidityValue: toExactStr(lockedVal) } : {}),
+          ...(liabPrincipal.gt(0) ? { endingLiabilityPrincipal: toExactStr(liabPrincipal) } : {}),
+          endingTotalAssets: toExactStr(totalAssets),
+          endingNetWorth: toExactStr(totalAssets.minus(runningDebt).minus(liabPrincipal)),
+        };
+      })(),
       monthlyRigidOutflow: toExactStr(monthlyRigidOutflow),
       hasAssumedEvents,
       minIntradayBalance: toExactStr(minIntraday),
@@ -3281,6 +3949,24 @@ export function calculateCashflow(
     highlighted: topDipPeriods.has(d.periodIndex),
   }));
 
+  // Collect credit card billing-cycle over-limit alerts
+  const creditCardAlerts: CreditCardCycleAlert[] = [];
+  for (const rec of cardCycleSpend.values()) {
+    const limit = D(rec.card.creditLimit || '0');
+    if (limit.gt(0) && rec.spend.gt(limit)) {
+      creditCardAlerts.push({
+        cardId: rec.card.id,
+        cardName: rec.card.name,
+        repayMonth: rec.repayMonth,
+        repayDate: rec.repayDate,
+        cycleSpend: toMoney2(rec.spend),
+        creditLimit: toMoney2(limit),
+        overLimitAmount: toMoney2(rec.spend.minus(limit)),
+      });
+    }
+  }
+  creditCardAlerts.sort((a, b) => a.repayDate.localeCompare(b.repayDate));
+
   const summary: RunSummary = {
     startingCash: toExactStr(D(ledger.startingCash)),
     reserveAmount: toExactStr(reserveAmount),
@@ -3305,6 +3991,20 @@ export function calculateCashflow(
     finalBalance: lastMv.closingBalance,
     finalMonthKey: lastMv.monthKey,
     finalNetWorth: lastMv.endingNetWorth ?? lastMv.closingBalance,
+    ...(lastMv.endingFixedAssetsValue ? { finalFixedAssetsValue: lastMv.endingFixedAssetsValue } : {}),
+    ...(lastMv.endingHousingFundBalance ? { finalHousingFundBalance: lastMv.endingHousingFundBalance } : {}),
+    ...(lastMv.endingLockedLiquidityValue ? { finalLockedLiquidityValue: lastMv.endingLockedLiquidityValue } : {}),
+    ...(lastMv.endingLiabilityPrincipal ? { finalLiabilityPrincipal: lastMv.endingLiabilityPrincipal } : {}),
+    ...(creditCardAlerts.length > 0 ? { creditCardAlerts } : {}),
+    ...(rollingAnchor
+      ? {
+          rollingAnchorSummary: {
+            anchorDate: rollingAnchor.anchorDate,
+            actualCash: rollingAnchor.actualCash,
+            variance: rollingAnchor.variance,
+          },
+        }
+      : {}),
     investmentSummary,
     checkpoints,
     turningPoints,

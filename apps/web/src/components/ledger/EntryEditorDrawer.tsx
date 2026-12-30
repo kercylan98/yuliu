@@ -20,6 +20,7 @@ import {
   Decimal,
   addMonths,
   computeAgeFromBirthDate,
+  compareMortgagePrepaymentModes,
   computeFinancingEffectiveAprPct,
   computeFinancingMonthlyPayment,
   computeInvestmentRates,
@@ -907,6 +908,7 @@ export function EntryEditor({
   const [settleTestMonth, setSettleTestMonth] = useState(
     monthKeys[Math.min(5, Math.max(0, monthKeys.length - 1))] || firstMonthKey || '2027-06',
   );
+  const [mortPrepayTestAmt, setMortPrepayTestAmt] = useState('100000');
   const [showInsightPanel, setShowInsightPanel] = useState(false);
 
   // Capture opening-time baseline summary for sticky bottom Live Impact Preview Bar
@@ -1530,14 +1532,141 @@ export function EntryEditor({
               </label>
 
               <AdvancedPlanSection
-                title="进阶规划（提前还本 / LPR 阶段月供调整）"
+                title="进阶规划（专业房贷本息 / LPR / 提前还本 / 阶段月供）"
                 badge={
-                  preps.length + payStages.length > 0
-                    ? `${preps.length > 0 ? `${preps.length} 次还本` : ''}${preps.length > 0 && payStages.length > 0 ? ' · ' : ''}${payStages.length > 0 ? `${payStages.length} 阶段` : ''}`
-                    : null
+                  [
+                    p.principalBalance && D(p.principalBalance).gt(0) ? '本息精算' : '',
+                    (p.rateStages?.length ?? 0) > 0 ? 'LPR分段' : '',
+                    preps.length > 0 ? `${preps.length} 次还本` : '',
+                    payStages.length > 0 ? `${payStages.length} 阶段` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || null
                 }
-                defaultOpen={preps.length > 0 || payStages.length > 0}
+                defaultOpen={
+                  preps.length > 0 ||
+                  payStages.length > 0 ||
+                  Boolean(p.principalBalance && D(p.principalBalance).gt(0))
+                }
               >
+                {/* Pro Mortgage Amortization Block (Optional: Principal + APR + Equal Principal/Installment + Housing Fund Offset + LPR!) */}
+                <div className="space-y-2.5 rounded-lg border border-indigo-200/70 bg-indigo-50/35 p-3 dark:border-indigo-500/25 dark:bg-indigo-500/8">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-indigo-900 dark:text-indigo-200">
+                      房贷 / 贷款本息精算（选填 · 填剩余本金即启用）
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <span className="text-[10px] text-zinc-500">剩余本金 (¥)</span>
+                      <MoneyMathInput
+                        showMathBar={false}
+                        disabled={disabled}
+                        placeholder="留空=按上方固定月供"
+                        value={p.principalBalance ?? ''}
+                        onValueChange={(v) => patchPayload({ principalBalance: v === '' ? null : v })}
+                        wrapperClassName="mt-1"
+                        className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] text-zinc-500">年化利率 APR (%)</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.05"
+                        disabled={disabled}
+                        placeholder="如 3.6"
+                        value={p.annualRatePct ?? ''}
+                        onChange={(e) => patchPayload({ annualRatePct: e.target.value || null })}
+                        className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </label>
+                  </div>
+
+                  {p.principalBalance && D(p.principalBalance).gt(0) && (
+                    <>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <span className="text-[10px] text-zinc-500">还款方式</span>
+                          <Select
+                            size="sm"
+                            variant="bordered"
+                            disabled={disabled}
+                            className="mt-1 w-full"
+                            value={p.repaymentMethod ?? 'equal_installment'}
+                            onChange={(v) => patchPayload({ repaymentMethod: v })}
+                            options={[
+                              { value: 'equal_installment', label: '等额本息' },
+                              { value: 'equal_principal', label: '等额本金（月供递减）' },
+                            ]}
+                          />
+                        </div>
+                        <label className="block">
+                          <span className="text-[10px] text-zinc-500">公积金月冲抵 (¥)</span>
+                          <MoneyMathInput
+                            showMathBar={false}
+                            disabled={disabled}
+                            placeholder="0"
+                            value={p.housingFundOffsetMonthly ?? ''}
+                            onValueChange={(v) =>
+                              patchPayload({ housingFundOffsetMonthly: v === '' ? null : v })
+                            }
+                            wrapperClassName="mt-1"
+                            className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                        </label>
+                      </div>
+
+                      <RateStagesEditor
+                        stages={p.rateStages ?? []}
+                        disabled={disabled}
+                        defaultRate={p.annualRatePct || '3.1'}
+                        title="LPR 利率分段调整（选填）"
+                        emptyHint="默认按上方单一利率；如预计 LPR 下调可添加新阶段利率"
+                        onChange={(next) => patchPayload({ rateStages: next })}
+                      />
+
+                      {/* Live Shorten-Term vs Reduce-Payment Prepayment Comparator */}
+                      {(() => {
+                        const cmp = compareMortgagePrepaymentModes(p, mortPrepayTestAmt);
+                        return (
+                          <div className="space-y-2 rounded-lg bg-white/85 p-2.5 text-[11px] tabular-nums dark:bg-zinc-950/60">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-zinc-700 dark:text-zinc-200">
+                                提前还本「缩期 vs 减月供」对比
+                              </span>
+                              <input
+                                type="number"
+                                step="10000"
+                                value={mortPrepayTestAmt}
+                                onChange={(e) => setMortPrepayTestAmt(e.target.value)}
+                                className="h-6 w-24 rounded border border-zinc-200 bg-white px-1.5 text-right text-[11px] font-bold dark:border-zinc-700 dark:bg-zinc-900"
+                              />
+                            </div>
+                            {cmp && (
+                              <div className="grid grid-cols-2 gap-2 text-[10px]">
+                                <div className="rounded-lg bg-teal-50/75 p-2 dark:bg-teal-500/12">
+                                  <div className="font-bold text-teal-800 dark:text-teal-300">缩短年限（更省息）</div>
+                                  <div className="mt-0.5 text-zinc-600 dark:text-zinc-300">
+                                    {`省息 ${fmtCompactMoney(cmp.shortenTerm.interestSaved)} · 少还 ${cmp.shortenTerm.monthsSaved} 期`}
+                                  </div>
+                                </div>
+                                <div className="rounded-lg bg-sky-50/75 p-2 dark:bg-sky-500/12">
+                                  <div className="font-bold text-sky-800 dark:text-sky-300">减少月供（现金流更松）</div>
+                                  <div className="mt-0.5 text-zinc-600 dark:text-zinc-300">
+                                    {`月供 -${fmtMoney(cmp.reducePayment.monthlyReduction)} · 省息 ${fmtCompactMoney(cmp.reducePayment.interestSaved)}`}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </>
+                  )}
+                </div>
+
                 <AmountStagesEditor
                   stages={payStages}
                   baseAmount={p.monthly ?? '3000'}
@@ -1892,31 +2021,57 @@ export function EntryEditor({
                 </label>
               </div>
               {p.useCreditCard && (
-                <div className="grid grid-cols-2 gap-3 animate-field-swap">
-                  <div className="block">
-                    <span className="text-zinc-500">还卡月份</span>
-                    <MonthPicker
-                      disabled={disabled}
-                      value={p.creditCardRepayMonth ?? computedDefaultRepay}
-                      onChange={(v) => patchPayload({ creditCardRepayMonth: v })}
-                      className="mt-1.5 w-full"
-                    />
-                  </div>
-                  <label className="block">
-                    <span className="text-zinc-500">还卡日</span>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={31}
-                      disabled={disabled}
-                      value={p.creditCardRepayDay ?? 5}
-                      onChange={(e) =>
-                        patchPayload({ creditCardRepayDay: Number(e.target.value) || 5 })
-                      }
-                      className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
-                    />
-                  </label>
+                <div className="space-y-2.5 animate-field-swap">
+                  {(ledger?.creditCards ?? []).filter((c) => c.enabled).length > 0 && (
+                    <div>
+                      <span className="text-zinc-500">选择信用卡（自动按账单日/还款日算免息期）</span>
+                      <Select
+                        size="sm"
+                        variant="bordered"
+                        disabled={disabled}
+                        className="mt-1 w-full"
+                        value={p.creditCardId ?? ''}
+                        onChange={(v) => patchPayload({ creditCardId: v || null })}
+                        options={[
+                          { value: '', label: '手动指定还卡月份/日期' },
+                          ...(ledger?.creditCards ?? [])
+                            .filter((c) => c.enabled)
+                            .map((c) => ({
+                              value: c.id,
+                              label: `${c.name}（账单 ${c.statementDay} 号 / 还款 ${c.repayDay} 号）`,
+                            })),
+                        ]}
+                      />
+                    </div>
+                  )}
+                  {!p.creditCardId && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="block">
+                        <span className="text-zinc-500">还卡月份</span>
+                        <MonthPicker
+                          disabled={disabled}
+                          value={p.creditCardRepayMonth ?? computedDefaultRepay}
+                          onChange={(v) => patchPayload({ creditCardRepayMonth: v })}
+                          className="mt-1.5 w-full"
+                        />
+                      </div>
+                      <label className="block">
+                        <span className="text-zinc-500">还卡日</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={31}
+                          disabled={disabled}
+                          value={p.creditCardRepayDay ?? 5}
+                          onChange={(e) =>
+                            patchPayload({ creditCardRepayDay: Number(e.target.value) || 5 })
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base tabular-nums sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                    </div>
+                  )}
                 </div>
               )}
 

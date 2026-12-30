@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Briefcase,
   CheckCircle2,
   Clock,
   Compass,
+  Flag,
   Percent,
+  Plus,
   Rocket,
   Sparkles,
   Target,
@@ -16,10 +19,12 @@ import {
   D,
   addMonths,
   computeAgeAtMonthKey,
+  evaluateChainedLifeGoals,
   solveWealthGoalPacing,
   type AmountStage,
   type Entry,
   type Ledger,
+  type LifeMilestoneGoal,
   type PrePeriod,
   type WealthGoalTarget,
 } from '@yuliu/shared';
@@ -82,6 +87,7 @@ interface WealthGoalModalProps {
   entries: Entry[];
   readOnly?: boolean;
   onSaveGoal: (goal: WealthGoalTarget | null) => void;
+  onSaveLifeGoals?: (goals: LifeMilestoneGoal[]) => void;
   onApplyPacing?: (action: WealthGoalPacingApplyAction) => void;
   onExtendHorizon?: (months: number) => void;
   onSwitchToRetirement?: () => void;
@@ -94,14 +100,29 @@ export function WealthGoalModal({
   entries,
   readOnly = false,
   onSaveGoal,
+  onSaveLifeGoals,
   onApplyPacing,
   onExtendHorizon,
   onSwitchToRetirement,
   onClose,
 }: WealthGoalModalProps) {
-  const { currencySymbol } = usePreferences();
+  const { currencySymbol, tr } = usePreferences();
   const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
     useDismissTransition(onClose);
+
+  const [subMode, setSubMode] = useState<'single' | 'chained'>('single');
+  const [newGoalName, setNewGoalName] = useState('');
+  const [newGoalKind, setNewGoalKind] = useState<LifeMilestoneGoal['kind']>('cash_spend');
+  const [newGoalAmt, setNewGoalAmt] = useState('150000');
+  const [newGoalAge, setNewGoalAge] = useState('32');
+  const [newGoalMonth, setNewGoalMonth] = useState('');
+  const [newGoalDeduct, setNewGoalDeduct] = useState(true);
+
+  const lifeGoals = ledger.lifeGoals ?? [];
+  const chainedReport = useMemo(
+    () => evaluateChainedLifeGoals(ledger, prePeriod, entries),
+    [ledger, prePeriod, entries],
+  );
 
   const firstMonthKey = prePeriod.endDate.slice(0, 7);
   const currentAge = computeAgeAtMonthKey(ledger.birthDate, firstMonthKey, ledger.startDate);
@@ -220,6 +241,255 @@ export function WealthGoalModal({
 
         {/* Body */}
         <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+          {/* Sub-mode Toggle: Single Goal Breakthrough Solver vs Chained Multi-Milestone Domino Timeline */}
+          {onSaveLifeGoals && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900">
+              <button
+                type="button"
+                onClick={() => setSubMode('single')}
+                className={`btn-press rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  subMode === 'single'
+                    ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-50'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'
+                }`}
+              >
+                单目标破局反推
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubMode('chained')}
+                className={`btn-press inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  subMode === 'chained'
+                    ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-50'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'
+                }`}
+              >
+                <Flag className="h-3.5 w-3.5 text-amber-500" />
+                <span>{lifeGoals.length > 0 ? `串联多目标 (${lifeGoals.length})` : '串联多目标时间线'}</span>
+              </button>
+            </div>
+          )}
+
+          {subMode === 'chained' && onSaveLifeGoals ? (
+            <div className="animate-field-swap space-y-4">
+              <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3.5 text-[11px] leading-relaxed text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                把人生连续阶段的大目标（如「30岁 留15万买车/结婚（扣现金）→ 34岁 攒60万首付 → 45岁 200万自由垫」）串在一条时间线上：前序专项支出扣除现金流后，系统自动测算对后续每一个目标的多米诺推迟效应。
+              </div>
+
+              {/* Evaluated Chained Timeline Cards */}
+              {chainedReport.goals.length > 0 && (
+                <div className="space-y-2.5 tabular-nums">
+                  {chainedReport.goals.map((item, idx) => (
+                    <div
+                      key={item.goal.id}
+                      className={`rounded-xl border p-3.5 space-y-1.5 ${
+                        item.triggersCashGap
+                          ? 'border-rose-200/90 bg-rose-50/55 dark:border-rose-500/35 dark:bg-rose-500/10'
+                          : item.achievedOnTime
+                            ? 'border-teal-200/80 bg-teal-50/45 dark:border-teal-500/30 dark:bg-teal-500/10'
+                            : 'border-amber-200/80 bg-amber-50/45 dark:border-amber-500/30 dark:bg-amber-500/10'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">
+                            {idx + 1}
+                          </span>
+                          <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                            {item.goal.name}
+                          </span>
+                          <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 dark:bg-zinc-900/70 dark:text-zinc-300">
+                            {item.targetAge ? `${item.targetAge}岁 (${item.targetMonthKey})` : item.targetMonthKey}
+                          </span>
+                          <span className="rounded-full bg-zinc-900/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
+                            {item.goal.kind === 'cash_spend'
+                              ? item.goal.deductFromCashflow
+                                ? '专项扣现金'
+                                : '现金检验'
+                              : '总净资产'}
+                          </span>
+                        </div>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => onSaveLifeGoals(lifeGoals.filter((g) => g.id !== item.goal.id))}
+                            className="rounded-lg p-1 text-zinc-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                        <span>
+                          目标 <strong className="text-zinc-900 dark:text-zinc-100">{fmtCompactMoney(item.goal.targetAmount)}</strong>
+                        </span>
+                        <span>
+                          届时预计 <strong className="text-zinc-900 dark:text-zinc-100">{fmtCompactMoney(item.projectedAtTarget)}</strong>
+                        </span>
+                        {item.achievedOnTime ? (
+                          <span className="font-semibold text-teal-700 dark:text-teal-300">按期可达成</span>
+                        ) : (
+                          <span className="font-semibold text-amber-800 dark:text-amber-300">
+                            {`缺口 ${fmtCompactMoney(item.shortfall)}${
+                              item.naturalReachMonthKey
+                                ? ` · 自然达成 ${item.naturalReachAge ? `${item.naturalReachAge}岁 (${item.naturalReachMonthKey})` : item.naturalReachMonthKey}`
+                                : ''
+                            }`}
+                          </span>
+                        )}
+                      </div>
+
+                      {(item.dominoDelayMonths > 0 || item.triggersCashGap) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                          {item.dominoDelayMonths > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100/90 px-2 py-0.5 font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+                              <Clock className="h-3 w-3" />
+                              <span>{`前序目标支出致推迟 ${item.dominoDelayMonths} 个月`}</span>
+                            </span>
+                          )}
+                          {item.triggersCashGap && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-rose-100/90 px-2 py-0.5 font-semibold text-rose-800 dark:bg-rose-500/20 dark:text-rose-200">
+                              <AlertTriangle className="h-3 w-3" />
+                              <span>此笔扣款当月将触发活期断流</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Add New Chained Milestone Goal Form */}
+              {!readOnly && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newGoalName.trim() || !D(newGoalAmt || '0').gt(0)) return;
+                    const created: LifeMilestoneGoal = {
+                      id: `lg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+                      name: newGoalName.trim(),
+                      kind: newGoalKind,
+                      targetAmount: D(newGoalAmt).toFixed(0),
+                      targetAge: hasBirthDate ? Math.max((currentAge ?? 18) + 1, Number(newGoalAge) || 35) : null,
+                      targetMonth: hasBirthDate ? null : (newGoalMonth || defaultMonth),
+                      enabled: true,
+                      deductFromCashflow: newGoalKind === 'cash_spend' ? newGoalDeduct : false,
+                      color: newGoalKind === 'cash_spend' ? 'sky' : 'amber',
+                    };
+                    onSaveLifeGoals([...lifeGoals, created]);
+                    setNewGoalName('');
+                  }}
+                  className="rounded-xl border border-zinc-200/80 bg-zinc-50/75 p-3.5 space-y-2.5 dark:border-zinc-800 dark:bg-zinc-900/55"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="text-zinc-400">快速添加阶段目标：</span>
+                    {[
+                      { n: '买车/结婚基金', k: 'cash_spend' as const, a: '150000', age: String((currentAge ?? 28) + 3) },
+                      { n: '买房首付目标', k: 'cash_spend' as const, a: '500000', age: String((currentAge ?? 28) + 6) },
+                      { n: '百万净资产里程碑', k: 'net_worth' as const, a: '1000000', age: String((currentAge ?? 28) + 10) },
+                    ].map((pr) => (
+                      <button
+                        key={pr.n}
+                        type="button"
+                        onClick={() => {
+                          setNewGoalName(tr(pr.n));
+                          setNewGoalKind(pr.k);
+                          setNewGoalAmt(pr.a);
+                          setNewGoalAge(pr.age);
+                          setNewGoalDeduct(pr.k === 'cash_spend');
+                        }}
+                        className="btn-press rounded-md bg-white px-2 py-0.5 font-medium text-zinc-600 ring-1 ring-zinc-200 hover:text-zinc-900 dark:bg-zinc-950 dark:text-zinc-300 dark:ring-zinc-700"
+                      >
+                        {`+ ${tr(pr.n)}`}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <input
+                      type="text"
+                      required
+                      placeholder={tr('目标名称，如：买房首付')}
+                      value={newGoalName}
+                      onChange={(e) => setNewGoalName(e.target.value)}
+                      className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                    />
+                    <MoneyMathInput
+                      showMathBar={false}
+                      placeholder={tr('目标金额 (¥)')}
+                      value={newGoalAmt}
+                      onValueChange={setNewGoalAmt}
+                      className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-950"
+                    />
+                    {hasBirthDate ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={(currentAge ?? 18) + 1}
+                          max={95}
+                          value={newGoalAge}
+                          onChange={(e) => setNewGoalAge(e.target.value)}
+                          className="h-8 w-20 rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-950"
+                        />
+                        <span className="text-zinc-500">岁达成</span>
+                      </div>
+                    ) : (
+                      <MonthPicker
+                        size="sm"
+                        value={newGoalMonth || defaultMonth}
+                        onChange={setNewGoalMonth}
+                        className="w-full"
+                      />
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex cursor-pointer items-center gap-1 text-[11px]">
+                        <input
+                          type="radio"
+                          checked={newGoalKind === 'cash_spend'}
+                          onChange={() => setNewGoalKind('cash_spend')}
+                          className="accent-sky-600"
+                        />
+                        <span>专项现金支出</span>
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-1 text-[11px]">
+                        <input
+                          type="radio"
+                          checked={newGoalKind === 'net_worth'}
+                          onChange={() => setNewGoalKind('net_worth')}
+                          className="accent-amber-600"
+                        />
+                        <span>总净资产里程碑</span>
+                      </label>
+                      {newGoalKind === 'cash_spend' && (
+                        <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-sky-700 dark:text-sky-300">
+                          <input
+                            type="checkbox"
+                            checked={newGoalDeduct}
+                            onChange={(e) => setNewGoalDeduct(e.target.checked)}
+                            className="accent-sky-600"
+                          />
+                          <span>实扣现金流（测多米诺推迟）</span>
+                        </label>
+                      )}
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn-press inline-flex h-8 items-center gap-1 rounded-lg bg-zinc-900 px-3 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>加入时间线</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          ) : (
+            <>
           {/* 1. Target Picker Card */}
           <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/75 p-4 space-y-3 dark:border-zinc-800 dark:bg-zinc-900/55">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -803,6 +1073,8 @@ export function WealthGoalModal({
               </div>
             </div>
           </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}

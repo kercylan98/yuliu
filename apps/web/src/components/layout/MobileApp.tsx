@@ -120,6 +120,7 @@ import { PlanGroupFilterBar } from '../common/PlanGroupFilterBar.js';
 import { ProbabilitySlider } from '../common/ProbabilitySlider.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 import { Select } from '../common/Select.js';
+import { AdvancedAssetsAndAccountsBar } from '../ledger/AdvancedAssetsAndAccountsBar.js';
 import { EntryEditor, PrePeriodEditor } from '../ledger/EntryEditorDrawer.js';
 import { LedgerHealthAndDebtBar } from '../ledger/LedgerHealthAndDebtBar.js';
 import { PlanGroupsSection } from '../ledger/PlanGroupsSection.js';
@@ -2540,6 +2541,15 @@ export function MobileApp({
               onSelectEntry={(entryId) => !isReadOnly && setEditingEntryId(entryId)}
             />
 
+            {/* Mobile Collapsible 1-Row Advanced Assets & Accounts Bar */}
+            <AdvancedAssetsAndAccountsBar
+              compact
+              ledger={ledger}
+              creditCardAlerts={runData.run.summary.creditCardAlerts}
+              disabled={isReadOnly}
+              onUpdateLedger={onUpdateLedger}
+            />
+
             {/* Touch-Sized Category Filter Pills with Live Counts */}
             <div className="scroll-rail flex items-center gap-2 overflow-x-auto pb-1">
               {(
@@ -2756,6 +2766,8 @@ export function MobileApp({
             {/* Mobile Modular Overlay Plan Groups Manager */}
             <PlanGroupsSection
               compact
+              ledger={ledger}
+              prePeriod={prePeriod}
               planGroups={mobilePlanGroups}
               entries={entries}
               analysis={mobilePlanGroupsAnalysis}
