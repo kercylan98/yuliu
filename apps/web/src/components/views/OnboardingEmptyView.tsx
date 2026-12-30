@@ -10,6 +10,7 @@ import {
   Laptop,
   Lock,
   MessageSquarePlus,
+  Scale,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -40,6 +41,7 @@ interface OnboardingEmptyViewProps {
   onLoadTemplate?: (templateId: LifeTemplateMeta['id']) => void;
   onOpenFateQuiz?: () => void;
   onOpenRetirement?: () => void;
+  onOpenLoanTruthMirror?: () => void;
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
   onOpenFeedback?: () => void;
@@ -68,6 +70,7 @@ export function OnboardingEmptyView({
   onLoadTemplate,
   onOpenFateQuiz,
   onOpenRetirement,
+  onOpenLoanTruthMirror,
   onOpenAuth,
   onOpenLegal,
   onOpenFeedback,
@@ -533,7 +536,7 @@ export function OnboardingEmptyView({
                         key={tpl.id}
                         type="button"
                         onClick={() => onLoadTemplate(tpl.id)}
-                        className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-zinc-50/90 dark:hover:bg-zinc-800/40"
+                        className="group flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition hover:bg-zinc-50/90 dark:hover:bg-zinc-800/40"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
@@ -561,10 +564,20 @@ export function OnboardingEmptyView({
             </div>
 
             {/* 3. Quiet Inline Utility Row (No giant competing banners!) */}
-            {(onOpenFateQuiz || onOpenRetirement) && (
+            {(onOpenFateQuiz || onOpenRetirement || onOpenLoanTruthMirror) && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/70 bg-zinc-50/60 px-4 py-2.5 text-xs dark:border-zinc-800/80 dark:bg-zinc-900/40">
-                <span className="text-zinc-500 dark:text-zinc-400">先不建账，快速试算：</span>
+                <span className="text-zinc-500 dark:text-zinc-400">先不建账，免费公用工具：</span>
                 <div className="flex flex-wrap items-center gap-3">
+                  {onOpenLoanTruthMirror && (
+                    <button
+                      type="button"
+                      onClick={onOpenLoanTruthMirror}
+                      className="inline-flex items-center gap-1 font-semibold text-rose-700 transition hover:text-rose-800 dark:text-rose-300 dark:hover:text-rose-200"
+                    >
+                      <Scale className="h-3 w-3" />
+                      <span>利率照妖镜</span>
+                    </button>
+                  )}
                   {onOpenFateQuiz && (
                     <button
                       type="button"
@@ -589,6 +602,21 @@ export function OnboardingEmptyView({
               </div>
             )}
           </div>
+        </div>
+
+        {/* Calm Four-Don'ts Public Social Charter Footer */}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 rounded-2xl border border-zinc-200/70 bg-zinc-50/55 px-4 py-2.5 text-[11px] text-zinc-500 dark:border-zinc-800/80 dark:bg-zinc-900/35 dark:text-zinc-400">
+          <span className="inline-flex items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-200">
+            <ShieldCheck className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+            <span>预流四不做原则</span>
+          </span>
+          <span>不导流网贷</span>
+          <span className="text-zinc-300 dark:text-zinc-700">·</span>
+          <span>不卖理财课</span>
+          <span className="text-zinc-300 dark:text-zinc-700">·</span>
+          <span>不贩卖焦虑</span>
+          <span className="text-zinc-300 dark:text-zinc-700">·</span>
+          <span>纯本地算力隐私优先</span>
         </div>
       </div>
     </div>

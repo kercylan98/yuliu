@@ -3857,6 +3857,191 @@ const EXACT_PHRASES: Record<string, Quad> = {
   '选填出生日期': ['選填出生日期', 'Optional birth date', '生年月日（任意）', '생년월일 (선택)'],
   '伴侣领养老金岁数': ['伴侶領養老金歲數', 'Partner Pension Age', '配偶者受給年齢', '배우자 연금 수령 연령'],
   '预估伴侣月养老金 (现值 ¥)': ['預估伴侶月養老金 (現值 ¥)', 'Est. Partner Pension / mo', '配偶者月額年金（現在価値）', '배우자 예상 월 연금 (현재가치)'],
+  // === Workplace Anti-Shock, Loan Truth Mirror, Plain Language & Social Charter ===
+  '利率照妖镜': ['利率照妖鏡', 'True IRR Mirror', '実質金利チェック', '실질금리 감별기'],
+  '消费贷 / 分期真实利率照妖镜': [
+    '消費貸 / 分期真實利率照妖鏡',
+    'Loan & Installment True IRR Mirror',
+    'ローン・分割払いの実質年率チェック',
+    '대출·할부 실질 연이율 감별기',
+  ],
+  '揭穿「日息万五 / 月费率 0.65% / 等本等息」背后的真实年化 IRR · 纯本地计算零推销': [
+    '揭穿「日息萬五 / 月費率 0.65% / 等本等息」背後的真實年化 IRR · 純本地計算零推銷',
+    'Expose the true annualized IRR behind flat monthly fees & daily rates · 100% local, zero loan ads',
+    '「日利0.05%」「月手数料0.65%」の裏にある本当の実質年率IRRをローカル算出・広告なし',
+    '일이자 0.05% · 월 수수료 0.65% 뒤에 숨은 진짜 실질 연이율 IRR을 로컬 계산 · 대출 광고 없음',
+  ],
+  '常见话术实测：': ['常見話術實測：', 'Common pitch traps:', 'よくある宣伝文句を検証：', '흔한 홍보 문구 실측:'],
+  '月费率 0.65% × 12期': ['月費率 0.65% × 12期', '0.65%/mo flat × 12', '月手数料0.65% × 12回', '월 수수료 0.65% × 12개월'],
+  '日息万五 (0.05%/天)': ['日息萬五 (0.05%/天)', '0.05%/day rate', '日利0.05%（万分の5）', '일이자 0.05%'],
+  '借1万分12期还920': ['借1萬分12期還920', '10k ÷ 12 × 920/mo', '1万借入・12回×920', '1만 대출 12개월×920'],
+  '按月费率 %': ['按月費率 %', 'Monthly Fee %', '月手数料率 %', '월 수수료율 %'],
+  '按日息 %': ['按日息 %', 'Daily Rate %', '日利率 %', '일이자율 %'],
+  '按每期还款': ['按每期還款', 'By Monthly Pay', '毎月返済額から', '월 상환액 기준'],
+  '按年化 APR': ['按年化 APR', 'By APR %', '年率 APR %', '연이율 APR'],
+  '分期期数 (月)': ['分期期數 (月)', 'Term (Months)', '返済回数（ヶ月）', '상환 기간 (개월)'],
+  '宣传月费率 (%)': ['宣傳月費率 (%)', 'Quoted Monthly Fee (%)', '表示月手数料率 (%)', '홍보 월 수수료율 (%)'],
+  '宣传日利率 (%)': ['宣傳日利率 (%)', 'Quoted Daily Rate (%)', '表示日利率 (%)', '홍보 일이자율 (%)'],
+  '年化利率 (%)': ['年化利率 (%)', 'Annual APR (%)', '年率 APR (%)', '연이율 (%)'],
+  '你的税后月薪 (换算工时)': [
+    '你的稅後月薪 (換算工時)',
+    'Net Monthly Pay (Workdays)',
+    '手取り月収（労働日数換算）',
+    '세후 월급 (근무일 환산)',
+  ],
+  '选填': ['選填', 'Optional', '任意', '선택'],
+  '利率较合理': ['利率較合理', 'Fair Interest Rate', '適正な金利水準', '합리적인 금리 구간'],
+  '属于常规银行消费贷或低息分期区间，仍需量力而行、守住应急底线。': [
+    '屬於常規銀行消費貸或低息分期區間，仍需量力而行、守住應急底線。',
+    'Within normal bank consumer-loan range. Still borrow prudently and protect your emergency buffer.',
+    '一般的な銀行ローン・低金利分割の範囲です。無理のない範囲で予備費を守りましょう。',
+    '일반 은행 저금리 대출 구간이지만 무리하지 말고 비상금 선을 지키세요.',
+  ],
+  '中等偏贵': ['中等偏貴', 'Moderately Costly', 'やや割高な金利', '다소 높은 금리'],
+  '高于常见稳健理财收益，有余钱建议优先提前还清，避免长期利息吞噬结余。': [
+    '高於常見穩健理財收益，有餘錢建議優先提前還清，避免長期利息吞噬結餘。',
+    'Higher than typical conservative yields. Prioritize early payoff when spare cash allows.',
+    '一般的な堅実運用の利回りを上回ります。余剰資金があれば繰上返済を優先しましょう。',
+    '일반 안전 자산 수익률보다 높습니다. 여유 자금이 생기면 조기 상환을 우선 권장합니다.',
+  ],
+  '高息警惕': ['高息警惕', 'High-Interest Warning', '高金利注意', '고금리 주의'],
+  '真实年化已显著高于宣传费率，切忌用于日常消费或职场空窗期硬撑。': [
+    '真實年化已顯著高於宣傳費率，切忌用於日常消費或職場空窗期硬撐。',
+    'True IRR is far above the headline quote. Avoid using this for routine living or layoff gaps.',
+    '実質年率は表示より大幅に高めです。日常消費や無職期間の補填には絶対に使わないでください。',
+    '실질 연이율이 홍보 수치보다 훨씬 높습니다. 일상 소비나 공백기 버티기 용도로는 피하세요.',
+  ],
+  '高息陷阱 · 接近司法红线': [
+    '高息陷阱 · 接近司法紅線',
+    'High-Rate Trap · Near Statutory Cap',
+    '高金利トラップ・法定上限付近',
+    '고금리 함정 · 법정 상한선 근접',
+  ],
+  '已逼近或超过 LPR 四倍高息警戒线！强烈建议停止新增、优先止血结清，严防以贷养贷。': [
+    '已逼近或超過 LPR 四倍高息警戒線！強烈建議停止新增、優先止血結清，嚴防以貸養貸。',
+    'Approaching or exceeding high-rate statutory warning levels! Stop borrowing, prioritize payoff, and never roll debt into new loans.',
+    '高金利の警戒水準に達しています！新規借入を止め、最優先で完済し、自転車操業を防ぎましょう。',
+    '법정 고금리 경고선에 근접했습니다! 추가 대출을 중단하고 최우선 상환하여 돌려막기를 막으세요.',
+  ],
+  '累计多交利息': ['累計多交利息', 'Total Interest Cost', '総支払利息', '총 누적 이자'],
+  '利息折合白干': ['利息折合白幹', 'Workdays Burned', '利息＝無給労働', '이자로 날리는 근무일'],
+  '本息合计': ['本息合計', 'Total Repayment', '元利合計', '원리금 합계'],
+  '预流承诺：永不做网贷与分期导流，只提供客观数学真相': [
+    '預流承諾：永不做網貸與分期導流，只提供客觀數學真相',
+    'Yuliu Pledge: Zero loan ads or referrals — pure, objective math only',
+    '予流の約束：ローン誘導・広告は一切なし、客観的な数値の真実のみを提供',
+    '예류 약속: 대출·할부 광고 유입 절대 없음, 오직 객관적 수학 진실만 제공합니다',
+  ],
+  '已接近高息警戒线，建议避免借新还旧并优先规划提前结清。': [
+    '已接近高息警戒線，建議避免借新還舊並優先規劃提前結清。',
+    'Near high-interest warning level — avoid rolling debt and prioritize early payoff.',
+    '高金利警戒水準に近づいています。借り換え連鎖を避け、繰上完済を優先してください。',
+    '고금리 경고선에 근접했습니다. 돌려막기를 피하고 조기 상환을 우선 계획하세요.',
+  ],
+  '职场抗冲击实算（4 剧本）': [
+    '職場抗衝擊實算（4 劇本）',
+    'Workplace Shock Shield (4 Scenarios)',
+    'キャリア衝撃シミュレーション（4シナリオ）',
+    '직장 충격 방어 시뮬레이션 (4가지 시나리오)',
+  ],
+  '突然被裁 (N+1+失业金)': [
+    '突然被裁 (N+1+失業金)',
+    'Sudden Layoff (Severance + UI)',
+    '突然のリストラ（退職金＋失業手当）',
+    '갑작스러운 퇴사 (퇴직금+실업급여)',
+  ],
+  'AI/结构降薪': ['AI/結構降薪', 'AI / Structural Pay Cut', 'AI・構造的減給', 'AI·구조적 연봉 삭감'],
+  'AI转型 J 型曲线': ['AI轉型 J 型曲線', 'AI Pivot J-Curve', 'AI転職 Jカーブ', 'AI 직무전환 J커브'],
+  '家庭单支柱失速': ['家庭單支柱失速', 'Single-Earner Shock', '世帯片働きショック', '가구 외벌이 전환 충격'],
+  '覆盖房租、基本生活与必还月供的最低到手线——看清底线，就不必被未知焦虑绑架': [
+    '覆蓋房租、基本生活與必還月供的最低到手線——看清底線，就不必被未知焦慮綁架',
+    'Minimum net monthly pay covering rent, essentials, and debt — once you see the real floor, fear loses its grip.',
+    '家賃・基本生活費・必須返済を賄う最低手取りライン。底が見えれば漠然とした不安から解放されます。',
+    '월세·기본 생활비·필수 상환을 감당하는 최소 실수령선 — 바닥을 정확히 알면 막연한 불안이 줄어듭니다.',
+  ],
+  '失业保险金 (¥/月)': ['失業保險金 (¥/月)', 'Unemployment Benefit / mo', '失業給付 (月額)', '실업급여 (월)'],
+  '领取失业金月数': ['領取失業金月數', 'Benefit Months', '受給月数', '수급 개월 수'],
+  '自缴医保社保 (¥/月)': ['自繳醫保社保 (¥/月)', 'Self-Paid Health & Social / mo', '自己負担保険料 (月額)', '자비 건보·연금 (월)'],
+  '动用公积金兜底': ['動用公積金兜底', 'Tap Housing Fund Cushion', '住宅積立金を充当', '주택기금 비상 활용'],
+  '永久结构性降薪幅度：': ['永久結構性降薪幅度：', 'Permanent pay-cut depth:', '恒久的な減給幅：', '영구적 급여 삭감 폭:'],
+  '脱产学习 (月)': ['脫產學習 (月)', 'Full-Time Study (mo)', '専念学習 (ヶ月)', '전업 학습 (개월)'],
+  '爬坡期 (月)': ['爬坡期 (月)', 'Ramp-Up (mo)', '立ち上げ期 (ヶ月)', '적응기 (개월)'],
+  '爬坡收入 %': ['爬坡收入 %', 'Ramp Income %', '移行期収入 %', '적응기 수입 %'],
+  '转型后收入 %': ['轉型後收入 %', 'Post-Pivot Income %', '転換後収入 %', '전환 후 수입 %'],
+  '学习/设备投入': ['學習/設備投入', 'Reskill / Gear Cost', '学習・機材費', '학습·장비 투자'],
+  '单方停薪占家庭月收入比例：': [
+    '單方停薪占家庭月收入比例：',
+    'Lost share of household income:',
+    '世帯収入に占める喪失割合：',
+    '가구 월소득 중 상실 비율:',
+  ],
+  '裁员 N+1 过渡求职跑道': [
+    '裁員 N+1 過渡求職跑道',
+    'Layoff N+1 Job-Hunt Runway',
+    'リストラ退職金・転職ランウェイ',
+    '권고사직·이직 안전 런웨이',
+  ],
+  'N+1 赔偿金 + 6 个月失业金 + 灵活就业不断医保 + 支出分级压缩，算清能安心求职几个月': [
+    'N+1 賠償金 + 6 個月失業金 + 靈活就業不斷醫保 + 支出分級壓縮，算清能安心求職幾個月',
+    'Severance + 6-mo UI + self-paid health coverage + tiered spend trim to know your exact calm job-hunt window',
+    '退職金＋失業給付6ヶ月＋国保維持＋支出圧縮で、焦らず転職活動できる期間を正確に試算',
+    '퇴직금 + 실업급여 6개월 + 지역건보 유지 + 지출 압축으로 여유 있는 이직 기간을 계산',
+  ],
+  'N+1赔偿': ['N+1賠償', 'Severance', '退職金', '퇴직금'],
+  '失业金+自缴医保': ['失業金+自繳醫保', 'UI + Health Cov.', '失業給付+保険', '실업급여+건보'],
+  '防恐慌跑道': ['防恐慌跑道', 'Calm Runway', '安心ランウェイ', '안심 런웨이'],
+  '裁员 N+1 过渡跑道': [
+    '裁員 N+1 過渡跑道',
+    'Layoff N+1 Runway',
+    'リストラ過渡ランウェイ',
+    '퇴사 과도기 런웨이',
+  ],
+  'AI 转型 / 降薪换赛道重启': [
+    'AI 轉型 / 降薪換賽道重啟',
+    'AI Pivot / Career Track Reset',
+    'AIキャリア転換・再起プラン',
+    'AI 직무전환 / 커리어 리셋',
+  ],
+  '4 个月脱产重塑技能 + 中期副业/新岗 J 型爬坡 + 守住生存底线，验证能否安全穿越低谷': [
+    '4 個月脫產重塑技能 + 中期副業/新崗 J 型爬坡 + 守住生存底線，驗證能否安全穿越低谷',
+    '4-mo full-time reskilling + J-curve ramp-up + survival floor check to verify a safe valley crossing',
+    '4ヶ月間の専念リスキル＋Jカーブ回復＋生活防衛ライン検証で、移行期の谷を安全に乗り切る試算',
+    '4개월 집중 리스킬링 + J커브 수입 회복 + 생존 마지노선 검증으로 저점을 안전하게 통과',
+  ],
+  'AI技能重塑': ['AI技能重塑', 'AI Reskilling', 'AIリスキル', 'AI 리스킬링'],
+  'J型爬坡': ['J型爬坡', 'J-Curve Ramp', 'Jカーブ回復', 'J커브 회복'],
+  '保命底线': ['保命底線', 'Survival Floor', '生活防衛ライン', '생존 마지노선'],
+  '财务体检签': ['財務體檢籤', 'Health Check Card', '財務診断カード', '재무 진단 카드'],
+  '职场底气签': ['職場底氣籤', 'Career Shield', 'キャリア底力', '커리어 방어력'],
+  '月必需+月供': ['月必需+月供', 'Essentials + Debt', '基本生活費+返済', '필수 생활비+상환'],
+  '无月供纯刚需': ['無月供純剛需', 'Debt-Free Essentials', '返済なし基本生活費', '무부채 순수 생활비'],
+  '降薪不破生存线': ['降薪不破生存線', 'Pay-Cut Safety Margin', '減給耐性マージン', '감봉 안전 여유'],
+  '大白话模式（去专业术语）': [
+    '大白話模式（去專業術語）',
+    'Plain Language Mode (No Jargon)',
+    'やさしい言葉モード（専門用語オフ）',
+    '쉬운 말 모드 (금융 용어 풀이)',
+  ],
+  '自动将界面中的金融专业词转为通俗好懂的日常表达': [
+    '自動將介面中的金融專業詞轉為通俗好懂的日常表達',
+    'Automatically replace finance jargon with clear everyday wording across the app',
+    '画面内の難しい金融用語をわかりやすい日常表現に自動変換します',
+    '화면의 어려운 금융 전문 용어를 이해하기 쉬운 일상 표현으로 자동 변환합니다',
+  ],
+  '先不建账，免费公用工具：': [
+    '先不建帳，免費公用工具：',
+    'Try free public tools first:',
+    '帳簿作成前に無料ツールを試す：',
+    '가계부 없이 무료 도구 체험:',
+  ],
+  '预流四不做原则': ['預流四不做原則', 'Yuliu Four-Don’ts Charter', '予流の4つの誓い', '예류 4가지 원칙'],
+  '不导流网贷': ['不導流網貸', 'No Loan Ads', 'ローン誘導なし', '대출 광고 없음'],
+  '不卖理财课': ['不賣理財課', 'No Paid Courses', '高額商材なし', '유료 강의 판매 없음'],
+  '不贩卖焦虑': ['不販賣焦慮', 'No Fear-Mongering', '不安煽りなし', '불안 마케팅 없음'],
+  '纯本地算力隐私优先': ['純本地算力隱私優先', 'Local-First Privacy', 'ローカル計算・プライバシー優先', '로컬 계산 · 프라이버시 우선'],
+  '不导流任何网贷': ['不導流任何網貸', 'Zero Loan Referrals', 'ローン勧誘一切なし', '대출 중개·광고 절대 없음'],
+  '不卖理财焦虑课': ['不賣理財焦慮課', 'No Fear-Based Courses', '不安商法の講座なし', '불안 조장 유료 강의 없음'],
+  '不贩卖情绪恐慌': ['不販賣情緒恐慌', 'Zero Panic Marketing', 'パニック煽りなし', '공포 마케팅 없음'],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -8195,6 +8380,181 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `停止中の ${n} 件を再有効化しました`,
       `중지된 ${n}개 항목을 복원했습니다`,
     ];
+    return out[idx];
+  }
+
+  // === Career Shield, Survival Floor & Loan Truth Mirror Patterns ===
+  if ((m = trimmed.match(/^借款本金\s*\((.+)\)$/))) {
+    const [, sym] = m;
+    const out: Quad = [
+      `借款本金 (${sym})`,
+      `Principal (${sym})`,
+      `借入元本 (${sym})`,
+      `대출 원금 (${sym})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^每期真实月供\s*\((.+)\)$/))) {
+    const [, sym] = m;
+    const out: Quad = [
+      `每期真實月供 (${sym})`,
+      `Monthly Payment (${sym})`,
+      `毎月の実返済額 (${sym})`,
+      `월 실제 상환액 (${sym})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^真实年化\s*IRR\s*([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `真實年化 IRR ${pct}%`,
+      `True IRR ${pct}%`,
+      `実質年率 IRR ${pct}%`,
+      `실질 연이율 IRR ${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^利率照妖镜：真实年化\s*IRR\s*([\d.]+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `利率照妖鏡：真實年化 IRR ${pct}%`,
+      `IRR Mirror: True Effective APR ${pct}%`,
+      `実質金利チェック：実質年率 IRR ${pct}%`,
+      `실질금리 감별: 진짜 연이율 IRR ${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^利息约白干\s*([\d.]+)\s*天$/))) {
+    const [, d] = m;
+    const out: Quad = [
+      `利息約白幹 ${d} 天`,
+      `~${d} workdays burned on interest`,
+      `利息で約 ${d} 日分の労働`,
+      `이자로 약 ${d}일 무급 근무`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^([\d.]+)\s*个工作日$/))) {
+    const [, d] = m;
+    const out: Quad = [`${d} 個工作日`, `${d} workdays`, `${d} 営業日`, `${d} 근무일`];
+    return out[idx];
+  }
+  if (
+    (m = trimmed.match(
+      /^话术拆穿：表面看似年息\s*([\d.]+)%，但因为本金逐月归还却全程按全额收手续费，真实资金成本是表面费率的\s*([\d.]+)\s*倍！$/,
+    ))
+  ) {
+    const [, nom, mult] = m;
+    const out: Quad = [
+      `話術拆穿：表面看似年息 ${nom}%，但因為本金逐月歸還卻全程按全額收手續費，真實資金成本是表面費率的 ${mult} 倍！`,
+      `Pitch exposed: Looks like ${nom}%/yr on paper, but because flat fees charge full principal while you repay monthly, the true cost is ${mult}× higher!`,
+      `宣伝の罠：見かけは年率 ${nom}% でも、元本が減るのに全額へ手数料が掛かり続けるため、実質コストは表示の ${mult} 倍です！`,
+      `함정 주의: 겉보기엔 연 ${nom}% 같지만 원금이 줄어도 전체 금액에 수수료를 매겨 실제 비용은 표시 금리의 ${mult}배입니다!`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^你的保命最低月薪红线：当前\s*(.+?)\s*→\s*清债后仅需\s*(.+)$/))) {
+    const [, cur, post] = m;
+    const out: Quad = [
+      `你的保命最低月薪紅線：當前 ${cur} → 清債後僅需 ${post}`,
+      `Survival Salary Floor: ${cur}/mo now → only ${post}/mo once debt clears`,
+      `最低限の生活防衛月収：現在 ${cur} → 完済後はわずか ${post}`,
+      `생존 최소 월급선: 현재 ${cur} → 부채 완납 후 단 ${post}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^你的保命最低月薪红线：(.+?)\s*\/\s*月$/))) {
+    const [, cur] = m;
+    const out: Quad = [
+      `你的保命最低月薪紅線：${cur} / 月`,
+      `Your Survival Salary Floor: ${cur} / mo`,
+      `最低限の生活防衛月収：${cur} / 月`,
+      `생존 최소 월급선: ${cur} / 월`,
+    ];
+    return out[idx];
+  }
+  if (
+    (m = trimmed.match(
+      /^清债后哪怕被迫降薪换岗，只要税后拿到当前薪资的\s*(\d+)%\s*就能稳稳活下去、不抽干存款$/,
+    ))
+  ) {
+    const [, pct] = m;
+    const out: Quad = [
+      `清債後哪怕被迫降薪換崗，只要稅後拿到當前薪資的 ${pct}% 就能穩穩活下去、不抽乾存款`,
+      `Once debt clears, even a role switch paying just ${pct}% of your current salary covers living costs without draining savings.`,
+      `完済後なら減給・転職しても、現在月収の ${pct}% の手取りがあれば貯蓄を減らさず暮らせます。`,
+      `부채 완납 후에는 이직·감봉을 겪어도 현재 월급의 ${pct}%만 받으면 저축을 까먹지 않고 버틸 수 있습니다.`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^安全穿越冲击\s*·\s*全程不断流（最低仍余\s*(.+)）$/))) {
+    const [, minC] = m;
+    const out: Quad = [
+      `安全穿越衝擊 · 全程不斷流（最低仍餘 ${minC}）`,
+      `Survives shock solvent (lowest cash ${minC})`,
+      `衝撃を資金ショートなしで通過（最低残高 ${minC}）`,
+      `충격 구간 흑자 통과 (최저 잔액 ${minC})`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前账本可稳扛\s*(\d+)\s*天（约\s*([\d.]+)\s*个月）·\s*(.*?)\s*见底$/))) {
+    const [, d, mo, dt] = m;
+    const out: Quad = [
+      `當前帳本可穩扛 ${d} 天（約 ${mo} 個月）· ${dt} 見底`,
+      `Current runway: ${d} days (~${mo} mo) · hits 0 on ${dt}`,
+      `現在の帳簿で ${d} 日間（約 ${mo} ヶ月）耐えられます・${dt} に枯渇`,
+      `현재 장부 기준 ${d}일(약 ${mo}개월) 버팀 · ${dt} 소진`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^止血三件套多撑\s*\+(\d+)\s*天$/))) {
+    const [, d] = m;
+    const out: Quad = [
+      `止血三件套多撐 +${d} 天`,
+      `Lean kit adds +${d}d`,
+      `止血モード +${d}日`,
+      `지출 절감 시 +${d}일`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^冲击期月均现金流\s*([^·]+?)\s*·\s*期末净资产影响\s*(.+)$/))) {
+    const [, flow, nw] = m;
+    const out: Quad = [
+      `衝擊期月均現金流 ${flow} · 期末淨資產影響 ${nw}`,
+      `Avg shock cashflow ${flow}/mo · Ending net worth ${nw}`,
+      `衝撃期月平均収支 ${flow}・期末純資産への影響 ${nw}`,
+      `충격기 월평균 현금흐름 ${flow} · 기말 순자산 영향 ${nw}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^冲击期月均失血\s*([^·]+?)\s*·\s*补足\s*([^\s]+)\s*缓冲即可彻底不断流$/))) {
+    const [, burn, need] = m;
+    const out: Quad = [
+      `衝擊期月均失血 ${burn} · 補足 ${need} 緩衝即可徹底不斷流`,
+      `Monthly burn ${burn} · Add ${need} buffer to stay 100% solvent`,
+      `衝撃期月間赤字 ${burn}・${need} の予備費追加でショート回避`,
+      `충격기 월평균 적자 ${burn} · ${need} 비상금 보충 시 완전 방어`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^降薪\s*-(\d+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`降薪 -${pct}%`, `Pay cut -${pct}%`, `減給 -${pct}%`, `감봉 -${pct}%`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^失去\s*(\d+)%\s*收入$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `失去 ${pct}% 收入`,
+      `Lose ${pct}% income`,
+      `収入 ${pct}% 喪失`,
+      `소득 ${pct}% 상실`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^约现薪\s*(\d+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [`約現薪 ${pct}%`, `~${pct}% of pay`, `現月収の約${pct}%`, `현 월급의 약 ${pct}%`];
     return out[idx];
   }
 

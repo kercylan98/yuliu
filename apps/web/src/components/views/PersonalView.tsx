@@ -26,6 +26,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Scale,
   Share2,
   ShieldAlert,
   ShieldCheck,
@@ -72,6 +73,7 @@ interface PersonalViewProps {
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
   onOpenFeedback?: () => void;
+  onOpenLoanTruthMirror?: () => void;
   onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
@@ -109,6 +111,7 @@ export function PersonalView({
   onOpenAuth,
   onOpenLegal,
   onOpenFeedback,
+  onOpenLoanTruthMirror,
   onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
@@ -1159,6 +1162,20 @@ export function PersonalView({
                 className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100"
               />
             </label>
+            <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-zinc-700 dark:text-zinc-300">大白话模式（去专业术语）</div>
+                <div className="text-[11px] text-zinc-400">
+                  自动将界面中的金融专业词转为通俗好懂的日常表达
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={prefs.plainLanguage}
+                onChange={(e) => updatePrefs({ plainLanguage: e.target.checked })}
+                className="h-4 w-4 shrink-0 accent-teal-600"
+              />
+            </label>
             <div className="flex min-h-[38px] items-center justify-between gap-3">
               <label className="inline-flex cursor-pointer items-center gap-1.5 text-zinc-700 dark:text-zinc-300">
                 <Flame className="h-3.5 w-3.5 text-amber-500" />
@@ -1236,6 +1253,40 @@ export function PersonalView({
               ))}
             </div>
           )}
+
+          {/* Four-Don'ts Public Trust Charter + Loan Truth Mirror Tool */}
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/75 p-3.5 space-y-2.5 dark:border-zinc-800 dark:bg-zinc-900/55">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                <span>预流四不做原则</span>
+              </div>
+              {onOpenLoanTruthMirror && (
+                <button
+                  type="button"
+                  onClick={onOpenLoanTruthMirror}
+                  className="btn-press inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+                >
+                  <Scale className="h-3 w-3" />
+                  <span>利率照妖镜</span>
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px] text-zinc-600 dark:text-zinc-300">
+              <span className="rounded-lg bg-white/80 px-2.5 py-1.5 dark:bg-zinc-950/60">
+                不导流任何网贷
+              </span>
+              <span className="rounded-lg bg-white/80 px-2.5 py-1.5 dark:bg-zinc-950/60">
+                不卖理财焦虑课
+              </span>
+              <span className="rounded-lg bg-white/80 px-2.5 py-1.5 dark:bg-zinc-950/60">
+                不贩卖情绪恐慌
+              </span>
+              <span className="rounded-lg bg-white/80 px-2.5 py-1.5 dark:bg-zinc-950/60">
+                纯本地算力隐私优先
+              </span>
+            </div>
+          </div>
 
           {/* Feedback & Support Card */}
           {onOpenFeedback && (

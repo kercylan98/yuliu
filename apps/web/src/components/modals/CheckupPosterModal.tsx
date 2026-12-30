@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, Eye, EyeOff, ImageDown, Moon, Sun, X } from 'lucide-react';
+import { Check, Download, Eye, EyeOff, ImageDown, Moon, ShieldCheck, Sun, X } from 'lucide-react';
 import {
   D,
+  computeSurvivalSalaryFloor,
+  evaluateCareerShockScenario,
   runMonteCarloAndStressTest,
   type Entry,
   type FullRunResponse,
@@ -59,6 +61,7 @@ export function CheckupPosterModal({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [desensitized, setDesensitized] = useState(true);
   const [posterTheme, setPosterTheme] = useState<'dark' | 'light'>('dark');
+  const [posterStyle, setPosterStyle] = useState<'checkup' | 'career_shield'>('checkup');
   const [previewDataUrl, setPreviewDataUrl] = useState<string>('');
   const [savedNotice, setSavedNotice] = useState(false);
   const [savingPng, setSavingPng] = useState(false);
@@ -69,6 +72,27 @@ export function CheckupPosterModal({
   const stress = useMemo(
     () => precomputedStress ?? runMonteCarloAndStressTest(ledger, prePeriod, entries),
     [precomputedStress, ledger, prePeriod, entries],
+  );
+
+  const survivalFloor = useMemo(
+    () => computeSurvivalSalaryFloor(ledger, prePeriod, entries),
+    [ledger, prePeriod, entries],
+  );
+
+  const careerShock = useMemo(
+    () =>
+      evaluateCareerShockScenario(ledger, prePeriod, entries, {
+        kind: 'layoff',
+        startMonth: prePeriod.endDate.slice(0, 7),
+        gapMonths: 12,
+        severanceAmount: survivalFloor.currentMonthlyIncome,
+        unemploymentBenefitMonthly: '1800',
+        unemploymentBenefitMonths: 6,
+        selfPaySocialMonthly: '900',
+        cutLivingPct: 20,
+        pauseInvestments: true,
+      }),
+    [ledger, prePeriod, entries, survivalFloor.currentMonthlyIncome],
   );
 
   useEffect(() => {
@@ -144,15 +168,25 @@ export function CheckupPosterModal({
     ctx.fillStyle = textMain;
     ctx.font = 'bold 24px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(
-      lang === 'en-US'
-        ? 'Yuliu · Future Cashflow Checkup'
-        : lang === 'ja-JP'
-          ? '予流 · 将来キャッシュフロー診断'
-          : lang === 'ko-KR'
-            ? '예류 · 미래 현금흐름 진단 리포트'
-            : lang === 'zh-TW'
-              ? '預流 · 未來財務健檢報告'
-              : '预流 · 未来财务体检报告',
+      posterStyle === 'career_shield'
+        ? lang === 'en-US'
+          ? 'Yuliu · Career Shield Card'
+          : lang === 'ja-JP'
+            ? '予流 · キャリア底力カード'
+            : lang === 'ko-KR'
+              ? '예류 · 커리어 방어력 카드'
+              : lang === 'zh-TW'
+                ? '預流 · 職場底氣籤'
+                : '预流 · 职场底气签'
+        : lang === 'en-US'
+          ? 'Yuliu · Future Cashflow Checkup'
+          : lang === 'ja-JP'
+            ? '予流 · 将来キャッシュフロー診断'
+            : lang === 'ko-KR'
+              ? '예류 · 미래 현금흐름 진단 리포트'
+              : lang === 'zh-TW'
+                ? '預流 · 未來財務健檢報告'
+                : '预流 · 未来财务体检报告',
       106,
       70,
     );
@@ -170,10 +204,432 @@ export function CheckupPosterModal({
     ctx.fillStyle = textMuted;
     ctx.font = '15px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(
-      `${desensitized ? privacyTag : tr(ledger.name)} · ${tr(`${ledger.horizonMonths} 个月`)} · ${prefs.currency} (${currencySymbol})`,
+      posterStyle === 'career_shield'
+        ? `${desensitized ? privacyTag : tr(ledger.name)} · ${
+            lang === 'en-US'
+              ? 'Real Ledger Stress Proof · Zero Fear-Mongering'
+              : lang === 'ja-JP'
+                ? '実帳簿ベース試算 · 煽りなし'
+                : lang === 'ko-KR'
+                  ? '실제 가계부 기반 시뮬레이션'
+                  : lang === 'zh-TW'
+                    ? '真實帳本推演 · 不販賣焦慮'
+                    : '真实账本推演 · 不贩卖焦虑'
+          }`
+        : `${desensitized ? privacyTag : tr(ledger.name)} · ${tr(`${ledger.horizonMonths} 个月`)} · ${prefs.currency} (${currencySymbol})`,
       106,
       94,
     );
+
+    if (posterStyle === 'career_shield') {
+      const runwayUnit =
+        lang === 'en-US' ? ' days' : lang === 'ko-KR' ? '일' : lang === 'ja-JP' ? '日' : ' 天';
+      const runwayDays = careerShock.runwayDays;
+      const runwayMonths = (runwayDays / 30).toFixed(1);
+      const curFloorPct =
+        survivalFloor.currentFloorRatioPct !== null
+          ? Math.round(survivalFloor.currentFloorRatioPct)
+          : null;
+      const postFloorPct =
+        survivalFloor.postDebtFloorRatioPct !== null
+          ? Math.round(survivalFloor.postDebtFloorRatioPct)
+          : null;
+      const safeCutPct =
+        curFloorPct !== null ? Math.max(0, 100 - curFloorPct) : null;
+
+      // 1. Hero Runway Card
+      drawRoundedRect(ctx, 48, 126, W - 96, 232, 26);
+      ctx.fillStyle = cardBg;
+      ctx.fill();
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Badge pill
+      drawRoundedRect(ctx, 76, 152, 240, 32, 16);
+      ctx.fillStyle = dark ? 'rgba(45,212,191,0.16)' : 'rgba(15,118,110,0.10)';
+      ctx.fill();
+      ctx.fillStyle = teal;
+      ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(
+        lang === 'en-US'
+          ? 'Layoff & Pay-Cut Cushion'
+          : lang === 'ja-JP'
+            ? 'リストラ・減給耐性テスト'
+            : lang === 'ko-KR'
+              ? '퇴사·감봉 버팀력 테스트'
+              : lang === 'zh-TW'
+                ? '抗裁員 / 抗降薪實測底氣'
+                : '抗裁员 / 抗降薪实测底气',
+        92,
+        173,
+      );
+
+      // Big Runway Number
+      ctx.fillStyle = runwayDays >= 180 ? teal : runwayDays >= 90 ? violet : rose;
+      ctx.font = '900 68px system-ui, sans-serif';
+      ctx.fillText(
+        `${runwayDays}${careerShock.solventEntireHorizon ? '+' : ''}${runwayUnit}`,
+        76,
+        258,
+      );
+
+      // Sub badge next to big number
+      ctx.fillStyle = textMuted;
+      ctx.font = '600 18px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(
+        lang === 'en-US'
+          ? `~${runwayMonths} months calm transition (with N+1 + lean mode)`
+          : lang === 'ja-JP'
+            ? `約 ${runwayMonths} ヶ月分の転職・再起バッファ（退職金＋節約込）`
+            : lang === 'ko-KR'
+              ? `약 ${runwayMonths}개월 이직 버퍼 (퇴직금+지출 절감 포함)`
+              : lang === 'zh-TW'
+                ? `約 ${runwayMonths} 個月從容轉身窗口（含 N+1 + 失業金 + 壓縮開支）`
+                : `约 ${runwayMonths} 个月从容转身窗口（含 N+1 + 失业金 + 压缩开支）`,
+        76,
+        294,
+      );
+
+      const shieldMotto =
+        lang === 'en-US'
+          ? runwayDays >= 365
+            ? '1+ year runway — pivot or negotiate on your own terms.'
+            : runwayDays >= 180
+              ? 'Half-year cushion — say no to panic offers.'
+              : runwayDays >= 90
+                ? 'One-quarter cushion — trim debt and expand margin.'
+                : 'Clarity beats fear — start building your safety runway today.'
+          : lang === 'ja-JP'
+            ? runwayDays >= 180
+              ? '焦らず次のキャリアを選べる十分な安全マージン'
+              : '数字を見える化した今が、防衛ラインを厚くする第一歩'
+            : lang === 'ko-KR'
+              ? runwayDays >= 180
+                ? '조급함 없이 다음 커리어를 선택할 수 있는 든든한 여유'
+                : '숫자를 정확히 아는 순간, 막연한 불안은 풀 수 있는 계산이 됩니다'
+              : lang === 'zh-TW'
+                ? runwayDays >= 365
+                  ? '「手握一年底氣，換賽道不必慌」'
+                  : runwayDays >= 180
+                    ? '「半年從容求職窗，拒絕盲目妥協」'
+                    : runwayDays >= 90
+                      ? '「守住一季緩衝帶，先降負債再提速」'
+                      : '「看清紅線即起點，立刻啟動防斷流」'
+                : runwayDays >= 365
+                  ? '「手握一年底气，换赛道不必慌」'
+                  : runwayDays >= 180
+                    ? '「半年从容求职窗，拒绝盲目妥协」'
+                    : runwayDays >= 90
+                      ? '「守住一季缓冲带，先降负债再提速」'
+                      : '「看清红线即起点，立刻启动防断流」';
+      ctx.fillStyle = textMain;
+      ctx.font = 'bold 21px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(shieldMotto, 76, 334);
+
+      // 2. Three Anti-Anxiety Metrics
+      const shieldMetrics = [
+        {
+          label:
+            lang === 'en-US'
+              ? 'Survival Floor'
+              : lang === 'ja-JP'
+                ? '最低限の必要月収'
+                : lang === 'ko-KR'
+                  ? '생존 최소 월급'
+                  : lang === 'zh-TW'
+                    ? '保命最低月薪'
+                    : '保命最低月薪',
+          value: desensitized
+            ? curFloorPct !== null
+              ? `${curFloorPct}%`
+              : '--'
+            : fmtCompactMoney(survivalFloor.currentSurvivalFloor),
+          sub: desensitized
+            ? lang === 'en-US'
+              ? 'of current salary'
+              : lang === 'ja-JP'
+                ? '現在月収の割合'
+                : lang === 'ko-KR'
+                  ? '현재 월급 대비'
+                  : lang === 'zh-TW'
+                    ? '僅需現薪比例'
+                    : '仅需现薪比例'
+            : curFloorPct !== null
+              ? tr(`约现薪 ${curFloorPct}%`)
+              : tr('月必需+月供'),
+          accent: textMain,
+        },
+        {
+          label:
+            lang === 'en-US'
+              ? 'Post-Debt Floor'
+              : lang === 'ja-JP'
+                ? '完済後の必要月収'
+                : lang === 'ko-KR'
+                  ? '무부채 생존 월급'
+                  : lang === 'zh-TW'
+                    ? '無債後保命月薪'
+                    : '无债后保命月薪',
+          value: desensitized
+            ? postFloorPct !== null
+              ? `${postFloorPct}%`
+              : '--'
+            : fmtCompactMoney(survivalFloor.postDebtSurvivalFloor),
+          sub:
+            curFloorPct !== null && postFloorPct !== null && curFloorPct > postFloorPct
+              ? lang === 'en-US'
+                ? `-${curFloorPct - postFloorPct}pt freer debt-free`
+                : lang === 'ja-JP'
+                  ? `完済で -${curFloorPct - postFloorPct}% 軽荷`
+                  : lang === 'ko-KR'
+                    ? `완납 시 -${curFloorPct - postFloorPct}%p 경감`
+                    : lang === 'zh-TW'
+                      ? `清債後立降 ${curFloorPct - postFloorPct}%`
+                      : `清债后立降 ${curFloorPct - postFloorPct}%`
+              : tr('无月供纯刚需'),
+          accent: teal,
+        },
+        {
+          label:
+            lang === 'en-US'
+              ? 'Pay-Cut Cushion'
+              : lang === 'ja-JP'
+                ? '減給耐性マージン'
+                : lang === 'ko-KR'
+                  ? '감봉 버팀 여유'
+                  : lang === 'zh-TW'
+                    ? '抗降薪安全墊'
+                    : '抗降薪安全垫',
+          value:
+            safeCutPct !== null
+              ? `-${safeCutPct}%`
+              : `+${careerShock.hemorrhageKitExtraDays}${lang === 'en-US' ? 'd' : '天'}`,
+          sub:
+            careerShock.hemorrhageKitExtraDays > 0
+              ? lang === 'en-US'
+                ? `Lean kit adds +${careerShock.hemorrhageKitExtraDays}d`
+                : lang === 'ja-JP'
+                  ? `止血モード +${careerShock.hemorrhageKitExtraDays}日`
+                  : lang === 'ko-KR'
+                    ? `지출 절감 시 +${careerShock.hemorrhageKitExtraDays}일`
+                    : lang === 'zh-TW'
+                      ? `止血包額外多扛 +${careerShock.hemorrhageKitExtraDays}天`
+                      : `止血包额外多扛 +${careerShock.hemorrhageKitExtraDays}天`
+              : tr('降薪不破生存线'),
+          accent: violet,
+        },
+      ];
+
+      const sCardW = (W - 96 - 24) / 3;
+      shieldMetrics.forEach((m, i) => {
+        const cx = 48 + i * (sCardW + 12);
+        drawRoundedRect(ctx, cx, 382, sCardW, 152, 22);
+        ctx.fillStyle = cardBg;
+        ctx.fill();
+        ctx.strokeStyle = borderCol;
+        ctx.stroke();
+
+        ctx.fillStyle = textMuted;
+        ctx.font = '500 15px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(m.label, cx + 20, 418);
+
+        ctx.fillStyle = m.accent;
+        ctx.font = 'bold 34px system-ui, sans-serif';
+        ctx.fillText(m.value, cx + 20, 470);
+
+        ctx.fillStyle = textMuted;
+        ctx.font = '13px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(m.sub, cx + 20, 506);
+      });
+
+      // 3. Survival Floor Comparison Visual Bars
+      drawRoundedRect(ctx, 48, 558, W - 96, 286, 26);
+      ctx.fillStyle = cardBg;
+      ctx.fill();
+      ctx.strokeStyle = borderCol;
+      ctx.stroke();
+
+      ctx.fillStyle = textMain;
+      ctx.font = 'bold 18px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(
+        lang === 'en-US'
+          ? 'My Survival Salary Floor (Lower = More Career Freedom)'
+          : lang === 'ja-JP'
+            ? '生存に必要な月収ライン比較（低いほど自由）'
+            : lang === 'ko-KR'
+              ? '생존 최소 월급 비교 (낮을수록 커리어 자유도 ↑)'
+              : lang === 'zh-TW'
+                ? '我的保命最低月薪對比（越低，選擇權越大）'
+                : '我的保命最低月薪对比（越低，选择权越大）',
+        76,
+        598,
+      );
+
+      const barRows = [
+        {
+          label:
+            lang === 'en-US'
+              ? 'Current Income Baseline'
+              : lang === 'ja-JP'
+                ? '現在の月収ベース'
+                : lang === 'ko-KR'
+                  ? '현재 월급 기준'
+                  : lang === 'zh-TW'
+                    ? '當前月薪基準'
+                    : '当前月薪基准',
+          pct: 100,
+          color: dark ? '#3F3F46' : '#D4D4D8',
+          valText: desensitized
+            ? '100%'
+            : fmtCompactMoney(survivalFloor.currentMonthlyIncome),
+        },
+        {
+          label:
+            lang === 'en-US'
+              ? 'Current Survival Floor (Living + Debt)'
+              : lang === 'ja-JP'
+                ? '現在の最低防衛ライン（生活＋返済）'
+                : lang === 'ko-KR'
+                  ? '현재 생존 마지노선 (생활+부채)'
+                  : lang === 'zh-TW'
+                    ? '當前保命紅線（剛需 + 月供）'
+                    : '当前保命红线（刚需 + 月供）',
+          pct: Math.min(100, Math.max(8, curFloorPct ?? 65)),
+          color: '#F59E0B',
+          valText: desensitized
+            ? `${curFloorPct ?? '--'}%`
+            : fmtCompactMoney(survivalFloor.currentSurvivalFloor),
+        },
+        {
+          label:
+            lang === 'en-US'
+              ? 'Post-Debt Freedom Floor (Living Only)'
+              : lang === 'ja-JP'
+                ? '完済後の身軽ライン（生活費のみ）'
+                : lang === 'ko-KR'
+                  ? '완납 후 자유 마지노선 (순수 생활비)'
+                  : lang === 'zh-TW'
+                    ? '清債後輕盈底線（純剛需）'
+                    : '清债后轻盈底线（纯刚需）',
+          pct: Math.min(100, Math.max(8, postFloorPct ?? 35)),
+          color: teal,
+          valText: desensitized
+            ? `${postFloorPct ?? '--'}%`
+            : fmtCompactMoney(survivalFloor.postDebtSurvivalFloor),
+        },
+      ];
+
+      const barTrackX = 76;
+      const barTrackW = W - 152;
+      barRows.forEach((row, idx) => {
+        const y = 634 + idx * 62;
+        ctx.fillStyle = textMuted;
+        ctx.font = '500 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(row.label, barTrackX, y);
+        ctx.fillStyle = textMain;
+        ctx.font = 'bold 14px system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(row.valText, barTrackX + barTrackW, y);
+        ctx.textAlign = 'left';
+
+        drawRoundedRect(ctx, barTrackX, y + 10, barTrackW, 18, 9);
+        ctx.fillStyle = dark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.06)';
+        ctx.fill();
+
+        drawRoundedRect(ctx, barTrackX, y + 10, Math.max(24, (barTrackW * row.pct) / 100), 18, 9);
+        ctx.fillStyle = row.color;
+        ctx.fill();
+      });
+
+      ctx.fillStyle = textMuted;
+      ctx.font = '13px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(
+        lang === 'en-US'
+          ? 'When you know your real survival floor, career anxiety becomes solvable math.'
+          : lang === 'ja-JP'
+            ? '本当の最低ラインが分かれば、漠然とした不安は解ける計算に変わる。'
+            : lang === 'ko-KR'
+              ? '진짜 생존 마지노선을 알면, 막연한 불안은 풀 수 있는 산수가 됩니다.'
+              : lang === 'zh-TW'
+                ? '看清真正保命所需的數字，職場焦慮就會從情緒變成可解的算術題。'
+                : '看清真正保命所需的数字，职场焦虑就会从情绪变成可解的算术题。',
+        76,
+        822,
+      );
+
+      // 4. Four-Don'ts Public Charter Card
+      drawRoundedRect(ctx, 48, 868, W - 96, 130, 24);
+      ctx.fillStyle = cardBg;
+      ctx.fill();
+      ctx.strokeStyle = borderCol;
+      ctx.stroke();
+
+      ctx.fillStyle = teal;
+      ctx.font = 'bold 15px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(
+        lang === 'en-US'
+          ? 'Yuliu Public Charter · Privacy-First Local Math'
+          : lang === 'ja-JP'
+            ? '予流の4つの誓い · ローカル計算・プライバシー優先'
+            : lang === 'ko-KR'
+              ? '예류 4가지 원칙 · 로컬 계산 & 프라이버시 우선'
+              : lang === 'zh-TW'
+                ? '預流四不做原則 · 純本地算力隱私優先'
+                : '预流四不做原则 · 纯本地算力隐私优先',
+        76,
+        904,
+      );
+
+      const pillars =
+        lang === 'en-US'
+          ? ['No Loan Ads', 'No Fear-Selling Courses', 'No Panic Clickbait', '100% Identity-Checked']
+          : lang === 'ja-JP'
+            ? ['ローン勧誘なし', '高額商材なし', '不安煽りなし', '恒等式100%整合']
+            : lang === 'ko-KR'
+              ? ['대출 광고 없음', '불안 마케팅 강의 없음', '공포 조장 없음', '항등식 100% 검증']
+              : lang === 'zh-TW'
+                ? ['不導流網貸', '不賣理財課', '不販賣焦慮', '恆等式 100% 核平']
+                : ['不导流网贷', '不卖理财课', '不贩卖焦虑', '恒等式 100% 核平'];
+      const pW = (W - 152 - 24) / 4;
+      pillars.forEach((txt, i) => {
+        const px = 76 + i * (pW + 8);
+        drawRoundedRect(ctx, px, 924, pW, 48, 12);
+        ctx.fillStyle = dark ? 'rgba(255,255,255,0.05)' : 'rgba(24,24,27,0.04)';
+        ctx.fill();
+        ctx.fillStyle = textMain;
+        ctx.font = '600 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(txt, px + pW / 2, 953);
+      });
+      ctx.textAlign = 'left';
+
+      // Footer Watermark
+      ctx.fillStyle = textMuted;
+      ctx.font = '14px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        lang === 'en-US'
+          ? 'Generated locally by Yuliu · Exact daily cashflow forecasting, zero sales pitch'
+          : lang === 'ja-JP'
+            ? '予流 Yuliu ローカル推算エンジンにより生成 · 毎日の資金繰りを見通す'
+            : lang === 'ko-KR'
+              ? '예류 Yuliu 로컬 예측 엔진으로 생성 · 미래 현금흐름을 하루 단위로 계산'
+              : lang === 'zh-TW'
+                ? '由「預流 Yuliu」本地現金流時點推演引擎產生 · 算清未來每一天，絕不說教'
+                : '由「预流 Yuliu」本地现金流时点推演引擎生成 · 算清未来每一天，绝不说教',
+        W / 2,
+        1064,
+      );
+
+      try {
+        setPreviewDataUrl(canvas.toDataURL('image/png'));
+      } catch {
+        // Ignore
+      }
+      return;
+    }
 
     // Grade Hero Card
     drawRoundedRect(ctx, 48, 126, W - 96, 200, 26);
@@ -550,7 +1006,20 @@ export function CheckupPosterModal({
     } catch {
       // Ignore
     }
-  }, [ledger, runData, stress, desensitized, posterTheme, prefs.lang, prefs.currency, currencySymbol, tr]);
+  }, [
+    ledger,
+    runData,
+    stress,
+    survivalFloor,
+    careerShock,
+    desensitized,
+    posterTheme,
+    posterStyle,
+    prefs.lang,
+    prefs.currency,
+    currencySymbol,
+    tr,
+  ]);
 
   const handleDownload = async () => {
     const canvas = canvasRef.current;
@@ -558,15 +1027,27 @@ export function CheckupPosterModal({
     setSavingPng(true);
     try {
       const prefix =
-        prefs.lang === 'en-US'
-          ? `Yuliu_Checkup_Grade_${stress.grade}_${desensitized ? 'Private' : 'Full'}`
-          : prefs.lang === 'ja-JP'
-            ? `予流診断_${stress.grade}ランク_${desensitized ? '金額非表示' : '詳細'}`
-            : prefs.lang === 'ko-KR'
-              ? `예류진단_${stress.grade}등급_${desensitized ? '비공개' : '전체'}`
-              : `预流财务体检_${stress.grade}级_${desensitized ? '脱敏版' : ledger.name}`;
+        posterStyle === 'career_shield'
+          ? prefs.lang === 'en-US'
+            ? `Yuliu_Career_Shield_${careerShock.runwayDays}d_${desensitized ? 'Private' : 'Full'}`
+            : prefs.lang === 'ja-JP'
+              ? `予流キャリア底力_${careerShock.runwayDays}日_${desensitized ? '金額非表示' : '詳細'}`
+              : prefs.lang === 'ko-KR'
+                ? `예류커리어방어력_${careerShock.runwayDays}일_${desensitized ? '비공개' : '전체'}`
+                : `预流职场底气签_${careerShock.runwayDays}天_${desensitized ? '脱敏版' : ledger.name}`
+          : prefs.lang === 'en-US'
+            ? `Yuliu_Checkup_Grade_${stress.grade}_${desensitized ? 'Private' : 'Full'}`
+            : prefs.lang === 'ja-JP'
+              ? `予流診断_${stress.grade}ランク_${desensitized ? '金額非表示' : '詳細'}`
+              : prefs.lang === 'ko-KR'
+                ? `예류진단_${stress.grade}등급_${desensitized ? '비공개' : '전체'}`
+                : `预流财务体检_${stress.grade}级_${desensitized ? '脱敏版' : ledger.name}`;
       const filename = `${prefix}.png`;
-      const outcome = await saveCanvasAsPng(canvas, filename, tr('高颜值财务体检海报'));
+      const outcome = await saveCanvasAsPng(
+        canvas,
+        filename,
+        posterStyle === 'career_shield' ? tr('职场底气签') : tr('高颜值财务体检海报'),
+      );
       if (outcome.status === 'fallback_preview') {
         setLightboxData({ dataUrl: outcome.dataUrl, filename });
       } else if (outcome.status === 'downloaded' || outcome.status === 'shared') {
@@ -616,7 +1097,34 @@ export function CheckupPosterModal({
         </div>
 
         {/* Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-zinc-50/70 px-5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
+        <div className="space-y-2 border-b border-zinc-100 bg-zinc-50/70 px-5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
+          <div className="grid grid-cols-2 rounded-xl bg-zinc-200/70 p-0.5 dark:bg-zinc-800">
+            <button
+              type="button"
+              onClick={() => setPosterStyle('checkup')}
+              className={`btn-press inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+                posterStyle === 'checkup'
+                  ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              <ImageDown className="h-3.5 w-3.5" />
+              <span>财务体检签</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPosterStyle('career_shield')}
+              className={`btn-press inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+                posterStyle === 'career_shield'
+                  ? 'bg-white text-teal-700 shadow-2xs dark:bg-zinc-900 dark:text-teal-300'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>职场底气签</span>
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setDesensitized((v) => !v)}
@@ -655,6 +1163,7 @@ export function CheckupPosterModal({
               <Sun className="h-3 w-3" />
               暖白
             </button>
+          </div>
           </div>
         </div>
 

@@ -2,7 +2,13 @@ import { addDays, addMonths, formatIsoDate } from './engine.js';
 import type { Entry, Ledger, PrePeriod } from './types.js';
 
 export interface LifeTemplateMeta {
-  id: 'cashflow_cliff' | 'fire_dca' | 'family_mortgage' | 'freelance_buffer';
+  id:
+    | 'cashflow_cliff'
+    | 'fire_dca'
+    | 'family_mortgage'
+    | 'freelance_buffer'
+    | 'layoff_runway'
+    | 'career_pivot';
   title: string;
   subtitle: string;
   horizonLabel: string;
@@ -47,6 +53,24 @@ export const LIFE_TEMPLATES: LifeTemplateMeta[] = [
     horizonMonths: 36,
     tags: ['波动区间', '灵活就业养老', '缺口停投'],
     accent: 'sky',
+  },
+  {
+    id: 'layoff_runway',
+    title: '裁员 N+1 过渡求职跑道',
+    subtitle: 'N+1 赔偿金 + 6 个月失业金 + 灵活就业不断医保 + 支出分级压缩，算清能安心求职几个月',
+    horizonLabel: '2 年 · 24 个月',
+    horizonMonths: 24,
+    tags: ['N+1赔偿', '失业金+自缴医保', '防恐慌跑道'],
+    accent: 'amber',
+  },
+  {
+    id: 'career_pivot',
+    title: 'AI 转型 / 降薪换赛道重启',
+    subtitle: '4 个月脱产重塑技能 + 中期副业/新岗 J 型爬坡 + 守住生存底线，验证能否安全穿越低谷',
+    horizonLabel: '3 年 · 36 个月',
+    horizonMonths: 36,
+    tags: ['AI技能重塑', 'J型爬坡', '保命底线'],
+    accent: 'violet',
   },
 ];
 
@@ -567,6 +591,217 @@ export function buildLifeTemplate(
         returnRate: '4.5',
         returnRatePeriod: 'annual',
         targetAmount: '600000',
+        pauseWhenBelowReserve: true,
+      }),
+    ];
+    return { ledger, prePeriod, entries };
+  }
+
+  if (templateId === 'layoff_runway') {
+    const ledger: Ledger = {
+      id: ledgerId,
+      userId,
+      name: '裁员 N+1 过渡跑道',
+      description: '含 N+1 赔偿、失业金、灵活就业医保不断缴与 6 个月安全再就业过渡推演',
+      startDate,
+      birthDate: '1994-05-18',
+      startingCash: '45000',
+      paydayDay,
+      horizonMonths: 24,
+      cashAdvanceConfig: {
+        enabled: false,
+        dailyRate: '0.0005',
+        interestDays: 30,
+        repayDelayMonths: 2,
+        repayDay: paydayDay,
+        interestAppliesToWholeCardWhenCashAdvanced: false,
+        applyMonths: [],
+        sourceLabel: '信用卡周转',
+      },
+      liquidityPool: {
+        housingFund: {
+          enabled: true,
+          withdrawableBalance: '24000',
+          monthlyAccrual: '0',
+          cadence: 'once',
+          autoWithdrawToCash: false,
+        },
+      },
+      createdAt: now,
+      updatedAt: now,
+    };
+    const prePeriod: PrePeriod = {
+      id: `${ledgerId}-pre`,
+      ledgerId,
+      startDate,
+      endDate: preEndDate,
+      actualSpent: '1200',
+      sensitivityValues: [],
+      confirmedStatus: 'confirmed',
+      notes: '离职交接过渡期',
+      updatedAt: now,
+    };
+    const m6End = addMonths(firstMonth, 5);
+    const m7Start = addMonths(firstMonth, 6);
+    const entries: Entry[] = [
+      mkEntry(1, 'reserve', 'reserve', '保命应急底线', {
+        amount: '15000',
+        checkFrom: preEndDate,
+      }),
+      mkEntry(2, 'severance', 'income', '离职 N+1 赔偿金', {
+        subKind: 'windfall',
+        amount: '52000',
+        frequency: 'once',
+        date: `${firstMonth}-${String(paydayDay).padStart(2, '0')}`,
+      }, { notes: '假设工作 3 年拿 4 个月赔偿（按实际修改）' }),
+      mkEntry(3, 'unemp_benefit', 'income', '失业保险金（前 6 个月）', {
+        subKind: 'other',
+        amount: '2100',
+        frequency: 'monthly',
+        dayOfMonth: 15,
+        startMonth: firstMonth,
+        endMonth: m6End,
+      }, { confirmedStatus: 'assumed', notes: '按当地标准填写，不领可停用' }),
+      mkEntry(4, 'new_job_salary', 'income', '新岗位月薪（第 7 月起入职）', {
+        subKind: 'salary',
+        amount: '11500',
+        frequency: 'monthly',
+        dayOfMonth: paydayDay,
+        startMonth: m7Start,
+        fluctuationPct: '10',
+      }, { confirmedStatus: 'assumed', notes: '按降薪或平薪保守预估' }),
+      mkEntry(5, 'rent', 'recurring', '房租（固定）', {
+        subKind: 'rent',
+        amount: '2400',
+        frequency: 'monthly',
+        dayOfMonth: 12,
+      }),
+      mkEntry(6, 'living_lean', 'recurring', '过渡期极简生活费', {
+        subKind: 'living',
+        amount: '1600',
+        tierMode: 'low',
+        lowTierAmount: '1600',
+        highTierAmount: '2500',
+        frequency: 'monthly',
+        dayOfMonth: 15,
+        amountStages: [
+          { id: 'ls-1', fromMonth: 1, toMonth: 6, mode: 'fixed', amount: '1600', label: '空窗省钱档' },
+          { id: 'ls-2', fromMonth: 7, toMonth: null, mode: 'fixed', amount: '2400', label: '入职恢复正常' },
+        ],
+      }),
+      mkEntry(7, 'self_social', 'recurring', '灵活就业自缴医保社保', {
+        subKind: 'other',
+        amount: '1350',
+        frequency: 'monthly',
+        dayOfMonth: 20,
+        startMonth: firstMonth,
+        endMonth: m6End,
+      }, { notes: '空窗期千万别断医保，入职新公司后自动停止' }),
+    ];
+    return { ledger, prePeriod, entries };
+  }
+
+  if (templateId === 'career_pivot') {
+    const ledger: Ledger = {
+      id: ledgerId,
+      userId,
+      name: 'AI 转型 / 降薪换赛道重启',
+      description: '4 个月脱产学 AI/转型 + 4 个月副业爬坡 + 第 9 个月起新赛道稳态收入',
+      startDate,
+      birthDate: '1996-03-10',
+      startingCash: '65000',
+      paydayDay,
+      horizonMonths: 36,
+      cashAdvanceConfig: {
+        enabled: false,
+        dailyRate: '0.0005',
+        interestDays: 30,
+        repayDelayMonths: 2,
+        repayDay: paydayDay,
+        interestAppliesToWholeCardWhenCashAdvanced: false,
+        applyMonths: [],
+        sourceLabel: '信用卡周转',
+      },
+      createdAt: now,
+      updatedAt: now,
+    };
+    const prePeriod: PrePeriod = {
+      id: `${ledgerId}-pre`,
+      ledgerId,
+      startDate,
+      endDate: preEndDate,
+      actualSpent: '1000',
+      sensitivityValues: [],
+      confirmedStatus: 'confirmed',
+      notes: '转型准备期',
+      updatedAt: now,
+    };
+    const m4End = addMonths(firstMonth, 3);
+    const m5Start = addMonths(firstMonth, 4);
+    const m8End = addMonths(firstMonth, 7);
+    const m9Start = addMonths(firstMonth, 8);
+    const entries: Entry[] = [
+      mkEntry(1, 'reserve', 'reserve', '转型防线备用金', {
+        amount: '20000',
+        checkFrom: preEndDate,
+      }),
+      mkEntry(2, 'pivot_ramp_income', 'income', '转型中期接单 / 试岗收入', {
+        subKind: 'side_income',
+        amount: '5500',
+        frequency: 'monthly',
+        dayOfMonth: paydayDay,
+        startMonth: m5Start,
+        endMonth: m8End,
+        fluctuationPct: '25',
+      }, { confirmedStatus: 'assumed', notes: '第 5–8 月边做边爬坡' }),
+      mkEntry(3, 'new_track_salary', 'income', '新赛道稳态月入（第 9 月起）', {
+        subKind: 'salary',
+        amount: '13500',
+        frequency: 'monthly',
+        dayOfMonth: paydayDay,
+        startMonth: m9Start,
+        amountStages: [
+          { id: 'ap-1', fromMonth: 1, toMonth: 18, mode: 'fixed', amount: '13500', label: '新岗稳定' },
+          { id: 'ap-2', fromMonth: 19, toMonth: null, mode: 'rate', rate: '8', period: 'annual', label: '经验复利涨薪' },
+        ],
+      }, { confirmedStatus: 'assumed' }),
+      mkEntry(4, 'ai_tools_cost', 'oneoff', 'AI 工具订阅与设备升级', {
+        subKind: 'other',
+        amount: '6000',
+        date: `${firstMonth}-15`,
+        canUseCreditCard: false,
+        useCreditCard: false,
+        refundable: false,
+      }),
+      mkEntry(5, 'rent', 'recurring', '房租', {
+        subKind: 'rent',
+        amount: '2500',
+        frequency: 'monthly',
+        dayOfMonth: 12,
+      }),
+      mkEntry(6, 'living', 'recurring', '日常基本生活费', {
+        subKind: 'living',
+        amount: '1800',
+        frequency: 'monthly',
+        dayOfMonth: 15,
+      }),
+      mkEntry(7, 'self_social', 'recurring', '脱产期灵活就业社保', {
+        subKind: 'other',
+        amount: '1300',
+        frequency: 'monthly',
+        dayOfMonth: 20,
+        startMonth: firstMonth,
+        endMonth: m4End,
+      }),
+      mkEntry(8, 'post_pivot_dca', 'investment', '站稳后结余 40% 定投', {
+        contributionMode: 'surplus_pct',
+        surplusPct: '40',
+        amount: '0',
+        frequency: 'monthly',
+        dayOfMonth: 28,
+        startMonth: m9Start,
+        returnRate: '6',
+        returnRatePeriod: 'annual',
         pauseWhenBelowReserve: true,
       }),
     ];

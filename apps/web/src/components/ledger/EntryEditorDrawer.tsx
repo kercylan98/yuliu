@@ -19,6 +19,7 @@ import {
   D,
   Decimal,
   addMonths,
+  analyzeLoanTruthMirror,
   computeAgeFromBirthDate,
   compareMortgagePrepaymentModes,
   computeFinancingEffectiveAprPct,
@@ -2124,6 +2125,19 @@ export function EntryEditor({
             totalRepayEst && p.principal
               ? Decimal.max(0, totalRepayEst.minus(D(p.principal)))
               : null;
+          const userMonthlySalaryEst = (allEntries ?? [])
+            .filter((e) => e.isActive && e.kind === 'income' && (e.payload as IncomePayload).frequency === 'monthly')
+            .reduce((s, e) => s.plus(D((e.payload as IncomePayload).amount ?? '0')), new Decimal(0));
+          const financingTruth =
+            p.principal && D(p.principal).gt(0) && p.periods && computedMp.gt(0)
+              ? analyzeLoanTruthMirror({
+                  principal: p.principal,
+                  periods: p.periods,
+                  quoteMode: 'monthly_payment',
+                  monthlyPayment: computedMp.toFixed(2),
+                  userMonthlyIncome: userMonthlySalaryEst.gt(0) ? userMonthlySalaryEst.toFixed(2) : null,
+                })
+              : null;
           const hasAdvanced = Boolean(
             (p.interestFreeMonths && p.interestFreeMonths > 0) ||
               p.plannedSettlementMonth ||
@@ -2254,6 +2268,30 @@ export function EntryEditor({
                   )}
                 </div>
               </div>
+
+              {totalInterestEst && totalInterestEst.gt(0) && financingTruth && (
+                <div
+                  className={`rounded-xl px-3 py-2 text-[11px] tabular-nums ${
+                    financingTruth.riskTier === 'trap'
+                      ? 'bg-rose-50/90 text-rose-800 ring-1 ring-rose-200/80 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-500/35'
+                      : financingTruth.riskTier === 'high'
+                        ? 'bg-amber-50/90 text-amber-900 ring-1 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/35'
+                        : 'bg-zinc-100/80 text-zinc-600 dark:bg-zinc-800/70 dark:text-zinc-300'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1 font-semibold">
+                    <span>{`利率照妖镜：真实年化 IRR ${financingTruth.trueEffectiveAprPct}%`}</span>
+                    {financingTruth.extraWorkDaysForInterest !== null && (
+                      <span>{`利息约白干 ${financingTruth.extraWorkDaysForInterest} 天`}</span>
+                    )}
+                  </div>
+                  {financingTruth.exceedsJudicialWarning && (
+                    <div className="mt-0.5 text-[10px] font-medium">
+                      已接近高息警戒线，建议避免借新还旧并优先规划提前结清。
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="block">

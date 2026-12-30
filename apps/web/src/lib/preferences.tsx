@@ -24,6 +24,7 @@ export interface UserPreferences {
   currency: CurrencyCode;
   dimCents: boolean;
   animateNumbers: boolean;
+  plainLanguage: boolean;
   inflationEnabled: boolean;
   inflationRatePct: string;
 }
@@ -36,6 +37,7 @@ const DEFAULT_PREFS: UserPreferences = {
   currency: 'CNY',
   dimCents: true,
   animateNumbers: true,
+  plainLanguage: false,
   inflationEnabled: false,
   inflationRatePct: '2.5',
 };
@@ -77,6 +79,82 @@ function shouldSkipAttrElement(el: Element): boolean {
   return false;
 }
 
+const PLAIN_LANGUAGE_RULES: Record<LangMode, Array<[RegExp, string]>> = {
+  'zh-CN': [
+    [/真实年化\s*IRR/g, '真实年利息'],
+    [/年化利率\s*APR/g, '实际年利息'],
+    [/年化利率/g, '实际年利息'],
+    [/等额本息/g, '每月还一样多'],
+    [/等额本金/g, '越还越少'],
+    [/先息后本/g, '先只还利息'],
+    [/蒙特卡洛/g, '随机波动试算'],
+    [/斩杀线/g, '生存底线'],
+    [/通胀折现/g, '按物价上涨折算'],
+    [/逐期现金流恒等式校验/g, '账目逐月核对'],
+    [/恒等式校验/g, '账目核对'],
+    [/恒等式/g, '账目核对'],
+    [/流动性池/g, '应急备用池'],
+    [/总净资产/g, '手头总家底'],
+    [/净资产/g, '总家底'],
+    [/现金流/g, '手头钱进出'],
+    [/复利/g, '利滚利'],
+    [/敏感性/g, '影响程度'],
+  ],
+  'zh-TW': [
+    [/真實年化\s*IRR/g, '真實年利息'],
+    [/年化利率\s*APR/g, '實際年利息'],
+    [/年化利率/g, '實際年利息'],
+    [/等額本息/g, '每月還一樣多'],
+    [/等額本金/g, '越還越少'],
+    [/先息後本/g, '先只還利息'],
+    [/蒙地卡羅|蒙特卡洛/g, '隨機波動試算'],
+    [/斬殺線/g, '生存底線'],
+    [/通膨折現|通脹折現/g, '按物價上漲折算'],
+    [/流動性池/g, '應急備用池'],
+    [/總淨資產/g, '手頭總家底'],
+    [/淨資產/g, '總家底'],
+    [/現金流/g, '手頭錢進出'],
+    [/複利/g, '利滾利'],
+  ],
+  'en-US': [
+    [/True Annualized IRR|Effective IRR/gi, 'True Yearly Interest'],
+    [/Effective APR|\bAPR\b/gi, 'Yearly Rate'],
+    [/Monte Carlo/gi, 'Random Stress Sim'],
+    [/Kill Line/gi, 'Survival Floor'],
+    [/Inflation Discounting/gi, 'Price-Rise Adjusted'],
+    [/Total Net Worth/gi, 'Total Wealth'],
+    [/Net Worth/gi, 'Total Wealth'],
+    [/Liquidity Pool/gi, 'Emergency Stash'],
+    [/Identity Check/gi, 'Math Check'],
+  ],
+  'ja-JP': [
+    [/実質年率\s*IRR|実質年率\s*APR|年率\s*APR/g, '本当の年利'],
+    [/モンテカルロ/g, 'ランダム変動試算'],
+    [/キルライン/g, '生活防衛ライン'],
+    [/インフレ割引/g, '物価上昇換算'],
+    [/総純資産/g, '手元の総資産'],
+    [/純資産/g, '総資産'],
+  ],
+  'ko-KR': [
+    [/실질 연이율\s*IRR|연이율\s*APR/g, '실제 연이자'],
+    [/몬테카를로/g, '랜덤 변동 시뮬레이션'],
+    [/킬라인/g, '생존 마지노선'],
+    [/인플레이션 할인/g, '물가 상승 반영'],
+    [/총 순자산/g, '총 재산'],
+    [/순자산/g, '총 재산'],
+  ],
+};
+
+function applyPlainLanguage(text: string, lang: LangMode, enabled: boolean): string {
+  if (!enabled) return text;
+  const rules = PLAIN_LANGUAGE_RULES[lang] ?? PLAIN_LANGUAGE_RULES['zh-CN'];
+  let out = text;
+  for (const [pattern, replacement] of rules) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
 function applyCurrency(text: string, currencySymbol: string): string {
   if (!currencySymbol || currencySymbol === '¥' || !text.includes('¥')) return text;
   // Don't touch Currency dropdown option labels like "CNY (¥)" / "JPY (¥)"
@@ -84,7 +162,12 @@ function applyCurrency(text: string, currencySymbol: string): string {
   return text.replace(/¥(?=\s*[\d,.])/g, currencySymbol);
 }
 
-function localizeAttributes(el: Element, lang: LangMode, currencySymbol: string) {
+function localizeAttributes(
+  el: Element,
+  lang: LangMode,
+  currencySymbol: string,
+  plainLanguage: boolean,
+) {
   if (shouldSkipAttrElement(el)) return;
   for (const attr of LOCALIZABLE_ATTRS) {
     const current = el.getAttribute(attr);
@@ -101,7 +184,8 @@ function localizeAttributes(el: Element, lang: LangMode, currencySymbol: string)
     }
     const source = origs.get(attr) ?? current;
     const translated = lang === 'zh-CN' ? source : translateText(source, lang);
-    const next = applyCurrency(translated, currencySymbol);
+    const plain = applyPlainLanguage(translated, lang, plainLanguage);
+    const next = applyCurrency(plain, currencySymbol);
     if (!lastMap) {
       lastMap = new Map();
       translatedAttrMap.set(el, lastMap);
@@ -113,7 +197,12 @@ function localizeAttributes(el: Element, lang: LangMode, currencySymbol: string)
   }
 }
 
-function localizeTextNode(node: Text, lang: LangMode, currencySymbol: string) {
+function localizeTextNode(
+  node: Text,
+  lang: LangMode,
+  currencySymbol: string,
+  plainLanguage: boolean,
+) {
   const parent = node.parentElement;
   if (shouldSkipTextElement(parent)) return;
   const current = node.nodeValue ?? '';
@@ -126,7 +215,8 @@ function localizeTextNode(node: Text, lang: LangMode, currencySymbol: string) {
   }
   const source = origTextMap.get(node) ?? current;
   const translated = lang === 'zh-CN' ? source : translateText(source, lang);
-  const next = applyCurrency(translated, currencySymbol);
+  const plain = applyPlainLanguage(translated, lang, plainLanguage);
+  const next = applyCurrency(plain, currencySymbol);
   if (next !== current) {
     translatedTextMap.set(node, next);
     node.nodeValue = next;
@@ -135,26 +225,31 @@ function localizeTextNode(node: Text, lang: LangMode, currencySymbol: string) {
   }
 }
 
-function walkAndLocalize(root: Node, lang: LangMode, currencySymbol: string) {
+function walkAndLocalize(
+  root: Node,
+  lang: LangMode,
+  currencySymbol: string,
+  plainLanguage: boolean,
+) {
   if (root.nodeType === Node.TEXT_NODE) {
-    localizeTextNode(root as Text, lang, currencySymbol);
+    localizeTextNode(root as Text, lang, currencySymbol, plainLanguage);
     return;
   }
   if (root.nodeType === Node.ELEMENT_NODE) {
     const el = root as Element;
-    localizeAttributes(el, lang, currencySymbol);
+    localizeAttributes(el, lang, currencySymbol, plainLanguage);
     if (el.hasAttribute('data-no-i18n')) return;
     // Localize placeholder/title/aria-label on descendant elements
     const attrEls = el.querySelectorAll('[placeholder], [title], [aria-label]');
     for (let i = 0; i < attrEls.length; i++) {
-      localizeAttributes(attrEls[i], lang, currencySymbol);
+      localizeAttributes(attrEls[i], lang, currencySymbol, plainLanguage);
     }
     if (shouldSkipTextElement(el)) return;
   }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let cur = walker.nextNode();
   while (cur) {
-    localizeTextNode(cur as Text, lang, currencySymbol);
+    localizeTextNode(cur as Text, lang, currencySymbol, plainLanguage);
     cur = walker.nextNode();
   }
 }
@@ -258,12 +353,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       isApplying = true;
       try {
         if (pendingNodes.size === 0) {
-          walkAndLocalize(rootEl, prefs.lang, sym);
+          walkAndLocalize(rootEl, prefs.lang, sym, prefs.plainLanguage);
         } else {
           const batch = Array.from(pendingNodes);
           pendingNodes.clear();
           for (const n of batch) {
-            if (n.isConnected) walkAndLocalize(n, prefs.lang, sym);
+            if (n.isConnected) walkAndLocalize(n, prefs.lang, sym, prefs.plainLanguage);
           }
         }
         // Drain mutations caused by our own DOM localization so observer never re-triggers on itself
@@ -273,13 +368,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    // Initial synchronous sweep on language or currency switch
+    // Initial synchronous sweep on language, currency, or plain-language switch
     isApplying = true;
-    walkAndLocalize(rootEl, prefs.lang, sym);
+    walkAndLocalize(rootEl, prefs.lang, sym, prefs.plainLanguage);
     observer.takeRecords();
     isApplying = false;
 
-    if (prefs.lang === 'zh-CN' && sym === '¥') return;
+    if (prefs.lang === 'zh-CN' && sym === '¥' && !prefs.plainLanguage) return;
 
     observer.observe(rootEl, {
       subtree: true,
@@ -293,7 +388,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       disposed = true;
       observer.disconnect();
     };
-  }, [prefs.lang, prefs.currency]);
+  }, [prefs.lang, prefs.currency, prefs.plainLanguage]);
 
   const value = useMemo<PreferencesContextValue>(
     () => ({
@@ -302,7 +397,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       currencySymbol: CURRENCY_SYMBOL[prefs.currency] ?? '¥',
       updatePrefs: (patch) => setPrefs((cur) => ({ ...cur, ...patch })),
       t: (key) => DICT[prefs.lang]?.[key] ?? DICT['zh-CN'][key] ?? key,
-      tr: (zhText) => translateText(zhText, prefs.lang),
+      tr: (zhText) =>
+        applyPlainLanguage(translateText(zhText, prefs.lang), prefs.lang, prefs.plainLanguage),
     }),
     [prefs, resolvedTheme],
   );

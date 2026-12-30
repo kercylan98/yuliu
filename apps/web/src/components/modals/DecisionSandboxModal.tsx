@@ -25,8 +25,11 @@ import {
   D,
   addMonths,
   analyzeResignationWindow,
+  computeSurvivalSalaryFloor,
+  evaluateCareerShockScenario,
   evaluateDecisionSandbox,
   toChartNumber,
+  type CareerShockKind,
   type DecisionVerdict,
   type Entry,
   type Ledger,
@@ -91,11 +94,75 @@ export function DecisionSandboxModal({
   const [bpApr, setBpApr] = useState('3.5');
 
   const [cbMonth, setCbMonth] = useState(defaultActionMonth);
-  const [cbMonths, setCbMonths] = useState('3');
+  const [cbMonths, setCbMonths] = useState('6');
   const [cbRatio, setCbRatio] = useState('0');
-  const [cbCutLiving, setCbCutLiving] = useState('15');
+  const [cbCutLiving, setCbCutLiving] = useState('20');
   const [cbSeverance, setCbSeverance] = useState('0');
   const [cbPauseInv, setCbPauseInv] = useState(true);
+
+  // Workplace Shock Shield controls (4 real scenarios + Survival Salary Floor!)
+  const [shockPreset, setShockPreset] = useState<CareerShockKind>('layoff');
+  const [cbUiMonthly, setCbUiMonthly] = useState('2000');
+  const [cbUiMonths, setCbUiMonths] = useState('6');
+  const [cbSelfSocial, setCbSelfSocial] = useState('1200');
+  const [cbUseHf, setCbUseHf] = useState(false);
+  const [cbPayCutPct, setCbPayCutPct] = useState('35');
+  const [cbStudyMonths, setCbStudyMonths] = useState('4');
+  const [cbRampMonths, setCbRampMonths] = useState('4');
+  const [cbRampPct, setCbRampPct] = useState('45');
+  const [cbPostPivotPct, setCbPostPivotPct] = useState('100');
+  const [cbTransitionCost, setCbTransitionCost] = useState('4000');
+  const [cbLostSharePct, setCbLostSharePct] = useState('50');
+
+  const survivalFloor = useMemo(
+    () => (kind === 'career_break' ? computeSurvivalSalaryFloor(ledger, prePeriod, entries) : null),
+    [kind, ledger, prePeriod, entries],
+  );
+
+  const careerShockReport = useMemo(() => {
+    if (kind !== 'career_break') return null;
+    return evaluateCareerShockScenario(ledger, prePeriod, entries, {
+      kind: shockPreset,
+      startMonth: cbMonth,
+      gapMonths: Math.max(1, Number(cbMonths) || 6),
+      severanceAmount: cbSeverance || '0',
+      unemploymentBenefitMonthly: cbUiMonthly || '0',
+      unemploymentBenefitMonths: Math.max(0, Number(cbUiMonths) || 0),
+      selfPaySocialMonthly: cbSelfSocial || '0',
+      payCutPct: Math.max(5, Math.min(90, Number(cbPayCutPct) || 35)),
+      studyMonths: Math.max(1, Number(cbStudyMonths) || 4),
+      rampMonths: Math.max(0, Number(cbRampMonths) || 4),
+      rampIncomePct: Math.max(0, Math.min(100, Number(cbRampPct) || 45)),
+      postPivotIncomePct: Math.max(20, Math.min(200, Number(cbPostPivotPct) || 100)),
+      transitionCost: cbTransitionCost || '0',
+      lostIncomeSharePct: Math.max(10, Math.min(90, Number(cbLostSharePct) || 50)),
+      cutLivingPct: Math.max(0, Math.min(60, Number(cbCutLiving) || 0)),
+      pauseInvestments: cbPauseInv,
+      useHousingFundBuffer: cbUseHf,
+    });
+  }, [
+    kind,
+    ledger,
+    prePeriod,
+    entries,
+    shockPreset,
+    cbMonth,
+    cbMonths,
+    cbSeverance,
+    cbUiMonthly,
+    cbUiMonths,
+    cbSelfSocial,
+    cbPayCutPct,
+    cbStudyMonths,
+    cbRampMonths,
+    cbRampPct,
+    cbPostPivotPct,
+    cbTransitionCost,
+    cbLostSharePct,
+    cbCutLiving,
+    cbPauseInv,
+    cbUseHf,
+  ]);
 
   const resignationReport = useMemo(() => {
     if (kind !== 'career_break') return null;
@@ -398,6 +465,235 @@ export function DecisionSandboxModal({
 
             {kind === 'career_break' && (
               <div className="space-y-3">
+                {/* Survival Salary Floor Anchor Banner (Instant Psychological Relief!) */}
+                {survivalFloor && D(survivalFloor.currentSurvivalFloor).gt(0) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[11px] tabular-nums dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                    <div className="space-y-0.5">
+                      <div className="font-bold text-emerald-950 dark:text-emerald-200">
+                        {survivalFloor.hasDebtDrop
+                          ? `你的保命最低月薪红线：当前 ${fmtMoney(survivalFloor.currentSurvivalFloor)} → 清债后仅需 ${fmtMoney(survivalFloor.postDebtSurvivalFloor)}`
+                          : `你的保命最低月薪红线：${fmtMoney(survivalFloor.currentSurvivalFloor)} / 月`}
+                      </div>
+                      <div className="text-emerald-800/85 dark:text-emerald-300/85">
+                        {survivalFloor.hasDebtDrop && survivalFloor.postDebtFloorRatioPct !== null
+                          ? `清债后哪怕被迫降薪换岗，只要税后拿到当前薪资的 ${survivalFloor.postDebtFloorRatioPct}% 就能稳稳活下去、不抽干存款`
+                          : '覆盖房租、基本生活与必还月供的最低到手线——看清底线，就不必被未知焦虑绑架'}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4 Workplace Shock Scenario Tabs */}
+                <div className="space-y-2 rounded-xl border border-zinc-200/80 bg-white/85 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-zinc-800 dark:text-zinc-100">
+                      职场抗冲击实算（4 剧本）
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {(
+                        [
+                          { id: 'layoff' as const, label: '突然被裁 (N+1+失业金)' },
+                          { id: 'pay_cut' as const, label: 'AI/结构降薪' },
+                          { id: 'ai_pivot_jcurve' as const, label: 'AI转型 J 型曲线' },
+                          { id: 'single_pillar_loss' as const, label: '家庭单支柱失速' },
+                        ]
+                      ).map((sc) => (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => setShockPreset(sc.id)}
+                          className={`btn-press rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                            shockPreset === sc.id
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300'
+                          }`}
+                        >
+                          {sc.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Live Workplace Shock Runway Verdict Strip */}
+                  {careerShockReport && (
+                    <div
+                      className={`rounded-xl px-3 py-2.5 text-[11px] tabular-nums space-y-1 ${
+                        careerShockReport.survivesWithoutGap
+                          ? 'bg-teal-50/85 text-teal-900 ring-1 ring-teal-200/80 dark:bg-teal-500/15 dark:text-teal-200 dark:ring-teal-500/35'
+                          : 'bg-amber-50/90 text-amber-950 ring-1 ring-amber-200/85 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/35'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                        <span>
+                          {careerShockReport.survivesWithoutGap
+                            ? `安全穿越冲击 · 全程不断流（最低仍余 ${fmtMoney(careerShockReport.minCashDuringHorizon)}）`
+                            : `当前账本可稳扛 ${careerShockReport.runwayDays} 天（约 ${careerShockReport.runwayMonths} 个月）· ${careerShockReport.firstZeroDate ?? ''} 见底`}
+                        </span>
+                        {careerShockReport.hemorrhageKitExtraDays > 0 && (
+                          <span className="rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-bold text-teal-700 dark:bg-zinc-900/70 dark:text-teal-300">
+                            {`止血三件套多撑 +${careerShockReport.hemorrhageKitExtraDays} 天`}
+                          </span>
+                        )}
+                      </div>
+                      <div className="opacity-85">
+                        {careerShockReport.survivesWithoutGap
+                          ? `冲击期月均现金流 ${fmtDelta(careerShockReport.avgMonthlyNetDuringShock)} · 期末净资产影响 ${fmtDelta(careerShockReport.endingNetWorthDelta)}`
+                          : `冲击期月均失血 ${fmtDelta(careerShockReport.avgMonthlyNetDuringShock)} · 补足 ${fmtMoney(careerShockReport.cashRequiredToSurvive)} 缓冲即可彻底不断流`}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tailored Controls per Shock Preset */}
+                  {shockPreset === 'layoff' && (
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      <label className="block">
+                        <span className="text-[10px] text-zinc-500">失业保险金 (¥/月)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={cbUiMonthly}
+                          onChange={(e) => setCbUiMonthly(e.target.value)}
+                          className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] text-zinc-500">领取失业金月数</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={24}
+                          value={cbUiMonths}
+                          onChange={(e) => setCbUiMonths(e.target.value)}
+                          className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] text-zinc-500">自缴医保社保 (¥/月)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={cbSelfSocial}
+                          onChange={(e) => setCbSelfSocial(e.target.value)}
+                          className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <div className="flex items-end pb-1">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+                          <input
+                            type="checkbox"
+                            checked={cbUseHf}
+                            onChange={(e) => setCbUseHf(e.target.checked)}
+                            className="h-3.5 w-3.5 accent-teal-600"
+                          />
+                          <span>动用公积金兜底</span>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
+                  {shockPreset === 'pay_cut' && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="text-zinc-500">永久结构性降薪幅度：</span>
+                      {['20', '35', '50'].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => {
+                            setCbPayCutPct(pct);
+                            setCbRatio(String(100 - Number(pct)));
+                          }}
+                          className={`btn-press rounded-lg px-2.5 py-1 font-bold tabular-nums ${
+                            cbPayCutPct === pct
+                              ? 'bg-rose-600 text-white'
+                              : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200'
+                          }`}
+                        >
+                          {`降薪 -${pct}%`}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {shockPreset === 'ai_pivot_jcurve' && (
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                      <label className="block">
+                        <span className="text-[10px] text-zinc-500">脱产学习 (月)</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={24}
+                          value={cbStudyMonths}
+                          onChange={(e) => setCbStudyMonths(e.target.value)}
+                          className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] text-zinc-500">爬坡期 (月)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={24}
+                          value={cbRampMonths}
+                          onChange={(e) => setCbRampMonths(e.target.value)}
+                          className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] text-zinc-500">爬坡收入 %</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={cbRampPct}
+                          onChange={(e) => setCbRampPct(e.target.value)}
+                          className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] text-zinc-500">转型后收入 %</span>
+                        <input
+                          type="number"
+                          min={30}
+                          max={200}
+                          value={cbPostPivotPct}
+                          onChange={(e) => setCbPostPivotPct(e.target.value)}
+                          className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] text-zinc-500">学习/设备投入</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={cbTransitionCost}
+                          onChange={(e) => setCbTransitionCost(e.target.value)}
+                          className="mt-1 h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs font-bold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {shockPreset === 'single_pillar_loss' && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="text-zinc-500">单方停薪占家庭月收入比例：</span>
+                      {['30', '50', '70'].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => setCbLostSharePct(pct)}
+                          className={`btn-press rounded-lg px-2.5 py-1 font-bold tabular-nums ${
+                            cbLostSharePct === pct
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200'
+                          }`}
+                        >
+                          {`失去 ${pct}% 收入`}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Auto-Solved Earliest Safe Resignation Window Banner */}
                 {resignationReport && (
                   <div

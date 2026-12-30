@@ -225,6 +225,7 @@ interface LedgerManageViewProps {
   onDeleteEntry: (entry: Entry) => void;
   onMergeCashIncome?: (entryId: string, amount: string) => void;
   onRestoreAllInactive?: (entryIds: string[]) => void;
+  onOpenLoanTruthMirror?: () => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -249,6 +250,7 @@ export function LedgerManageView({
   onDeleteEntry,
   onMergeCashIncome,
   onRestoreAllInactive,
+  onOpenLoanTruthMirror,
   onNotify,
 }: LedgerManageViewProps) {
   const [kindFilter, setKindFilter] = useState<'all' | Exclude<EntryKind, 'reserve'>>('all');
@@ -546,6 +548,7 @@ export function LedgerManageView({
           summary: runData.run.summary,
         }}
         disabled={disabled}
+        onOpenLoanTruthMirror={onOpenLoanTruthMirror}
         onMergeCashIncome={(entryId, amt) => {
           if (onMergeCashIncome) {
             onMergeCashIncome(entryId, amt);

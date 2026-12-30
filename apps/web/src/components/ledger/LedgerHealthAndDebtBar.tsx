@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Flame,
+  Scale,
   ShieldCheck,
   Sparkles,
   Wrench,
@@ -33,6 +34,7 @@ interface LedgerHealthAndDebtBarProps {
   onApplyDebtPayoff?: (entryId: string, targetMonthKey: string) => void;
   onOpenBaseline?: () => void;
   onSelectEntry?: (entryId: string) => void;
+  onOpenLoanTruthMirror?: () => void;
 }
 
 export function LedgerHealthAndDebtBar({
@@ -48,6 +50,7 @@ export function LedgerHealthAndDebtBar({
   onApplyDebtPayoff,
   onOpenBaseline,
   onSelectEntry,
+  onOpenLoanTruthMirror,
 }: LedgerHealthAndDebtBarProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -218,11 +221,23 @@ export function LedgerHealthAndDebtBar({
                       : ''
                   }
                 >
-                  <div className="flex items-center justify-between bg-zinc-50/70 px-4 py-1.5 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-900/50 dark:text-zinc-400">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-zinc-50/70 px-4 py-1.5 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-900/50 dark:text-zinc-400">
                     <span>债务清偿优先级路线图</span>
-                    <span className="font-normal tabular-nums">
-                      {`月供合计 ${fmtMoney(debtRoadmap.totalMonthlyDebtPayment)}`}
-                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-normal tabular-nums">
+                        {`月供合计 ${fmtMoney(debtRoadmap.totalMonthlyDebtPayment)}`}
+                      </span>
+                      {onOpenLoanTruthMirror && (
+                        <button
+                          type="button"
+                          onClick={onOpenLoanTruthMirror}
+                          className="btn-press inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+                        >
+                          <Scale className="h-3 w-3" />
+                          <span>利率照妖镜</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
                     {debtRoadmap.items.map((item, idx) => (

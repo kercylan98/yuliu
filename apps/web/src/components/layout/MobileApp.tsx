@@ -150,6 +150,7 @@ interface MobileAppProps {
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onOpenLegal?: (tab: LegalDocTab) => void;
   onOpenFeedback?: () => void;
+  onOpenLoanTruthMirror?: () => void;
   onCloudSyncToast?: (msg: string) => void;
   onMarkBackedUp?: () => void;
   onPreviewBundle?: (bundle: ShareableLedgerBundle) => void;
@@ -333,6 +334,7 @@ export function MobileApp({
   onOpenAuth,
   onOpenLegal,
   onOpenFeedback,
+  onOpenLoanTruthMirror,
   onCloudSyncToast,
   onMarkBackedUp,
   onPreviewBundle,
@@ -2514,6 +2516,7 @@ export function MobileApp({
                 summary: runData.run.summary,
               }}
               disabled={isReadOnly}
+              onOpenLoanTruthMirror={onOpenLoanTruthMirror}
               onMergeCashIncome={(entryId, amt) => {
                 if (onMergeCashIncome) {
                   onMergeCashIncome(entryId, amt);
@@ -2799,6 +2802,7 @@ export function MobileApp({
             onOpenAuth={onOpenAuth}
             onOpenLegal={onOpenLegal}
             onOpenFeedback={onOpenFeedback}
+            onOpenLoanTruthMirror={onOpenLoanTruthMirror}
             onCloudSyncToast={onCloudSyncToast}
             onMarkBackedUp={onMarkBackedUp}
             onPreviewBundle={onPreviewBundle}

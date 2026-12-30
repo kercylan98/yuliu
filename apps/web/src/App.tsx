@@ -144,6 +144,11 @@ const FeedbackModal = lazy(() =>
     default: m.FeedbackModal,
   })),
 );
+const LoanTruthMirrorModal = lazy(() =>
+  import('./components/modals/LoanTruthMirrorModal.js').then((m) => ({
+    default: m.LoanTruthMirrorModal,
+  })),
+);
 const AdminDashboard = lazy(() =>
   import('./components/admin/AdminDashboard.js').then((m) => ({
     default: m.AdminDashboard,
@@ -151,6 +156,18 @@ const AdminDashboard = lazy(() =>
 );
 
 type DesktopTab = 'overview' | 'ledger' | 'profile';
+
+function estimateMonthlyIncomeForMirror(entries: Entry[]): string | null {
+  const total = entries
+    .filter(
+      (e) =>
+        e.isActive &&
+        e.kind === 'income' &&
+        (e.payload as { frequency?: string }).frequency === 'monthly',
+    )
+    .reduce((sum, e) => sum.plus(D((e.payload as { amount?: string }).amount ?? '0')), D(0));
+  return total.gt(0) ? total.toFixed(0) : null;
+}
 
 function ViewFallback() {
   return (
@@ -213,6 +230,7 @@ function YuliuWorkspaceApp() {
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [showLoanTruthMirror, setShowLoanTruthMirror] = useState(false);
 
   // Fire-and-forget anonymous PV telemetry once per page load (skips /admin automatically)
   useEffect(() => {
@@ -647,6 +665,7 @@ function YuliuWorkspaceApp() {
           }}
           onOpenFateQuiz={() => setFateQuizState({ mode: 'quiz' })}
           onOpenRetirement={() => setRetireModalState({})}
+          onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
           onOpenAuth={(m = 'login') => setAuthModalMode(m)}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
           onOpenFeedback={() => setShowFeedbackModal(true)}
@@ -708,6 +727,10 @@ function YuliuWorkspaceApp() {
               defaultContact={cloudAuth.user?.email ?? ''}
               onClose={() => setShowFeedbackModal(false)}
             />
+          )}
+
+          {showLoanTruthMirror && (
+            <LoanTruthMirrorModal onClose={() => setShowLoanTruthMirror(false)} />
           )}
 
           {fateQuizState && !fateQuizState.standalone && (
@@ -944,6 +967,7 @@ function YuliuWorkspaceApp() {
           onOpenAuth={isStrictReadOnly ? undefined : (m = 'login') => setAuthModalMode(m)}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
           onOpenFeedback={isStrictReadOnly ? undefined : () => setShowFeedbackModal(true)}
+          onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
           onCloudSyncToast={(msg) => setUndoToast(msg)}
           onMarkBackedUp={ws.markBackedUp}
           onPreviewBundle={handleEnterPreview}
@@ -1269,6 +1293,13 @@ function YuliuWorkspaceApp() {
           <FeedbackModal
             defaultContact={cloudAuth.user?.email ?? ''}
             onClose={() => setShowFeedbackModal(false)}
+          />
+        )}
+
+        {showLoanTruthMirror && (
+          <LoanTruthMirrorModal
+            defaultMonthlyIncome={estimateMonthlyIncomeForMirror(entries)}
+            onClose={() => setShowLoanTruthMirror(false)}
           />
         )}
 
@@ -1700,6 +1731,7 @@ function YuliuWorkspaceApp() {
                     onDeleteEntry={(e) => ws.deleteEntry(e.id)}
                     onMergeCashIncome={handleMergeCashIncome}
                     onRestoreAllInactive={handleRestoreAllInactive}
+                    onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
                     onNotify={(msg) => setUndoToast(msg)}
                   />
                 )}
@@ -1717,6 +1749,7 @@ function YuliuWorkspaceApp() {
                     onOpenAuth={(m = 'login') => setAuthModalMode(m)}
                     onOpenLegal={(tab) => setLegalModalTab(tab)}
                     onOpenFeedback={() => setShowFeedbackModal(true)}
+                    onOpenLoanTruthMirror={() => setShowLoanTruthMirror(true)}
                     onCloudSyncToast={(msg) => setUndoToast(msg)}
                     onMarkBackedUp={ws.markBackedUp}
                     onPreviewBundle={handleEnterPreview}
@@ -2067,6 +2100,13 @@ function YuliuWorkspaceApp() {
           <FeedbackModal
             defaultContact={cloudAuth.user?.email ?? ''}
             onClose={() => setShowFeedbackModal(false)}
+          />
+        )}
+
+        {showLoanTruthMirror && (
+          <LoanTruthMirrorModal
+            defaultMonthlyIncome={estimateMonthlyIncomeForMirror(entries)}
+            onClose={() => setShowLoanTruthMirror(false)}
           />
         )}
 
