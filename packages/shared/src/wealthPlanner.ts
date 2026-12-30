@@ -16,6 +16,7 @@ import type {
   InvestmentPayload,
   Ledger,
   PrePeriod,
+  RecurringPayload,
   WealthGoalTarget,
 } from './types.js';
 
@@ -348,6 +349,61 @@ export interface StagedDcaPhaseSummary {
   label: string;
 }
 
+export interface WealthGoalCeilingBreakdown {
+  horizonMonthsToTarget: number;
+  totalOwnInflow: string;
+  totalDebtRepayment: string;
+  totalCoreLiving: string;
+  totalSpecialOutflows: string;
+  purePrincipalCeiling: string;
+  postDebtSavingsRatePct: number;
+}
+
+export interface WealthGoalBottleneckDiagnosis {
+  kind: 'on_track' | 'income_ceiling' | 'idle_cash' | 'spending_heavy' | 'mixed';
+  /** Short badge label, e.g. '收入天花板' */
+  badge: string;
+  /** Concise 1-sentence strategic CFO verdict */
+  summary: string;
+}
+
+export interface WealthGoalComboRecipes {
+  /** Combo 1: One-step job-hop / promotion salary jump + balanced 6% DCA (85% surplus) */
+  jobHopCombo: {
+    primarySalaryEntryId: string;
+    primarySalaryName: string;
+    currentMonthlySalary: string;
+    requiredMonthlySalary: string;
+    raisePct: number;
+    shiftStartMonthKey: string;
+    shiftFromMonth: number;
+    surplusPct: number;
+    returnRatePct: string;
+    resultingNetWorth: string;
+    achievable: boolean;
+  } | null;
+  /** Combo 2: Sustained annual % raise (or side income) + steady compounding */
+  annualRaiseCombo: {
+    primarySalaryEntryId: string;
+    primarySalaryName: string;
+    requiredAnnualRaisePct: string;
+    extraMonthlySideIncome: string;
+    shiftStartMonthKey: string;
+    shiftFromMonth: number;
+    surplusPct: number;
+    returnRatePct: string;
+    resultingNetWorth: string;
+    achievable: boolean;
+  } | null;
+  /** Combo 3: Keep current income & pace, trade a little time instead of over-stretching */
+  timeHorizonCombo: {
+    naturalReachPeriodIndex: number;
+    naturalReachMonthKey: string;
+    naturalReachAge: number | null;
+    delayMonths: number;
+  } | null;
+}
+
 export interface WealthGoalPacingReport {
   resolved: ResolvedWealthGoalPoint;
   /** Baseline projected net worth / cash / investments at target month */
@@ -357,6 +413,12 @@ export interface WealthGoalPacingReport {
   /** Positive means shortfall to target; <= 0 means already on track or ahead */
   gapAmount: string;
   onTrack: boolean;
+  /** Exact math-ceiling cashflow breakdown up to target month */
+  ceilingBreakdown: WealthGoalCeilingBreakdown;
+  /** Strategic CFO bottleneck diagnosis */
+  bottleneck: WealthGoalBottleneckDiagnosis;
+  /** Verified multi-lever actionable combo paths that actually reach the goal */
+  comboRecipes: WealthGoalComboRecipes;
   /** Earliest period where baseline trajectory naturally reaches targetNetWorth (scanning up to +15y) */
   naturalReachPeriodIndex: number | null;
   naturalReachMonthKey: string | null;
@@ -804,15 +866,22 @@ export function solveWealthGoalPacing(
     : Decimal.max(new Decimal(0), gap.div(fvFactor).div(50).ceil().mul(50));
 
   // Estimate equivalent annual raise % on active monthly salary
-  const monthlySalary = entries
+  const activeMonthlySalaryEntries = entries
     .filter(
       (e) =>
         e.isActive &&
         e.kind === 'income' &&
         (!e.groupId || !disabledGroups.has(e.groupId)) &&
-        (e.payload as IncomePayload).frequency === 'monthly',
+        (e.payload as IncomePayload).frequency === 'monthly' &&
+        D((e.payload as IncomePayload).amount ?? '0').gt(0),
     )
-    .reduce((sum, e) => sum.plus(D((e.payload as IncomePayload).amount ?? '0')), new Decimal(0));
+    .sort((a, b) => D((b.payload as IncomePayload).amount ?? '0').minus(D((a.payload as IncomePayload).amount ?? '0')).toNumber());
+
+  const primarySalaryEntry = activeMonthlySalaryEntries[0] ?? null;
+  const monthlySalary = activeMonthlySalaryEntries.reduce(
+    (sum, e) => sum.plus(D((e.payload as IncomePayload).amount ?? '0')),
+    new Decimal(0),
+  );
 
   let reqAnnualRaisePct: string | null = null;
   if (!onTrack && monthlySalary.gt(0)) {
@@ -825,6 +894,297 @@ export function solveWealthGoalPacing(
     }
   }
 
+  // --- Exact Math-Ceiling Breakdown across [0 .. targetPeriodIndex] (using pureNoInvCalc so DCA isn't counted as spending!) ---
+  const entryById = new Map(entries.map((e) => [e.id, e]));
+  let sumOwnInflow = new Decimal(0);
+  let sumFinInflow = new Decimal(0);
+  let sumDebtOutflow = new Decimal(0);
+  let sumCoreLiving = new Decimal(0);
+  let sumNonInvOutflow = new Decimal(0);
+
+  for (const ev of pureNoInvCalc.events) {
+    if (ev.periodIndex > resolved.targetPeriodIndex) continue;
+    const amt = D(ev.amount);
+    if (ev.flowType === 'own_inflow') {
+      sumOwnInflow = sumOwnInflow.plus(amt);
+      continue;
+    }
+    if (ev.flowType === 'financing_inflow') {
+      sumFinInflow = sumFinInflow.plus(amt);
+      continue;
+    }
+    if (ev.tags.includes('investment') || ev.tags.includes('dca')) continue;
+    sumNonInvOutflow = sumNonInvOutflow.plus(amt);
+
+    const isDebtEv =
+      ev.flowType === 'repayment' ||
+      ev.tags.includes('installment') ||
+      ev.tags.includes('loan_payment') ||
+      ev.tags.includes('loan_settlement');
+    if (isDebtEv) {
+      sumDebtOutflow = sumDebtOutflow.plus(amt);
+      continue;
+    }
+    const src = ev.entryId ? entryById.get(ev.entryId) : null;
+    const isCoreLivingEv =
+      ev.tags.includes('pre_period') ||
+      ev.tags.includes('daily_overspend') ||
+      Boolean(
+        src &&
+          src.kind === 'recurring' &&
+          ((src.payload as RecurringPayload).frequency ?? 'monthly') === 'monthly' &&
+          ['rent', 'living', 'commute'].includes((src.payload as RecurringPayload).subKind),
+      );
+    if (isCoreLivingEv) {
+      sumCoreLiving = sumCoreLiving.plus(amt);
+    }
+  }
+
+  const pureTargetMv =
+    pureNoInvCalc.monthlyViews[resolved.targetPeriodIndex] ??
+    pureNoInvCalc.monthlyViews[pureNoInvCalc.monthlyViews.length - 1];
+  const pureTargetEndDebt = D(pureTargetMv?.endingFinancingDebt ?? '0');
+  const netDebtRepayment = Decimal.max(
+    new Decimal(0),
+    sumDebtOutflow.minus(sumFinInflow).plus(pureTargetEndDebt),
+  );
+  const totalSpecialOutflows = Decimal.max(
+    new Decimal(0),
+    sumNonInvOutflow.minus(sumDebtOutflow).minus(sumCoreLiving),
+  );
+  const purePrincipalCeiling = D(pureTargetMv?.endingNetWorth ?? pureTargetMv?.closingBalance ?? '0');
+
+  // Measure post-debt steady savings rate (using post-debt months or second half of horizon)
+  const steadyStart =
+    debtFreeMs && debtFreeMs.periodIndex < resolved.targetPeriodIndex
+      ? debtFreeMs.periodIndex + 1
+      : Math.max(1, Math.floor(resolved.targetPeriodIndex / 2));
+  let steadyIn = new Decimal(0);
+  let steadyNet = new Decimal(0);
+  for (let m = steadyStart; m <= resolved.targetPeriodIndex; m++) {
+    const mv = pureNoInvCalc.monthlyViews[m];
+    if (!mv) continue;
+    steadyIn = steadyIn.plus(D(mv.ownInflowTotal));
+    steadyNet = steadyNet.plus(D(mv.ownNetCashflow));
+  }
+  const postDebtSavingsRatePct = steadyIn.gt(0)
+    ? Math.max(0, Math.min(99, Math.round(steadyNet.div(steadyIn).mul(100).toNumber())))
+    : 0;
+
+  const ceilingBreakdown: WealthGoalCeilingBreakdown = {
+    horizonMonthsToTarget: resolved.targetPeriodIndex,
+    totalOwnInflow: toMoney2(sumOwnInflow),
+    totalDebtRepayment: toMoney2(netDebtRepayment),
+    totalCoreLiving: toMoney2(sumCoreLiving),
+    totalSpecialOutflows: toMoney2(totalSpecialOutflows),
+    purePrincipalCeiling: toMoney2(purePrincipalCeiling),
+    postDebtSavingsRatePct,
+  };
+
+  // --- Strategic CFO Bottleneck Diagnosis ---
+  const singleLeverSolves = recSurplusRes.nw.gte(targetVal) || bestStaged.nw.gte(targetVal);
+  let bottleneck: WealthGoalBottleneckDiagnosis;
+  if (onTrack) {
+    bottleneck = {
+      kind: 'on_track',
+      badge: '节奏已达标',
+      summary: `当前收支与投资节奏已足够达标（稳态储蓄率约 ${postDebtSavingsRatePct}%），保持纪律并守住应急底线即可`,
+    };
+  } else if (singleLeverSolves) {
+    bottleneck = {
+      kind: 'idle_cash',
+      badge: '资金利用率可提升',
+      summary: `你的收入底子足够达标，只需提高清债后的结余定投比例（或启用阶梯定投）即可在不断流前提下冲线`,
+    };
+  } else if (postDebtSavingsRatePct >= 50) {
+    bottleneck = {
+      kind: 'income_ceiling',
+      badge: '收入天花板',
+      summary: `你的节流已接近极限（清债后储蓄率约 ${postDebtSavingsRatePct}%），单靠省钱或定投比例已触顶——破局主力杠杆是提升收入（跳槽/涨薪/副业），或放宽达成岁数`,
+    };
+  } else if (postDebtSavingsRatePct < 35) {
+    bottleneck = {
+      kind: 'spending_heavy',
+      badge: '开支占比偏高',
+      summary: `当前稳态储蓄率约 ${postDebtSavingsRatePct}%，建议同步优化非刚性开支、提高定投比例并结合涨薪加速冲线`,
+    };
+  } else {
+    bottleneck = {
+      kind: 'mixed',
+      badge: '收入与定投双杠杆',
+      summary: `单靠调定投比例尚有缺口（稳态储蓄率 ${postDebtSavingsRatePct}%），建议结合下方「涨薪 + 均衡定投」组合方案同步推进`,
+    };
+  }
+
+  // --- Verified Multi-Lever Executable Combo Recipes (tested via real calculateCashflow!) ---
+  const comboShiftPeriod = safeStartPeriod;
+  const comboShiftMonthKey = safeStartMonthKey;
+
+  const applyComboEntries = (
+    salaryStage: AmountStage,
+    surplusPct: number,
+    aprStr: string,
+  ): Entry[] => {
+    const withInv = cloneWithInvestment(
+      (p) => ({
+        ...p,
+        contributionMode: 'surplus_pct',
+        surplusPct: String(surplusPct),
+        contributionStages: undefined,
+        startMonth: p.startMonth ?? comboShiftMonthKey,
+        pauseWhenBelowReserve: true,
+      }),
+      aprStr,
+    );
+    if (!primarySalaryEntry) return withInv;
+    return withInv.map((e) => {
+      if (e.id !== primarySalaryEntry.id) return e;
+      const ip = e.payload as IncomePayload;
+      const existing = normalizeAmountStages(ip.amountStages, ip.growthStages).filter(
+        (st) => st.fromMonth < comboShiftPeriod,
+      );
+      return {
+        ...e,
+        payload: {
+          ...ip,
+          amountStages: [...existing, salaryStage],
+          growthStages: undefined,
+        },
+      };
+    });
+  };
+
+  // Combo 1: Job-hop / Promotion step raise + 85% surplus at 6.0% balanced APR
+  let jobHopCombo: WealthGoalComboRecipes['jobHopCombo'] = null;
+  if (!onTrack && primarySalaryEntry) {
+    const curSal = D((primarySalaryEntry.payload as IncomePayload).amount ?? '0');
+    const comboSurplus = Math.max(85, currentSurplusPct ?? 85);
+    const comboApr = Math.max(6, currentReturnRate.toNumber()).toFixed(1);
+    const evalSalaryStep = (salAmt: number) =>
+      evalTarget(
+        applyComboEntries(
+          {
+            id: 'combo_sal_step',
+            fromMonth: comboShiftPeriod,
+            toMonth: null,
+            mode: 'fixed',
+            amount: salAmt.toFixed(0),
+            label: '目标调薪计划',
+          },
+          comboSurplus,
+          comboApr,
+        ),
+      );
+    const loStart = Math.ceil(curSal.toNumber() / 500) * 500;
+    const hiCap = Math.max(loStart + 5000, Math.ceil(curSal.mul(3).toNumber() / 500) * 500);
+    const atCap = evalSalaryStep(hiCap);
+    let solvedSal = hiCap;
+    let solvedRes = atCap;
+    if (atCap.nw.gte(targetVal)) {
+      let lo = loStart;
+      let hi = hiCap;
+      for (let it = 0; it < 7; it++) {
+        const mid = Math.ceil((lo + hi) / 2 / 500) * 500;
+        const r = evalSalaryStep(mid);
+        if (r.nw.gte(targetVal)) {
+          solvedSal = mid;
+          solvedRes = r;
+          hi = mid;
+        } else {
+          lo = mid + 500;
+        }
+        if (lo >= hi) break;
+      }
+      // Final clean verify at solvedSal
+      solvedRes = evalSalaryStep(solvedSal);
+    }
+    const raisePct = curSal.gt(0)
+      ? Math.max(0, Math.round(((solvedSal - curSal.toNumber()) / curSal.toNumber()) * 100))
+      : 0;
+    jobHopCombo = {
+      primarySalaryEntryId: primarySalaryEntry.id,
+      primarySalaryName: primarySalaryEntry.name,
+      currentMonthlySalary: toMoney2(curSal),
+      requiredMonthlySalary: toMoney2(D(solvedSal)),
+      raisePct,
+      shiftStartMonthKey: comboShiftMonthKey,
+      shiftFromMonth: comboShiftPeriod,
+      surplusPct: comboSurplus,
+      returnRatePct: comboApr,
+      resultingNetWorth: toMoney2(solvedRes.nw),
+      achievable: solvedRes.nw.gte(targetVal),
+    };
+  }
+
+  // Combo 2: Sustained annual % raise + steady current return rate (or >=4%) + 85% surplus
+  let annualRaiseCombo: WealthGoalComboRecipes['annualRaiseCombo'] = null;
+  if (!onTrack && primarySalaryEntry) {
+    const comboSurplus = Math.max(85, currentSurplusPct ?? 85);
+    const steadyApr = currentReturnRate.toDecimalPlaces(1).toFixed(1);
+    const evalAnnualRate = (pct: number) =>
+      evalTarget(
+        applyComboEntries(
+          {
+            id: 'combo_sal_rate',
+            fromMonth: comboShiftPeriod,
+            toMonth: null,
+            mode: 'rate',
+            rate: pct.toFixed(1),
+            period: 'annual',
+            label: '年度涨薪计划',
+          },
+          comboSurplus,
+          steadyApr,
+        ),
+      );
+    const atMaxRate = evalAnnualRate(25);
+    let solvedRate = 25;
+    let solvedRes = atMaxRate;
+    if (atMaxRate.nw.gte(targetVal)) {
+      let lo = 1;
+      let hi = 25;
+      for (let it = 0; it < 7; it++) {
+        const mid = Math.round(((lo + hi) / 2) * 2) / 2; // 0.5% steps
+        const r = evalAnnualRate(mid);
+        if (r.nw.gte(targetVal)) {
+          solvedRate = mid;
+          solvedRes = r;
+          hi = mid;
+        } else {
+          lo = mid + 0.5;
+        }
+        if (lo >= hi) break;
+      }
+      solvedRes = evalAnnualRate(solvedRate);
+    }
+    annualRaiseCombo = {
+      primarySalaryEntryId: primarySalaryEntry.id,
+      primarySalaryName: primarySalaryEntry.name,
+      requiredAnnualRaisePct: solvedRate.toFixed(1),
+      extraMonthlySideIncome: toMoney2(extraMonthlyNeeded),
+      shiftStartMonthKey: comboShiftMonthKey,
+      shiftFromMonth: comboShiftPeriod,
+      surplusPct: comboSurplus,
+      returnRatePct: steadyApr,
+      resultingNetWorth: toMoney2(solvedRes.nw),
+      achievable: solvedRes.nw.gte(targetVal),
+    };
+  }
+
+  // Combo 3: Trade time instead of over-stretching income
+  const timeHorizonCombo: WealthGoalComboRecipes['timeHorizonCombo'] =
+    !onTrack &&
+    naturalReachPeriodIndex !== null &&
+    naturalReachMonthKey !== null &&
+    naturalReachPeriodIndex > resolved.targetPeriodIndex
+      ? {
+          naturalReachPeriodIndex,
+          naturalReachMonthKey,
+          naturalReachAge,
+          delayMonths: naturalReachPeriodIndex - resolved.targetPeriodIndex,
+        }
+      : null;
+
   return {
     resolved,
     projectedNetWorth: toMoney2(projectedNw),
@@ -832,6 +1192,13 @@ export function solveWealthGoalPacing(
     projectedInvestments: toMoney2(projectedInv),
     gapAmount: toMoney2(gap),
     onTrack,
+    ceilingBreakdown,
+    bottleneck,
+    comboRecipes: {
+      jobHopCombo,
+      annualRaiseCombo,
+      timeHorizonCombo,
+    },
     naturalReachPeriodIndex,
     naturalReachMonthKey,
     naturalReachAge,

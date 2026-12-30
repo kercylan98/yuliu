@@ -1124,7 +1124,11 @@ function YuliuWorkspaceApp() {
             onApplyPacing={(action) => {
               if (!isPreviewMode) {
                 ws.applyWealthGoalPacing(action);
-                setUndoToast('已应用目标投资节奏到「投资规划」');
+                setUndoToast(
+                  action.kind === 'combo_salary_step' || action.kind === 'combo_annual_raise'
+                    ? '已将调薪与定投组合写入账本（可随时撤销）'
+                    : '已应用目标投资节奏到「投资规划」',
+                );
               }
             }}
             onExtendHorizon={(months) => {
@@ -1887,7 +1891,11 @@ function YuliuWorkspaceApp() {
             onApplyPacing={(action) => {
               if (!isPreviewMode) {
                 ws.applyWealthGoalPacing(action);
-                setUndoToast('已应用目标投资节奏到「投资规划」');
+                setUndoToast(
+                  action.kind === 'combo_salary_step' || action.kind === 'combo_annual_raise'
+                    ? '已将调薪与定投组合写入账本（可随时撤销）'
+                    : '已应用目标投资节奏到「投资规划」',
+                );
               }
             }}
             onExtendHorizon={(months) => {

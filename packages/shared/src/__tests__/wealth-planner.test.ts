@@ -96,5 +96,26 @@ describe('Wealth Planner (Safe Resignation Window, Permanent Salary Shifts & Tar
     expect(report.surplusLever.recommendedSurplusPct).toBeGreaterThan(0);
     expect(report.surplusLever.recommendedSurplusPct).toBeLessThanOrEqual(100);
     expect(D(report.savingsBoostLever.extraMonthlyNeeded).gte(0)).toBe(true);
+
+    // Math ceiling breakdown & CFO bottleneck diagnosis & verified combo recipes
+    expect(D(report.ceilingBreakdown.totalOwnInflow).gt(0)).toBe(true);
+    expect(D(report.ceilingBreakdown.totalCoreLiving).gt(0)).toBe(true);
+    expect(report.ceilingBreakdown.postDebtSavingsRatePct).toBeGreaterThan(0);
+    expect(['on_track', 'income_ceiling', 'idle_cash', 'spending_heavy', 'mixed']).toContain(
+      report.bottleneck.kind,
+    );
+
+    // Aggressive 700k at 35yo triggers income_ceiling or combo recipes that actually reach >= 700k!
+    const aggressive = solveWealthGoalPacing(cleanLedger, seed.prePeriod, seed.entries, {
+      targetNetWorth: '900000',
+      targetAge: 35,
+    });
+    expect(aggressive.onTrack).toBe(false);
+    expect(aggressive.comboRecipes.jobHopCombo).not.toBeNull();
+    expect(aggressive.comboRecipes.jobHopCombo!.achievable).toBe(true);
+    expect(D(aggressive.comboRecipes.jobHopCombo!.resultingNetWorth).gte(900000)).toBe(true);
+    expect(aggressive.comboRecipes.annualRaiseCombo).not.toBeNull();
+    expect(aggressive.comboRecipes.annualRaiseCombo!.achievable).toBe(true);
+    expect(D(aggressive.comboRecipes.annualRaiseCombo!.resultingNetWorth).gte(900000)).toBe(true);
   });
 });

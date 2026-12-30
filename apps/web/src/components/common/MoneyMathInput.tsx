@@ -157,7 +157,7 @@ function MobileCalculatorSheet({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const { currencySymbol } = usePreferences();
+  const { currencySymbol, tr } = usePreferences();
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
@@ -228,12 +228,12 @@ function MobileCalculatorSheet({
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-500" />
-              <span className="truncate">{fieldLabel}</span>
+              <span className="truncate">{tr(fieldLabel)}</span>
             </span>
             <button
               type="button"
               onClick={onCancel}
-              aria-label="关闭"
+              aria-label={tr('关闭')}
               className="btn-icon rounded-lg p-1 text-zinc-400 hover:bg-zinc-200/60 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
             >
               <X className="h-4 w-4" />
@@ -332,7 +332,7 @@ function MobileCalculatorSheet({
           <button
             type="button"
             onClick={backspace}
-            aria-label="退格"
+            aria-label={tr('退格')}
             className={`${keyBtnBase} bg-zinc-100 text-zinc-700 active:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:active:bg-zinc-700`}
           >
             <Delete className="h-5 w-5" />
@@ -351,7 +351,7 @@ function MobileCalculatorSheet({
             onClick={() => onChangeExpr('')}
             className="btn-press flex h-11 items-center justify-center rounded-xl bg-zinc-100 text-xs font-semibold text-zinc-600 active:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
           >
-            清空
+            {tr('清空')}
           </button>
           {hasMath ? (
             <button
@@ -375,7 +375,7 @@ function MobileCalculatorSheet({
             onClick={onConfirm}
             className="btn-press col-span-2 flex h-11 items-center justify-center rounded-xl bg-teal-600 text-sm font-bold text-white shadow-xs active:bg-teal-700"
           >
-            {hasMath ? '= 确认填入' : '完成'}
+            {tr(hasMath ? '= 确认填入' : '完成')}
           </button>
         </div>
       </div>

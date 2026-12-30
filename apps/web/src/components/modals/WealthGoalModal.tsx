@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
+  Briefcase,
   CheckCircle2,
+  Clock,
   Compass,
   Percent,
+  Rocket,
   Sparkles,
   Target,
   Trash2,
@@ -46,6 +49,28 @@ export type WealthGoalPacingApplyAction =
   | {
       kind: 'return_rate';
       targetEntryId: string | null;
+      returnRatePct: string;
+      startMonthKey: string;
+      goal: WealthGoalTarget;
+    }
+  | {
+      kind: 'combo_salary_step';
+      targetEntryId: string | null;
+      salaryEntryId: string;
+      salaryFromMonth: number;
+      requiredMonthlySalary: string;
+      surplusPct: number;
+      returnRatePct: string;
+      startMonthKey: string;
+      goal: WealthGoalTarget;
+    }
+  | {
+      kind: 'combo_annual_raise';
+      targetEntryId: string | null;
+      salaryEntryId: string;
+      salaryFromMonth: number;
+      annualRaisePct: string;
+      surplusPct: number;
       returnRatePct: string;
       startMonthKey: string;
       goal: WealthGoalTarget;
@@ -333,9 +358,243 @@ export function WealthGoalModal({
                 </div>
               </div>
             </div>
+
+            {/* Strategic CFO Bottleneck Diagnosis */}
+            <div className="mt-3 rounded-lg bg-white/85 px-3 py-2 text-[11px] dark:bg-zinc-950/60">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    report.bottleneck.kind === 'on_track'
+                      ? 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300'
+                      : report.bottleneck.kind === 'income_ceiling'
+                        ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
+                        : 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300'
+                  }`}
+                >
+                  {`核心瓶颈：${report.bottleneck.badge}`}
+                </span>
+                <span className="leading-relaxed text-zinc-700 dark:text-zinc-200">
+                  {report.bottleneck.summary}
+                </span>
+              </div>
+
+              {/* Exact Math-Ceiling Breakdown Equation */}
+              <div className="mt-2 border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
+                <div className="mb-1.5 flex items-center justify-between text-[10px] text-zinc-400">
+                  <span>{`未来 ${report.ceilingBreakdown.horizonMonthsToTarget} 个月本金天花板透视（不计涨薪与收益）`}</span>
+                  <span>{`清债后储蓄率 ~${report.ceilingBreakdown.postDebtSavingsRatePct}%`}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px] sm:grid-cols-5">
+                  <div className="rounded-md bg-zinc-50 px-2 py-1 dark:bg-zinc-900/70">
+                    <div className="text-[9px] text-zinc-400">总到手入账</div>
+                    <div className="font-bold text-teal-700 dark:text-teal-400">
+                      {fmtCompactMoney(report.ceilingBreakdown.totalOwnInflow)}
+                    </div>
+                  </div>
+                  <div className="rounded-md bg-zinc-50 px-2 py-1 dark:bg-zinc-900/70">
+                    <div className="text-[9px] text-zinc-400">− 清完负债</div>
+                    <div className="font-semibold text-rose-600 dark:text-rose-400">
+                      {`-${fmtCompactMoney(report.ceilingBreakdown.totalDebtRepayment)}`}
+                    </div>
+                  </div>
+                  <div className="rounded-md bg-zinc-50 px-2 py-1 dark:bg-zinc-900/70">
+                    <div className="text-[9px] text-zinc-400">− 房租生活</div>
+                    <div className="font-semibold text-zinc-700 dark:text-zinc-300">
+                      {`-${fmtCompactMoney(report.ceilingBreakdown.totalCoreLiving)}`}
+                    </div>
+                  </div>
+                  <div className="rounded-md bg-zinc-50 px-2 py-1 dark:bg-zinc-900/70">
+                    <div className="text-[9px] text-zinc-400">− 礼节/特殊</div>
+                    <div className="font-semibold text-zinc-700 dark:text-zinc-300">
+                      {`-${fmtCompactMoney(report.ceilingBreakdown.totalSpecialOutflows)}`}
+                    </div>
+                  </div>
+                  <div className="col-span-2 rounded-md bg-amber-50/90 px-2 py-1 ring-1 ring-amber-200/70 sm:col-span-1 dark:bg-amber-500/15 dark:ring-amber-500/30">
+                    <div className="text-[9px] text-amber-800 dark:text-amber-300">= 纯本金上限</div>
+                    <div className="font-bold text-amber-900 dark:text-amber-200">
+                      {fmtCompactMoney(report.ceilingBreakdown.purePrincipalCeiling)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* 3. Four Debt-Aware, Cashflow-Safe Pacing Levers */}
+          {/* 2.5 Verified Multi-Lever Breakthrough Combo Paths (Prominent when single-lever DCA hits ceiling!) */}
+          {!report.onTrack &&
+            (report.comboRecipes.jobHopCombo ||
+              report.comboRecipes.annualRaiseCombo ||
+              report.comboRecipes.timeHorizonCombo) && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                    <Rocket className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>实战破局组合路径（经全账本实算可真正达标）</span>
+                  </div>
+                  <span className="text-[10px] text-zinc-400">一键写入后均支持撤销</span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {/* Combo 1: Job-hop / Promotion step raise + balanced DCA */}
+                  {report.comboRecipes.jobHopCombo && (
+                    <div className="flex flex-col justify-between rounded-xl border border-teal-200/85 bg-teal-50/45 p-3 space-y-2.5 dark:border-teal-500/30 dark:bg-teal-500/10">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-900 dark:text-teal-200">
+                            <Briefcase className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                            <span>组合 1 · 跳槽/晋升 + 均衡定投</span>
+                          </span>
+                        </div>
+                        <div className="rounded-lg bg-white/85 px-2.5 py-2 text-[11px] tabular-nums space-y-1 dark:bg-zinc-950/60">
+                          <div className="font-bold text-zinc-900 dark:text-zinc-100">
+                            {`${report.comboRecipes.jobHopCombo.shiftStartMonthKey} 起月薪 → ${fmtMoney(report.comboRecipes.jobHopCombo.requiredMonthlySalary)}`}
+                          </div>
+                          <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                            {`涨薪 +${report.comboRecipes.jobHopCombo.raisePct}% · 结余 ${report.comboRecipes.jobHopCombo.surplusPct}% 投 ${report.comboRecipes.jobHopCombo.returnRatePct}% 均衡`}
+                          </div>
+                          <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+                            {`届时预计 ${fmtCompactMoney(report.comboRecipes.jobHopCombo.resultingNetWorth)}${
+                              report.comboRecipes.jobHopCombo.achievable ? ' · 可达标' : ''
+                            }`}
+                          </div>
+                        </div>
+                      </div>
+                      {!readOnly && onApplyPacing && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const c = report.comboRecipes.jobHopCombo!;
+                            onApplyPacing({
+                              kind: 'combo_salary_step',
+                              targetEntryId: report.primaryInvestmentEntryId,
+                              salaryEntryId: c.primarySalaryEntryId,
+                              salaryFromMonth: c.shiftFromMonth,
+                              requiredMonthlySalary: c.requiredMonthlySalary,
+                              surplusPct: c.surplusPct,
+                              returnRatePct: c.returnRatePct,
+                              startMonthKey: c.shiftStartMonthKey,
+                              goal: activeGoal,
+                            });
+                            requestClose();
+                          }}
+                          className="btn-press w-full rounded-lg bg-teal-600 py-1.5 text-[11px] font-semibold text-white hover:bg-teal-700"
+                        >
+                          一键写入试算
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Combo 2: Sustained annual raise + steady DCA */}
+                  {report.comboRecipes.annualRaiseCombo && (
+                    <div className="flex flex-col justify-between rounded-xl border border-sky-200/85 bg-sky-50/45 p-3 space-y-2.5 dark:border-sky-500/30 dark:bg-sky-500/10">
+                      <div className="space-y-1.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-900 dark:text-sky-200">
+                          <TrendingUp className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                          <span>组合 2 · 年度涨薪 + 稳健复利</span>
+                        </span>
+                        <div className="rounded-lg bg-white/85 px-2.5 py-2 text-[11px] tabular-nums space-y-1 dark:bg-zinc-950/60">
+                          <div className="font-bold text-zinc-900 dark:text-zinc-100">
+                            {`${report.comboRecipes.annualRaiseCombo.shiftStartMonthKey} 起每年涨薪 +${report.comboRecipes.annualRaiseCombo.requiredAnnualRaisePct}%`}
+                          </div>
+                          <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                            {`或副业 +${fmtMoney(report.comboRecipes.annualRaiseCombo.extraMonthlySideIncome)}/月 · 维持 ${report.comboRecipes.annualRaiseCombo.returnRatePct}% 稳健`}
+                          </div>
+                          <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                            {`届时预计 ${fmtCompactMoney(report.comboRecipes.annualRaiseCombo.resultingNetWorth)}${
+                              report.comboRecipes.annualRaiseCombo.achievable ? ' · 可达标' : ''
+                            }`}
+                          </div>
+                        </div>
+                      </div>
+                      {!readOnly && onApplyPacing && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const c = report.comboRecipes.annualRaiseCombo!;
+                            onApplyPacing({
+                              kind: 'combo_annual_raise',
+                              targetEntryId: report.primaryInvestmentEntryId,
+                              salaryEntryId: c.primarySalaryEntryId,
+                              salaryFromMonth: c.shiftFromMonth,
+                              annualRaisePct: c.requiredAnnualRaisePct,
+                              surplusPct: c.surplusPct,
+                              returnRatePct: c.returnRatePct,
+                              startMonthKey: c.shiftStartMonthKey,
+                              goal: activeGoal,
+                            });
+                            requestClose();
+                          }}
+                          className="btn-press w-full rounded-lg bg-sky-600 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700"
+                        >
+                          一键写入年度涨薪
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Combo 3: Trade a little time instead of over-stretching */}
+                  {report.comboRecipes.timeHorizonCombo && (() => {
+                    const tc = report.comboRecipes.timeHorizonCombo!;
+                    const yrs = Math.floor(tc.delayMonths / 12);
+                    const mos = tc.delayMonths % 12;
+                    const delayText =
+                      yrs > 0 && mos > 0
+                        ? `${yrs}年${mos}个月`
+                        : yrs > 0
+                          ? `${yrs}年`
+                          : `${mos}个月`;
+                    return (
+                      <div className="flex flex-col justify-between rounded-xl border border-amber-200/85 bg-amber-50/45 p-3 space-y-2.5 dark:border-amber-500/30 dark:bg-amber-500/10">
+                        <div className="space-y-1.5">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                            <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                            <span>组合 3 · 不强卷，用时间换空间</span>
+                          </span>
+                          <div className="rounded-lg bg-white/85 px-2.5 py-2 text-[11px] tabular-nums space-y-1 dark:bg-zinc-950/60">
+                            <div className="font-bold text-zinc-900 dark:text-zinc-100">
+                              {tc.naturalReachAge !== null
+                                ? `${tc.naturalReachAge}岁 (${tc.naturalReachMonthKey}) 自然达标`
+                                : `${tc.naturalReachMonthKey} 自然达标`}
+                            </div>
+                            <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                              {`不涨薪维持现状 · 仅比原目标晚 ${delayText}`}
+                            </div>
+                            <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                              零压力稳步跨线
+                            </div>
+                          </div>
+                        </div>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextGoal: WealthGoalTarget = {
+                                targetNetWorth: activeGoal.targetNetWorth,
+                                targetAge: tc.naturalReachAge,
+                                targetMonth: tc.naturalReachAge !== null ? null : tc.naturalReachMonthKey,
+                              };
+                              onSaveGoal(nextGoal);
+                              requestClose();
+                            }}
+                            className="btn-press w-full rounded-lg bg-zinc-900 py-1.5 text-[11px] font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+                          >
+                            {tc.naturalReachAge !== null
+                              ? `目标改钉为 ${tc.naturalReachAge}岁`
+                              : `目标改钉为 ${tc.naturalReachMonthKey}`}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+
+          {/* 3. Four Debt-Aware, Cashflow-Safe Single-Lever Pacing Cards */}
+          <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+            单项投资与收支杠杆参考
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {/* Lever 2: Debt-Aware Staged DCA (Featured Recommended!) */}
             <div className="flex flex-col justify-between rounded-xl border border-violet-200/80 bg-violet-50/40 p-3.5 space-y-2.5 dark:border-violet-500/30 dark:bg-violet-500/8">

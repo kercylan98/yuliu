@@ -3593,6 +3593,42 @@ const EXACT_PHRASES: Record<string, Quad> = {
     '目標投資ペースを「投資計画」に反映しました',
     '목표 투자 페이스가 「투자 계획」에 적용되었습니다',
   ],
+  '已将调薪与定投组合写入账本（可随时撤销）': [
+    '已將調薪與定投組合寫入帳本（可隨時撤銷）',
+    'Applied salary + DCA combo plan (1-click Undo available)',
+    '昇給＋積立プランを反映しました（いつでも元に戻せます）',
+    '급여 인상 + 적립 조합을 원장에 적용했습니다 (실행 취소 가능)',
+  ],
+  '节奏已达标': ['節奏已達標', 'On Track', '順調に達成見込み', '순조롭게 달성 가능'],
+  '资金利用率可提升': ['資金利用率可提升', 'Idle Cash Opportunity', '余剰資金の活用余地あり', '유휴 현금 활용 여력'],
+  '收入天花板': ['收入天花板', 'Income Ceiling', '収入の上限ボトルネック', '소득 상한선 병목'],
+  '开支占比偏高': ['開支佔比偏高', 'High Spend Ratio', '支出比率が高め', '지출 비중 높음'],
+  '收入与定投双杠杆': ['收入與定投雙槓桿', 'Income + DCA Dual Lever', '収入・積立の両輪が必要', '소득·적립 동시 레버'],
+  '总到手入账': ['總到手入帳', 'Total Take-Home', '総手取り収入', '총 실수령 수입'],
+  '− 清完负债': ['− 清完負債', '− Debt Payoff', '− 債務完済', '− 부채 상환'],
+  '− 房租生活': ['− 房租生活', '− Rent & Living', '− 家賃・生活費', '− 주거·생활비'],
+  '− 礼节/特殊': ['− 禮節/特殊', '− Gifts & Special', '− 特別・交際費', '− 특별/경조사비'],
+  '= 纯本金上限': ['= 純本金上限', '= Principal Cap', '= 元本上限', '= 순 원금 상한'],
+  '实战破局组合路径（经全账本实算可真正达标）': [
+    '實戰破局組合路徑（經全帳本實算可真正達標）',
+    'Verified Breakthrough Combo Paths (Reaches Goal)',
+    '目標達成できる実践コンボ案（全帳簿検証済）',
+    '실제 달성 가능한 돌파 조합 경로 (전 원장 검증 완료)',
+  ],
+  '一键写入后均支持撤销': ['一鍵寫入後均支援撤銷', 'All 1-click actions support Undo', '反映後もワンクリックで取消可', '적용 후 언제든 실행 취소 가능'],
+  '组合 1 · 跳槽/晋升 + 均衡定投': ['組合 1 · 跳槽/晉升 + 均衡定投', 'Combo 1 · Raise / Job Hop + Balanced DCA', 'コンボ1・昇給/転職＋バランス積立', '조합 1 · 이직/승진 + 균형 적립'],
+  '组合 2 · 年度涨薪 + 稳健复利': ['組合 2 · 年度漲薪 + 穩健複利', 'Combo 2 · Annual Raise + Steady DCA', 'コンボ2・毎年昇給＋堅実複利', '조합 2 · 연간 인상 + 안정 복리'],
+  '组合 3 · 不强卷，用时间换空间': ['組合 3 · 不強捲，用時間換空間', 'Combo 3 · Keep Pace, Trade Time', 'コンボ3・無理せず時間を味方に', '조합 3 · 무리 없이 시간 활용'],
+  '一键写入试算': ['一鍵寫入試算', 'Apply & Preview', '一括反映して試算', '일괄 적용해 시뮬레이션'],
+  '一键写入年度涨薪': ['一鍵寫入年度漲薪', 'Apply Annual Raise', '年次昇給を反映', '연간 인상 적용'],
+  '零压力稳步跨线': ['零壓力穩步跨線', 'Zero-stress steady crossing', '無理なく着実に達成', '부담 없이 안정적 달성'],
+  '单项投资与收支杠杆参考': ['單項投資與收支槓桿參考', 'Single-Lever Breakdown Reference', '単一レバー別の試算参考', '단일 레버별 시산 참고'],
+  '你的收入底子足够达标，只需提高清债后的结余定投比例（或启用阶梯定投）即可在不断流前提下冲线': [
+    '你的收入底子足夠達標，只需提高清債後的結餘定投比例（或啟用階梯定投）即可在不斷流前提下衝線',
+    'Your income already supports this goal — raising post-debt surplus DCA hits the mark without running dry.',
+    '現在の収入基盤で達成可能です。完済後の余剰積立比率を上げるだけでショートなく到達できます。',
+    '현재 소득 기반으로도 충분합니다. 부채 상환 후 잉여 적립 비율을 높이면 자금 공백 없이 달성 가능합니다.',
+  ],
 };
 
 // Compact Simplified -> Traditional character pair table
@@ -4949,7 +4985,7 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
     ];
     return out[idx];
   }
-  if ((m = trimmed.match(/^(.+?)达标$/))) {
+  if (!/(?:可达标|自然达标|顺利达标)$/.test(trimmed) && (m = trimmed.match(/^(.+?)达标$/))) {
     const b = translateText(m[1], lang);
     const out: Quad = [`${b}達標`, `${b} Goal Hit`, `${b}目標達成`, `${b} 목표 달성`];
     return out[idx];
@@ -6737,6 +6773,162 @@ function translatePattern(trimmed: string, lang: Exclude<LangMode, 'zh-CN'>): st
       `当月の特別支出：${trDriver} (${amt})`,
       `당월 특별 지출: ${trDriver} (${amt})`,
     ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^核心瓶颈：(.+)$/))) {
+    const [, b] = m;
+    const tb = translateText(b.trim(), lang);
+    const out: Quad = [`核心瓶頸：${tb}`, `Bottleneck: ${tb}`, `主要ボトルネック：${tb}`, `핵심 병목: ${tb}`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^未来\s*(\d+)\s*个月本金天花板透视（不计涨薪与收益）$/))) {
+    const [, n] = m;
+    const out: Quad = [
+      `未來 ${n} 個月本金天花板透視（不計漲薪與收益）`,
+      `Next ${n}-mo principal ceiling (before raises & returns)`,
+      `今後 ${n}ヶ月の元本上限内訳（昇給・運用益除く）`,
+      `향후 ${n}개월 원금 상한 분석 (임금 상승·수익 제외)`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^清债后储蓄率\s*~(\d+)%$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `清債後儲蓄率 ~${pct}%`,
+      `Post-debt savings rate ~${pct}%`,
+      `完済後の貯蓄率 約${pct}%`,
+      `부채 상환 후 저축률 ~${pct}%`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前收支与投资节奏已足够达标（稳态储蓄率约\s*(\d+)%），保持纪律并守住应急底线即可$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `目前收支與投資節奏已足夠達標（穩態儲蓄率約 ${pct}%），保持紀律並守住應急底線即可`,
+      `Current pace already meets your goal (~${pct}% steady savings rate) — stay disciplined and guard your reserve.`,
+      `現在のペースで達成見込み（定常貯蓄率 約${pct}%）。規律と予備費を維持しましょう。`,
+      `현재 페이스로 달성 가능합니다 (안정 저축률 약 ${pct}%). 규율과 비상금만 지켜주세요.`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^你的节流已接近极限（清债后储蓄率约\s*(\d+)%），单靠省钱或定投比例已触顶——破局主力杠杆是提升收入（跳槽\/涨薪\/副业），或放宽达成岁数$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `你的節流已接近極限（清債後儲蓄率約 ${pct}%），單靠省錢或定投比例已觸頂——破局主力槓桿是提升收入（跳槽/漲薪/副業），或放寬達成歲數`,
+      `You are already saving ~${pct}% post-debt — cutting expenses or raising DCA alone hits a math ceiling. Your main lever is raising income (job hop / raise / side income) or extending the target age.`,
+      `完済後の貯蓄率が既に約${pct}%と節約は限界に近く、積立比率調整だけでは上限に達します。突破口は収入アップ（転職・昇給・副業）または目標年齢の調整です。`,
+      `부채 상환 후 저축률이 이미 약 ${pct}%로 절약은 한계에 가깝습니다. 주력 돌파구는 소득 증대(이직/연봉 인상/부업) 또는 목표 연령 조정입니다.`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^当前稳态储蓄率约\s*(\d+)%，建议同步优化非刚性开支、提高定投比例并结合涨薪加速冲线$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `目前穩態儲蓄率約 ${pct}%，建議同步優化非剛性開支、提高定投比例並結合漲薪加速衝線`,
+      `Steady savings rate is ~${pct}% — combine trimming discretionary spend, higher DCA, and raises to close the gap.`,
+      `定常貯蓄率は約${pct}%です。裁量支出の見直し・積立比率アップ・昇給の併用を推奨します。`,
+      `안정 저축률이 약 ${pct}%입니다. 선택 지출 절감, 적립 확대, 소득 증대를 병행하세요.`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^单靠调定投比例尚有缺口（稳态储蓄率\s*(\d+)%），建议结合下方「涨薪 \+ 均衡定投」组合方案同步推进$/))) {
+    const [, pct] = m;
+    const out: Quad = [
+      `單靠調定投比例尚有缺口（穩態儲蓄率 ${pct}%），建議結合下方「漲薪 + 均衡定投」組合方案同步推進`,
+      `Adjusting DCA alone leaves a gap (~${pct}% savings rate) — pair a raise with balanced DCA below to cross the line.`,
+      `積立比率調整のみでは不足（貯蓄率 約${pct}%）。下の「昇給＋バランス積立」コンボ案の併用を推奨します。`,
+      `적립 비율 조정만으로는 부족합니다 (저축률 약 ${pct}%). 아래 '임금 인상 + 균형 적립' 조합을 함께 적용해 보세요.`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*起月薪\s*→\s*(.+)$/))) {
+    const [, ym, amt] = m;
+    const out: Quad = [
+      `${ym} 起月薪 → ${amt}`,
+      `${ym}+ Salary → ${amt}/mo`,
+      `${ym}〜 月給 → ${amt}`,
+      `${ym}부터 월급 → ${amt}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^涨薪\s*\+(\d+)%\s*·\s*结余\s*(\d+)%\s*投\s*([\d.]+)%\s*均衡$/))) {
+    const [, r, p, apr] = m;
+    const out: Quad = [
+      `漲薪 +${r}% · 結餘 ${p}% 投 ${apr}% 均衡`,
+      `+${r}% raise · ${p}% surplus @ ${apr}% APR`,
+      `昇給 +${r}%・余剰 ${p}% を年${apr}%運用`,
+      `+${r}% 인상 · 잉여 ${p}% 연 ${apr}% 운용`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^届时预计\s*([^·]+?)(?:\s*·\s*可达标)?$/))) {
+    const [, nw] = m;
+    const hit = trimmed.includes('可达标');
+    const out: Quad = [
+      `屆時預計 ${nw.trim()}${hit ? ' · 可達標' : ''}`,
+      `Est. ${nw.trim()}${hit ? ' · Hits goal' : ''}`,
+      `予測 ${nw.trim()}${hit ? '・達成可' : ''}`,
+      `예상 ${nw.trim()}${hit ? ' · 달성 가능' : ''}`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*起每年涨薪\s*\+([\d.]+)%$/))) {
+    const [, ym, r] = m;
+    const out: Quad = [
+      `${ym} 起每年漲薪 +${r}%`,
+      `${ym}+ Annual raise +${r}%/yr`,
+      `${ym}〜 毎年 +${r}% 昇給`,
+      `${ym}부터 매년 +${r}% 인상`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^或副业\s*\+([^/]+)\/月\s*·\s*维持\s*([\d.]+)%\s*稳健$/))) {
+    const [, amt, apr] = m;
+    const out: Quad = [
+      `或副業 +${amt}/月 · 維持 ${apr}% 穩健`,
+      `Or +${amt}/mo side income @ ${apr}% steady`,
+      `または副業 +${amt}/月・年${apr}%堅実`,
+      `또는 부업 +${amt}/월 · 연 ${apr}% 안정`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d+)岁\s*\((\d{4}-\d{2})\)\s*自然达标$/))) {
+    const [, age, ym] = m;
+    const out: Quad = [
+      `${age}歲 (${ym}) 自然達標`,
+      `Age ${age} (${ym}) naturally`,
+      `${age}歳 (${ym}) に自然達成`,
+      `${age}세 (${ym}) 자연 달성`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^(\d{4}-\d{2})\s*自然达标$/))) {
+    const [, ym] = m;
+    const out: Quad = [`${ym} 自然達標`, `Hits naturally in ${ym}`, `${ym} に自然達成`, `${ym} 자연 달성`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^不涨薪维持现状\s*·\s*仅比原目标晚\s*(.+)$/))) {
+    const [, dur] = m;
+    const trDur = dur
+      .replace(/(\d+)年(\d+)个月/, (_, y, mo) => (lang === 'en-US' ? `${y}y ${mo}m` : lang === 'ja-JP' ? `${y}年${mo}ヶ月` : lang === 'ko-KR' ? `${y}년 ${mo}개월` : `${y}年${mo}個月`))
+      .replace(/(\d+)年$/, (_, y) => (lang === 'en-US' ? `${y}y` : lang === 'ko-KR' ? `${y}년` : `${y}年`))
+      .replace(/(\d+)个月$/, (_, mo) => (lang === 'en-US' ? `${mo}m` : lang === 'ja-JP' ? `${mo}ヶ月` : lang === 'ko-KR' ? `${mo}개월` : `${mo}個月`));
+    const out: Quad = [
+      `不漲薪維持現狀 · 僅比原目標晚 ${trDur}`,
+      `No raise needed · only ${trDur} later`,
+      `昇給なしで維持・目標より ${trDur} 後`,
+      `임금 동결 유지 · 목표보다 ${trDur} 여유`,
+    ];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^目标改钉为\s*(\d+)岁$/))) {
+    const [, age] = m;
+    const out: Quad = [`目標改釘為 ${age}歲`, `Repin Goal to Age ${age}`, `目標を ${age}歳 に変更`, `목표를 ${age}세로 변경`];
+    return out[idx];
+  }
+  if ((m = trimmed.match(/^目标改钉为\s*(\d{4}-\d{2})$/))) {
+    const [, ym] = m;
+    const out: Quad = [`目標改釘為 ${ym}`, `Repin Goal to ${ym}`, `目標を ${ym} に変更`, `목표를 ${ym}로 변경`];
     return out[idx];
   }
   if ((m = trimmed.match(/^第\s*(\d+)\s*月\s*\((\d{4}-\d{2})\s*·\s*(\d+)岁\)$/))) {

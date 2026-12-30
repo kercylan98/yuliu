@@ -4,6 +4,7 @@ import {
   applyScenarioOverrides,
   calculateEarlySettlement,
   compareScenarios,
+  normalizeAmountStages,
   runEntrySensitivityAnalysis,
   runSensitivityAnalysis,
   toExactStr,
@@ -604,19 +605,29 @@ export function useLedgerWorkspace() {
     [mutateActive],
   );
 
-  /** Atomically pins a WealthGoalTarget and applies a chosen investment pacing plan into the 投资规划 PlanGroup (1 Undo step) */
+  /** Atomically pins a WealthGoalTarget and applies a chosen investment pacing or salary+DCA combo plan (1 Undo step) */
   const applyWealthGoalPacing = useCallback(
     (action: {
-      kind: 'surplus_pct' | 'staged_dca' | 'return_rate';
+      kind: 'surplus_pct' | 'staged_dca' | 'return_rate' | 'combo_salary_step' | 'combo_annual_raise';
       targetEntryId: string | null;
       surplusPct?: number;
       stages?: import('@yuliu/shared').AmountStage[];
       startMonthKey: string;
       returnRatePct: string;
+      salaryEntryId?: string;
+      salaryFromMonth?: number;
+      requiredMonthlySalary?: string;
+      annualRaisePct?: string;
       goal: WealthGoalTarget;
     }) => {
+      const undoTitle =
+        action.kind === 'combo_salary_step'
+          ? '应用跳槽调薪与均衡定投组合'
+          : action.kind === 'combo_annual_raise'
+            ? '应用年度涨薪与定投组合'
+            : '应用目标资产投资节奏';
       mutateActive(
-        '应用目标资产投资节奏',
+        undoTitle,
         (cur) => {
           const now = new Date().toISOString();
           const existingGroups = cur.ledger.planGroups ?? [];
@@ -644,6 +655,50 @@ export function useLedgerWorkspace() {
             updatedAt: now,
           };
 
+          // Apply salary step / annual raise stage for combo recipes (keeps prior months untouched!)
+          if (
+            (action.kind === 'combo_salary_step' || action.kind === 'combo_annual_raise') &&
+            action.salaryEntryId &&
+            action.salaryFromMonth
+          ) {
+            const fromM = action.salaryFromMonth;
+            cur.entries = cur.entries.map((e) => {
+              if (e.id !== action.salaryEntryId || e.kind !== 'income') return e;
+              const ip = e.payload as import('@yuliu/shared').IncomePayload;
+              const prior = normalizeAmountStages(ip.amountStages, ip.growthStages).filter(
+                (st) => st.fromMonth < fromM,
+              );
+              const nextStage: import('@yuliu/shared').AmountStage =
+                action.kind === 'combo_salary_step'
+                  ? {
+                      id: `goal_sal_${Date.now().toString(36)}`,
+                      fromMonth: fromM,
+                      toMonth: null,
+                      mode: 'fixed',
+                      amount: action.requiredMonthlySalary ?? ip.amount ?? '0',
+                      label: '目标调薪计划',
+                    }
+                  : {
+                      id: `goal_raise_${Date.now().toString(36)}`,
+                      fromMonth: fromM,
+                      toMonth: null,
+                      mode: 'rate',
+                      rate: action.annualRaisePct ?? '5',
+                      period: 'annual',
+                      label: '年度涨薪计划',
+                    };
+              return {
+                ...e,
+                payload: {
+                  ...ip,
+                  amountStages: [...prior, nextStage],
+                  growthStages: undefined,
+                },
+                updatedAt: now,
+              };
+            });
+          }
+
           const targetEntry = action.targetEntryId
             ? cur.entries.find((e) => e.id === action.targetEntryId && e.kind === 'investment')
             : null;
@@ -667,11 +722,17 @@ export function useLedgerWorkspace() {
                   pauseWhenBelowReserve: true,
                   assetCategory: 'general',
                 };
-            if (action.kind === 'surplus_pct') {
+            if (
+              action.kind === 'surplus_pct' ||
+              action.kind === 'combo_salary_step' ||
+              action.kind === 'combo_annual_raise'
+            ) {
               return {
                 ...base,
                 contributionMode: 'surplus_pct',
-                surplusPct: String(action.surplusPct ?? 80),
+                surplusPct: String(action.surplusPct ?? 85),
+                returnRate: action.returnRatePct || base.returnRate,
+                returnStages: undefined,
                 contributionStages: undefined,
                 startMonth: base.startMonth ?? action.startMonthKey,
                 pauseWhenBelowReserve: true,
