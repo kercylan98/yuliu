@@ -234,17 +234,17 @@ export function buildLedgerAiContextSnapshot(
     emergencyReserve: reserveAmt,
     identityCheckPassed: calc.identityCheck.passed,
     metrics: {
-      globalMinAvailableBuffer: calc.summary.globalMinAvailableBuffer,
+      globalMinAvailableBuffer: toMoney2(calc.summary.globalMinAvailableBuffer),
       globalMinAvailableDate: calc.summary.globalMinDate,
       firstNegativeDate: calc.summary.firstNegativeDate,
-      finalBalance: calc.summary.finalBalance,
-      finalNetWorth: calc.summary.finalNetWorth ?? calc.summary.finalBalance,
-      finalInvestmentValue: lastMv?.endingInvestmentBalance ?? '0.00',
-      finalPensionBalance: lastMv?.endingPensionBalance ?? '0.00',
-      monthlySurvivalKillLine: killLine.killLineAmount,
-      currentMonthlyIncome: survivalFloor.currentMonthlyIncome,
-      currentSurvivalFloor: survivalFloor.currentSurvivalFloor,
-      postDebtSurvivalFloor: survivalFloor.postDebtSurvivalFloor,
+      finalBalance: toMoney2(calc.summary.finalBalance),
+      finalNetWorth: toMoney2(calc.summary.finalNetWorth ?? calc.summary.finalBalance),
+      finalInvestmentValue: toMoney2(lastMv?.endingInvestmentBalance ?? '0'),
+      finalPensionBalance: toMoney2(lastMv?.endingPensionBalance ?? '0'),
+      monthlySurvivalKillLine: toMoney2(killLine.killLineAmount),
+      currentMonthlyIncome: toMoney2(survivalFloor.currentMonthlyIncome),
+      currentSurvivalFloor: toMoney2(survivalFloor.currentSurvivalFloor),
+      postDebtSurvivalFloor: toMoney2(survivalFloor.postDebtSurvivalFloor),
       currentFloorRatioPct: survivalFloor.currentFloorRatioPct,
       postDebtFloorRatioPct: survivalFloor.postDebtFloorRatioPct,
       debtFreeMonthKey: survivalFloor.debtFreeMonthKey,
@@ -513,6 +513,7 @@ export interface ExtractedAiResponse {
   displayText: string;
   thinkingText: string | null;
   actionBundle: AiActionBundle | null;
+  hasPendingActionBlock: boolean;
   parseWarning: string | null;
 }
 
@@ -730,11 +731,15 @@ export function extractAiActionBundleFromText(rawText: string): ExtractedAiRespo
   let working = rawText ?? '';
   let thinkingText: string | null = null;
 
-  // Fold <think>...</think> tags cleanly (for DeepSeek-R1 / reasoning models)
+  // Fold <think>...</think> tags cleanly (for DeepSeek-R1 / reasoning models), including unclosed streaming tags
   const thinkMatch = working.match(/<think>([\s\S]*?)<\/think>/i);
   if (thinkMatch) {
     thinkingText = thinkMatch[1].trim();
     working = working.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  } else if (/<think>/i.test(working)) {
+    const idx = working.search(/<think>/i);
+    thinkingText = working.slice(idx + 7).trim();
+    working = working.slice(0, idx).trim();
   }
 
   // Match ```yuliu-actions ... ``` first; fallback to ```json containing "actions" or "ledgerDraft"
@@ -747,10 +752,22 @@ export function extractAiActionBundleFromText(rawText: string): ExtractedAiRespo
   }
 
   if (!fenceMatch) {
+    // Hide partial unclosed ```yuliu-actions block during live SSE streaming so user never sees raw JSON!
+    const pendingIdx = working.search(/```yuliu-actions/i);
+    if (pendingIdx >= 0) {
+      return {
+        displayText: working.slice(0, pendingIdx).trim(),
+        thinkingText,
+        actionBundle: null,
+        hasPendingActionBlock: true,
+        parseWarning: null,
+      };
+    }
     return {
       displayText: working.trim(),
       thinkingText,
       actionBundle: null,
+      hasPendingActionBlock: false,
       parseWarning: null,
     };
   }
@@ -766,7 +783,13 @@ export function extractAiActionBundleFromText(rawText: string): ExtractedAiRespo
         ? 'create_ledger'
         : 'mutate_ledger';
     if (actions.length === 0 && !parsed.ledgerDraft) {
-      return { displayText, thinkingText, actionBundle: null, parseWarning: null };
+      return {
+        displayText,
+        thinkingText,
+        actionBundle: null,
+        hasPendingActionBlock: false,
+        parseWarning: null,
+      };
     }
     return {
       displayText,
@@ -777,6 +800,7 @@ export function extractAiActionBundleFromText(rawText: string): ExtractedAiRespo
         ledgerDraft: parsed.ledgerDraft,
         actions: actions as AiAction[],
       },
+      hasPendingActionBlock: false,
       parseWarning: null,
     };
   } catch {
@@ -784,6 +808,7 @@ export function extractAiActionBundleFromText(rawText: string): ExtractedAiRespo
       displayText,
       thinkingText,
       actionBundle: null,
+      hasPendingActionBlock: false,
       parseWarning: 'AI 返回的动作块 JSON 格式不完整，请让 AI 重新生成操作方案。',
     };
   }

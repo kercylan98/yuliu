@@ -53,6 +53,7 @@ import {
 import { fmtDelta, fmtMoney } from '../../lib/format.js';
 import { todayIso } from '../../lib/localStore.js';
 import { usePreferences } from '../../lib/preferences.js';
+import { ChatMarkdown } from '../common/ChatMarkdown.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 
 interface AiCopilotModalProps {
@@ -73,76 +74,6 @@ interface UiChatMessage {
 }
 
 type CopilotTab = 'advisor' | 'builder' | 'config';
-
-function renderInlineBold(line: string) {
-  const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={idx} className="font-semibold text-zinc-950 dark:text-zinc-50">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return (
-        <code
-          key={idx}
-          className="rounded bg-zinc-200/75 px-1 py-0.5 font-mono text-[11px] text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
-}
-
-function SimpleMarkdown({ text }: { text: string }) {
-  const lines = text.split('\n');
-  return (
-    <div className="space-y-1.5 leading-relaxed">
-      {lines.map((line, i) => {
-        const trimmed = line.trim();
-        if (!trimmed) return <div key={i} className="h-1" />;
-        if (trimmed.startsWith('### ')) {
-          return (
-            <div key={i} className="pt-1 text-xs font-bold text-zinc-900 dark:text-zinc-100">
-              {renderInlineBold(trimmed.slice(4))}
-            </div>
-          );
-        }
-        if (trimmed.startsWith('## ')) {
-          return (
-            <div key={i} className="pt-1 text-[13px] font-bold text-zinc-900 dark:text-zinc-100">
-              {renderInlineBold(trimmed.slice(3))}
-            </div>
-          );
-        }
-        if (/^[-*•]\s+/.test(trimmed)) {
-          return (
-            <div key={i} className="flex items-start gap-1.5 pl-1">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-teal-500" />
-              <span className="min-w-0 flex-1">{renderInlineBold(trimmed.replace(/^[-*•]\s+/, ''))}</span>
-            </div>
-          );
-        }
-        if (/^\d+\.\s+/.test(trimmed)) {
-          const numMatch = trimmed.match(/^(\d+\.)\s+(.*)$/);
-          return (
-            <div key={i} className="flex items-start gap-1.5 pl-1">
-              <span className="shrink-0 font-semibold text-teal-600 dark:text-teal-400">
-                {numMatch?.[1]}
-              </span>
-              <span className="min-w-0 flex-1">{renderInlineBold(numMatch?.[2] ?? trimmed)}</span>
-            </div>
-          );
-        }
-        return <p key={i}>{renderInlineBold(trimmed)}</p>;
-      })}
-    </div>
-  );
-}
 
 function AiActionPreviewCard({
   bundle,
@@ -949,7 +880,7 @@ export function AiCopilotModal({
                       <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
                         <Bot className="h-3.5 w-3.5" />
                       </span>
-                      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border border-zinc-200/80 bg-zinc-50/80 px-4 py-3 text-xs text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-200">
+                      <div className="min-w-0 flex-1 overflow-hidden rounded-2xl rounded-tl-sm border border-zinc-200/80 bg-zinc-50/80 px-4 py-3 text-xs text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-200">
                         {reasoningText && (
                           <details className="mb-2 rounded-xl bg-zinc-200/55 px-3 py-1.5 text-[11px] text-zinc-500 dark:bg-zinc-800/70 dark:text-zinc-400">
                             <summary className="cursor-pointer font-medium">
@@ -967,13 +898,20 @@ export function AiCopilotModal({
                             <span>{msg.error}</span>
                           </div>
                         ) : extracted.displayText ? (
-                          <SimpleMarkdown text={extracted.displayText} />
+                          <ChatMarkdown text={extracted.displayText} />
                         ) : msg.streaming ? (
                           <span className="inline-flex items-center gap-1.5 text-zinc-400">
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             <span>正在结合账本精确数据推演思考...</span>
                           </span>
                         ) : null}
+
+                        {msg.streaming && extracted.hasPendingActionBlock && (
+                          <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-teal-200/80 bg-teal-50/70 px-3 py-2 text-[11px] font-medium text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/12 dark:text-teal-300">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>正在生成并校验可执行账本方案...</span>
+                          </div>
+                        )}
 
                         {extracted.parseWarning && !msg.streaming && (
                           <div className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">

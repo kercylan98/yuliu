@@ -115,4 +115,33 @@ describe('Local BYOK AI Ledger Bridge (Context Snapshot, Protocol Extraction & D
     expect(partialPreview.identityPassed).toBe(true);
     expect(D(partialPreview.afterMetrics.finalNetWorth).lt(D(fullPreview.afterMetrics.finalNetWorth))).toBe(true);
   });
+
+  it('4. hides unclosed streaming think/yuliu-actions blocks and rounds all snapshot money values to 2 decimals', () => {
+    const streamingReply = `<think>Analyzing cashflow runway...
+</think>
+### 一、是否安全：长期有积累，眼下缓冲不足
+
+| 观察项 | 精确结果 | 怎么理解 |
+|---|---:|---|
+| 全程最低可用缓冲 | **¥2,787.21** | 最薄弱时点余量不大 |
+
+\`\`\`yuliu-actions
+{"summary":"半截流式方案","mode":"mutate_ledger","actions":[{"type":"set_reserve"`;
+
+    const partial = extractAiActionBundleFromText(streamingReply);
+    expect(partial.hasPendingActionBlock).toBe(true);
+    expect(partial.actionBundle).toBeNull();
+    expect(partial.displayText).toContain('| 观察项 | 精确结果 | 怎么理解 |');
+    expect(partial.displayText).not.toContain('yuliu-actions');
+    expect(partial.displayText).not.toContain('半截流式方案');
+
+    // Verify all formatted snapshot metrics use crisp <=2 decimal precision
+    const built = buildLifeTemplate('cashflow_cliff', 'ai-test-prec');
+    const snap = buildLedgerAiContextSnapshot(built.ledger, built.prePeriod, built.entries);
+    const twoDecimalRe = /^-?\d+(?:\.\d{1,2})?$/;
+    expect(snap.metrics.globalMinAvailableBuffer).toMatch(twoDecimalRe);
+    expect(snap.metrics.monthlySurvivalKillLine).toMatch(twoDecimalRe);
+    expect(snap.metrics.currentSurvivalFloor).toMatch(twoDecimalRe);
+    expect(snap.metrics.finalNetWorth).toMatch(twoDecimalRe);
+  });
 });
