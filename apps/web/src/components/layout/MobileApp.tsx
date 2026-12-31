@@ -2957,21 +2957,21 @@ export function MobileApp({
           };
 
           return (
-            <div className="duo-bottom-nav safe-x mx-auto max-w-[680px] md:max-w-[1040px]">
+            <div className="duo-bottom-nav mx-auto max-w-[680px] px-2 md:max-w-[1040px]">
               <div className="relative">
-                {/* Hardware-accelerated sliding pill indicator aligned 100% symmetrically inside safe-x */}
+                {/* Hardware-accelerated sliding pill indicator: exact same top-[8px] & h-[30px] as icon slot so top/bottom/left/right icon margins are 100% symmetrical! */}
                 <div
                   aria-hidden="true"
-                  className="duo-bottom-pill pointer-events-none absolute top-[8px] left-0 h-7 transition-transform duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)]"
+                  className="duo-bottom-pill pointer-events-none absolute top-[8px] left-0 h-[30px] transition-transform duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)]"
                   style={{
                     width: `calc(100% / ${navItems.length})`,
                     transform: `translate3d(${activeIdx * 100}%, 0, 0)`,
                   }}
                 >
-                  <div className="mx-auto h-full w-12 rounded-full bg-zinc-900/9 dark:bg-zinc-100/14" />
+                  <div className="mx-auto h-full w-[52px] rounded-full bg-zinc-900/9 dark:bg-zinc-100/14" />
                 </div>
 
-                <div className={`relative grid h-[64px] ${strictReadOnly ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                <div className={`relative grid h-[62px] ${strictReadOnly ? 'grid-cols-2' : 'grid-cols-3'}`}>
                   {navItems.map((item) => {
                     const Icon = item.icon;
                     const active = tab === item.id;
@@ -2981,24 +2981,24 @@ export function MobileApp({
                         key={item.id}
                         type="button"
                         onClick={() => handleTabTap(item.id)}
-                        className={`btn-press flex flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium outline-none transition-colors duration-150 ${
+                        className={`btn-press flex flex-col items-center justify-start pt-[8px] text-[11px] leading-[14px] font-medium outline-none transition-colors duration-150 ${
                           active
                             ? 'text-zinc-900 dark:text-zinc-50'
                             : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
                         }`}
                       >
-                        <span className="relative inline-flex h-7 w-12 items-center justify-center rounded-full">
+                        <span className="relative inline-flex h-[30px] w-[52px] shrink-0 items-center justify-center rounded-full">
                           <Icon
-                            className={`h-5 w-5 transition-transform duration-200 ease-out ${
+                            className={`h-[18px] w-[18px] transition-transform duration-200 ease-out ${
                               bouncing ? 'animate-tab-bounce' : active ? 'scale-105' : 'scale-100'
                             }`}
-                            strokeWidth={active ? 2.25 : 1.8}
+                            strokeWidth={active ? 2.25 : 1.85}
                           />
                           {item.id === 'profile' && backupStatus?.overdue && (
-                            <span className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-amber-500" />
+                            <span className="absolute top-1 right-2.5 h-2 w-2 rounded-full bg-amber-500" />
                           )}
                         </span>
-                        <span className={`transition-transform duration-150 ${active ? 'font-semibold' : ''}`}>
+                        <span className={`mt-1 transition-transform duration-150 ${active ? 'font-semibold' : ''}`}>
                           {item.label}
                         </span>
                       </button>
