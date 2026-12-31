@@ -695,10 +695,7 @@ function YuliuWorkspaceApp() {
           )}
 
           {showFeedbackModal && (
-            <FeedbackModal
-              defaultContact={cloudAuth.user?.email ?? ''}
-              onClose={() => setShowFeedbackModal(false)}
-            />
+            <FeedbackModal onClose={() => setShowFeedbackModal(false)} />
           )}
 
           {showLoanTruthMirror && (
@@ -1288,10 +1285,7 @@ function YuliuWorkspaceApp() {
         )}
 
         {showFeedbackModal && (
-          <FeedbackModal
-            defaultContact={cloudAuth.user?.email ?? ''}
-            onClose={() => setShowFeedbackModal(false)}
-          />
+          <FeedbackModal onClose={() => setShowFeedbackModal(false)} />
         )}
 
         {showLoanTruthMirror && (
@@ -2146,10 +2140,7 @@ function YuliuWorkspaceApp() {
         )}
 
         {showFeedbackModal && (
-          <FeedbackModal
-            defaultContact={cloudAuth.user?.email ?? ''}
-            onClose={() => setShowFeedbackModal(false)}
-          />
+          <FeedbackModal onClose={() => setShowFeedbackModal(false)} />
         )}
 
         {showLoanTruthMirror && (

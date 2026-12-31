@@ -17,7 +17,6 @@ import { usePreferences } from '../../lib/preferences.js';
 import { submitUserFeedback, type FeedbackCategory } from '../../lib/telemetry.js';
 
 interface FeedbackModalProps {
-  defaultContact?: string;
   onClose: () => void;
 }
 
@@ -61,7 +60,7 @@ const RATING_LABELS: Record<number, string> = {
   5: '非常推荐',
 };
 
-export function FeedbackModal({ defaultContact = '', onClose }: FeedbackModalProps) {
+export function FeedbackModal({ onClose }: FeedbackModalProps) {
   const { prefs, tr } = usePreferences();
   const { closing, requestClose, backdropRef, panelRef, panelStyle, backdropStyle } =
     useDismissTransition(onClose);
@@ -69,7 +68,7 @@ export function FeedbackModal({ defaultContact = '', onClose }: FeedbackModalPro
   const [category, setCategory] = useState<FeedbackCategory>('feature');
   const [rating, setRating] = useState<number | null>(5);
   const [content, setContent] = useState('');
-  const [contact, setContact] = useState(defaultContact);
+  const [contact, setContact] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
@@ -286,6 +285,7 @@ export function FeedbackModal({ defaultContact = '', onClose }: FeedbackModalPro
                 </span>
                 <input
                   type="text"
+                  autoComplete="off"
                   maxLength={160}
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}

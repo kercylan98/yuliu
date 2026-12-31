@@ -53,6 +53,16 @@ export function FloatingMathToolbar({
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return;
 
+      // Hide automatically if scrolled outside its scroll container (e.g. .sheet-scroll)
+      const scrollHost = el.closest('.sheet-scroll');
+      if (scrollHost) {
+        const hostRect = scrollHost.getBoundingClientRect();
+        if (rect.bottom <= hostRect.top + 2 || rect.top >= hostRect.bottom - 2) {
+          setPos((prev) => (prev === null ? prev : null));
+          return;
+        }
+      }
+
       const vv = window.visualViewport;
       const vpW = vv?.width ?? window.innerWidth;
       const vpH = vv?.height ?? window.innerHeight;
@@ -66,11 +76,22 @@ export function FloatingMathToolbar({
       const belowTop = rect.bottom + 6;
       const fitsBelow = belowTop + barHeight <= vpTop + vpH - 8;
       const aboveTop = Math.max(vpTop + 8, rect.top - barHeight - 6);
+      const nextTop = fitsBelow ? belowTop : aboveTop;
 
-      setPos({
-        top: fitsBelow ? belowTop : aboveTop,
-        left,
-        minWidth: desiredW,
+      setPos((prev) => {
+        if (
+          prev &&
+          Math.abs(prev.top - nextTop) < 0.5 &&
+          Math.abs(prev.left - left) < 0.5 &&
+          Math.abs(prev.minWidth - desiredW) < 0.5
+        ) {
+          return prev;
+        }
+        return {
+          top: nextTop,
+          left,
+          minWidth: desiredW,
+        };
       });
     };
 
@@ -80,7 +101,38 @@ export function FloatingMathToolbar({
     const vv = window.visualViewport;
     vv?.addEventListener('resize', update);
     vv?.addEventListener('scroll', update);
+
+    // Track modal entrance CSS animations & dynamic height shifts (e.g. skeleton -> hydrated content)
+    const el = anchorRef.current;
+    const modalPanel = el?.closest('.mobile-sheet-panel') as HTMLElement | null;
+    const scrollHost = el?.closest('.sheet-scroll') as HTMLElement | null;
+    modalPanel?.addEventListener('animationend', update);
+    modalPanel?.addEventListener('transitionend', update);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      if (el) ro.observe(el);
+      if (modalPanel) ro.observe(modalPanel);
+      if (scrollHost && scrollHost !== modalPanel) ro.observe(scrollHost);
+    }
+
+    // Track smooth rAF frames during the initial ~450ms settle window (covers CSS pop-in / slide-up transforms)
+    let rafId = 0;
+    const startTs = performance.now();
+    const tick = () => {
+      update();
+      if (performance.now() - startTs < 450) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+
     return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      modalPanel?.removeEventListener('animationend', update);
+      modalPanel?.removeEventListener('transitionend', update);
       window.removeEventListener('scroll', update, { capture: true });
       window.removeEventListener('resize', update);
       vv?.removeEventListener('resize', update);
@@ -425,13 +477,17 @@ export function MoneyMathInput({
   className = '',
   disabled,
   placeholder,
+  autoFocus = false,
   ...rest
 }: MoneyMathInputProps) {
   const { tr } = usePreferences();
   const inputRef = useRef<HTMLInputElement>(null);
+  const mountedAtRef = useRef<number>(Date.now());
+  const pointerDownRef = useRef<boolean>(false);
   const externalStr = value === null || value === undefined ? '' : String(value);
   const [draft, setDraft] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+  const [mathBarArmed, setMathBarArmed] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
   const [resolvedLabel, setResolvedLabel] = useState('输入金额');
 
@@ -527,14 +583,23 @@ export function MoneyMathInput({
         type="text"
         inputMode={isTouchMode ? 'none' : 'decimal'}
         readOnly={isTouchMode}
+        autoFocus={!isTouchMode && autoFocus}
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
         placeholder={placeholder}
         value={displayVal}
+        onMouseDown={() => {
+          if (!isTouchMode) {
+            pointerDownRef.current = true;
+            if (focused) setMathBarArmed(true);
+          }
+        }}
         onClick={() => {
           if (isTouchMode && !disabled) {
             openMobileKeypad();
+          } else if (!isTouchMode && !disabled) {
+            setMathBarArmed(true);
           }
         }}
         onFocus={() => {
@@ -544,15 +609,26 @@ export function MoneyMathInput({
             openMobileKeypad();
             return;
           }
+          const isInitialAutoFocus =
+            Boolean(autoFocus) &&
+            !pointerDownRef.current &&
+            Date.now() - mountedAtRef.current < 400;
+          pointerDownRef.current = false;
           setFocused(true);
+          setMathBarArmed(!isInitialAutoFocus);
           setDraft(externalStr);
         }}
         onChange={(e) => {
-          if (!isTouchMode) handleChange(e.target.value);
+          if (!isTouchMode) {
+            setMathBarArmed(true);
+            handleChange(e.target.value);
+          }
         }}
         onBlur={() => {
           if (isTouchMode) return;
+          pointerDownRef.current = false;
           setFocused(false);
+          setMathBarArmed(false);
           if (draft !== null) {
             commitDraft(draft);
           }
@@ -577,7 +653,10 @@ export function MoneyMathInput({
 
       {/* Desktop: zero-layout-shift floating math accessory portal */}
       {!isTouchMode && (
-        <FloatingMathToolbar anchorRef={inputRef} open={showMathBar && focused && !disabled}>
+        <FloatingMathToolbar
+          anchorRef={inputRef}
+          open={showMathBar && focused && mathBarArmed && !disabled}
+        >
           <div className="flex items-center gap-1">
             {MATH_OPS.map((op) => (
               <button
