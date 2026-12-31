@@ -30,8 +30,10 @@ import {
 } from '@yuliu/shared';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
+import { getLedgerFingerprint, useDeferredCompute } from '../../lib/perfCache.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { MonthPicker } from '../common/DatePicker.js';
+import { ModalComputeSkeleton } from '../common/ModalLoadingState.js';
 import { MoneyMathInput } from '../common/MoneyMathInput.js';
 
 export type WealthGoalPacingApplyAction =
@@ -119,10 +121,16 @@ export function WealthGoalModal({
   const [newGoalDeduct, setNewGoalDeduct] = useState(true);
 
   const lifeGoals = ledger.lifeGoals ?? [];
-  const chainedReport = useMemo(
-    () => evaluateChainedLifeGoals(ledger, prePeriod, entries),
+  const ledgerFp = useMemo(
+    () => getLedgerFingerprint(ledger, prePeriod, entries),
     [ledger, prePeriod, entries],
   );
+  const chainedKey =
+    subMode === 'chained' && lifeGoals.length > 0 ? `chained_goals:${ledgerFp}` : null;
+  const { data: chainedData } = useDeferredCompute(chainedKey, () =>
+    evaluateChainedLifeGoals(ledger, prePeriod, entries),
+  );
+  const chainedReport = chainedData ?? { goals: [] };
 
   const firstMonthKey = prePeriod.endDate.slice(0, 7);
   const currentAge = computeAgeAtMonthKey(ledger.birthDate, firstMonthKey, ledger.startDate);
@@ -151,9 +159,13 @@ export function WealthGoalModal({
     };
   }, [hasBirthDate, currentAge, targetAgeDraft, defaultAge, targetAmountDraft, targetMonthDraft, defaultMonth]);
 
-  const report = useMemo(
-    () => solveWealthGoalPacing(ledger, prePeriod, entries, activeGoal),
-    [ledger, prePeriod, entries, activeGoal],
+  const wealthKey =
+    subMode === 'single'
+      ? `wealth_goal:${ledgerFp}:${activeGoal.targetNetWorth}:${activeGoal.targetAge ?? ''}:${activeGoal.targetMonth ?? ''}`
+      : null;
+
+  const { data: report } = useDeferredCompute(wealthKey, () =>
+    solveWealthGoalPacing(ledger, prePeriod, entries, activeGoal),
   );
 
   const quickAgeOptions = useMemo(() => {
@@ -166,11 +178,11 @@ export function WealthGoalModal({
   }, [currentAge]);
 
   const riskLabel =
-    report.returnRateLever.riskTier === 'conservative'
+    report?.returnRateLever.riskTier === 'conservative'
       ? '稳健固收'
-      : report.returnRateLever.riskTier === 'balanced'
+      : report?.returnRateLever.riskTier === 'balanced'
         ? '股债宽基平衡'
-        : report.returnRateLever.riskTier === 'growth'
+        : report?.returnRateLever.riskTier === 'growth'
           ? '进取权益 · 波动较大'
           : '高风险 · 不建议单靠收益硬赌';
 
@@ -488,6 +500,8 @@ export function WealthGoalModal({
                 </form>
               )}
             </div>
+          ) : !report ? (
+            <ModalComputeSkeleton label="正在反推最优投资节奏与涨薪组合路径..." />
           ) : (
             <>
           {/* 1. Target Picker Card */}

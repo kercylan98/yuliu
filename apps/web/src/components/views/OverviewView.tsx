@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Briefcase,
@@ -51,6 +51,12 @@ import {
 } from '@yuliu/shared';
 import { formatPosterAmount } from '../../lib/fateCopy.js';
 import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
+import {
+  getLedgerFingerprint,
+  getOrComputeCached,
+  runDataToCalculationResult,
+  useDeferredCompute,
+} from '../../lib/perfCache.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { BalanceCurveChart } from '../charts/BalanceCurveChart.js';
 import {
@@ -183,23 +189,35 @@ export function OverviewView({
     onCanvasModeChange?.(m);
   };
 
+  const baseCalc = useMemo(() => runDataToCalculationResult(runData), [runData]);
+  const overviewLedgerFp = useMemo(
+    () => getLedgerFingerprint(ledger, prePeriod, entries),
+    [ledger, prePeriod, entries],
+  );
+
   const globalSnapshot = useMemo(
     () =>
-      computeLedgerGlobalSnapshot(
-        ledger,
-        prePeriod,
-        entries,
-        runData.monthlyViews,
-        runData.run.summary.globalMinBalance,
-        runData.run.summary.firstNegativeDate,
+      getOrComputeCached(`global_snap:${overviewLedgerFp}:${runData.run.paramsHash}`, () =>
+        computeLedgerGlobalSnapshot(
+          ledger,
+          prePeriod,
+          entries,
+          runData.monthlyViews,
+          runData.run.summary.globalMinBalance,
+          runData.run.summary.firstNegativeDate,
+          baseCalc,
+        ),
       ),
     [
+      overviewLedgerFp,
       ledger,
       prePeriod,
       entries,
+      runData.run.paramsHash,
       runData.monthlyViews,
       runData.run.summary.globalMinBalance,
       runData.run.summary.firstNegativeDate,
+      baseCalc,
     ],
   );
   const fmtRetireAmt = (val: string | number) =>
@@ -216,6 +234,7 @@ export function OverviewView({
   const [whatIfDate, setWhatIfDate] = useState(ledger.startDate);
   const [viewportMonths, setViewportMonths] = useState<number | null>(null);
   const [drilldownPeriod, setDrilldownPeriod] = useState<number | null>(null);
+  const handleSelectPeriod = useCallback((mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex), []);
   const [showUnexpectedBar, setShowUnexpectedBar] = useState(false);
   const [readOnlyUnexpected, setReadOnlyUnexpected] = useState<UnexpectedBufferConfig>({
     enabled: false,
@@ -552,13 +571,11 @@ export function OverviewView({
     [debtRoadmap],
   );
 
-  // Forward-looking safe resignation window (3-month job-switch gap, pauses DCA automatically)
-  const resignationWindow = useMemo(
-    () =>
-      activeNonReserveCount > 0
-        ? analyzeResignationWindow(ledger, prePeriod, entries, { gapMonths: 3 })
-        : null,
-    [ledger, prePeriod, entries, activeNonReserveCount],
+  // Forward-looking safe resignation window (3-month job-switch gap, deferred + shared LRU cache!)
+  const resignWindowKey =
+    activeNonReserveCount > 0 ? `resign:${overviewLedgerFp}:3:0:0:1` : null;
+  const { data: resignationWindow } = useDeferredCompute(resignWindowKey, () =>
+    analyzeResignationWindow(ledger, prePeriod, entries, { gapMonths: 3, baseCalc }),
   );
 
   const wealthGoalPoint = useMemo(
@@ -1679,7 +1696,7 @@ export function OverviewView({
                       killLineFloor={autoKill.killLineAmount}
                       birthDate={ledger.birthDate}
                       height="100%"
-                      onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
+                      onSelectPeriod={handleSelectPeriod}
                     />
                   )}
                   {chartDim === 'panorama' && (
@@ -1696,7 +1713,7 @@ export function OverviewView({
                       wealthGoalPoint={wealthGoalPoint}
                       birthDate={ledger.birthDate}
                       height="100%"
-                      onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
+                      onSelectPeriod={handleSelectPeriod}
                     />
                   )}
                   {chartDim === 'cashflow' && (
@@ -1704,7 +1721,7 @@ export function OverviewView({
                       monthlyViews={chartMonthlyViews}
                       birthDate={ledger.birthDate}
                       height="100%"
-                      onSelectPeriod={(mv: MonthlyView) => setDrilldownPeriod(mv.periodIndex)}
+                      onSelectPeriod={handleSelectPeriod}
                     />
                   )}
                 </div>

@@ -43,6 +43,8 @@ export interface ResignationWindowOptions {
   pauseInvestments?: boolean;
   /** Max months ahead to scan (defaults to max(horizon, 48), capped at 120) */
   maxScanMonths?: number;
+  /** Optional precomputed baseline CalculationResult (reused if horizon covers simHorizon) */
+  baseCalc?: CalculationResult;
 }
 
 export interface ResignationWindowReport {
@@ -95,7 +97,10 @@ export function analyzeResignationWindow(
   const simLedger: Ledger =
     ledger.horizonMonths >= simHorizon ? ledger : { ...ledger, horizonMonths: simHorizon };
 
-  const baseCalc = calculateCashflow(simLedger, prePeriod, entries);
+  const baseCalc =
+    options?.baseCalc && options.baseCalc.monthlyViews.length > simHorizon
+      ? options.baseCalc
+      : calculateCashflow(simLedger, prePeriod, entries);
   const disabledGroups = new Set((ledger.planGroups ?? []).filter((g) => !g.enabled).map((g) => g.id));
   const activeEntries = entries.filter(
     (e) => e.isActive && (!e.groupId || !disabledGroups.has(e.groupId)),
@@ -112,8 +117,14 @@ export function analyzeResignationWindow(
 
   const testDeparture = (periodIdx: number) => {
     const startMonth = periodIndexToMonthKey(firstMonthKey, periodIdx);
+    // Only need simulation through periodIdx + gapMonths + 2 (exact for gap + 2 recovery months, avoids simulating 120-144m per probe!)
+    const probeHorizon = Math.min(simHorizon, periodIdx + gapMonths + 2);
+    const probeLedger: Ledger =
+      simLedger.horizonMonths === probeHorizon
+        ? simLedger
+        : { ...simLedger, horizonMonths: probeHorizon };
     const verdict = evaluateDecisionSandbox(
-      simLedger,
+      probeLedger,
       prePeriod,
       entries,
       {
@@ -836,6 +847,7 @@ export function solveWealthGoalPacing(
     const mc = runMonteCarloAndStressTest(simLedger, prePeriod, mcEntries, {
       simulations: 200,
       annualVolatilityPct: vol,
+      skipStressChecks: true,
     });
     const pt = mc.monteCarlo.series[resolved.targetPeriodIndex] ?? mc.monteCarlo.series[mc.monteCarlo.series.length - 1];
     if (pt) {
@@ -1095,8 +1107,6 @@ export function solveWealthGoalPacing(
         }
         if (lo >= hi) break;
       }
-      // Final clean verify at solvedSal
-      solvedRes = evalSalaryStep(solvedSal);
     }
     const raisePct = curSal.gt(0)
       ? Math.max(0, Math.round(((solvedSal - curSal.toNumber()) / curSal.toNumber()) * 100))
@@ -1155,7 +1165,6 @@ export function solveWealthGoalPacing(
         }
         if (lo >= hi) break;
       }
-      solvedRes = evalAnnualRate(solvedRate);
     }
     annualRaiseCombo = {
       primarySalaryEntryId: primarySalaryEntry.id,

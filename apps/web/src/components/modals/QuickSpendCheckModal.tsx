@@ -39,8 +39,10 @@ import {
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
 import { todayIso } from '../../lib/localStore.js';
+import { fastHash, getLedgerFingerprint, useDeferredCompute } from '../../lib/perfCache.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { DatePicker, MonthPicker } from '../common/DatePicker.js';
+import { ModalComputeSkeleton } from '../common/ModalLoadingState.js';
 import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 
@@ -147,41 +149,55 @@ export function QuickSpendCheckModal({
   const parsedAmount = D(amount.trim() || '0');
   const hasAmount = parsedAmount.gt(0);
 
-  const result = useMemo(
-    () =>
-      evaluateQuickSpendCheck(
-        ledger,
-        prePeriod,
-        entries,
-        {
-          title: title.trim() || undefined,
-          date: date || baseDefaultDate,
-          amount: hasAmount ? parsedAmount.toFixed(2) : '0',
-          payMethod,
-          creditCardRepayMonth,
-          installmentPeriods,
-          installmentAprPct: installmentAprPct.trim() || '0',
-        },
-        {
-          unexpectedBuffer: includeUnexpected ? bufferPreview.cfg : null,
-        },
-      ),
-    [
+  const spendKey = useMemo(() => {
+    const fp = getLedgerFingerprint(ledger, prePeriod, entries);
+    const sig = fastHash(
+      JSON.stringify({
+        date: date || baseDefaultDate,
+        amount: hasAmount ? parsedAmount.toFixed(2) : '0',
+        payMethod,
+        creditCardRepayMonth,
+        installmentPeriods,
+        installmentAprPct: installmentAprPct.trim() || '0',
+        includeUnexpected,
+        buf: includeUnexpected ? bufferPreview.cfg : null,
+      }),
+    );
+    return `quick_spend:${fp}:${sig}`;
+  }, [
+    ledger,
+    prePeriod,
+    entries,
+    date,
+    baseDefaultDate,
+    hasAmount,
+    parsedAmount,
+    payMethod,
+    creditCardRepayMonth,
+    installmentPeriods,
+    installmentAprPct,
+    includeUnexpected,
+    bufferPreview.cfg,
+  ]);
+
+  const { data: result } = useDeferredCompute(spendKey, () =>
+    evaluateQuickSpendCheck(
       ledger,
       prePeriod,
       entries,
-      title,
-      date,
-      baseDefaultDate,
-      hasAmount,
-      parsedAmount,
-      payMethod,
-      creditCardRepayMonth,
-      installmentPeriods,
-      installmentAprPct,
-      includeUnexpected,
-      bufferPreview.cfg,
-    ],
+      {
+        title: title.trim() || undefined,
+        date: date || baseDefaultDate,
+        amount: hasAmount ? parsedAmount.toFixed(2) : '0',
+        payMethod,
+        creditCardRepayMonth,
+        installmentPeriods,
+        installmentAprPct: installmentAprPct.trim() || '0',
+      },
+      {
+        unexpectedBuffer: includeUnexpected ? bufferPreview.cfg : null,
+      },
+    ),
   );
 
   // Reserve amount for chart line
@@ -192,17 +208,17 @@ export function QuickSpendCheckModal({
 
   const chartData = useMemo(
     () =>
-      result.overlaySeries.slice(0, Math.min(result.overlaySeries.length, 37)).map((pt) => ({
+      (result?.overlaySeries ?? []).slice(0, Math.min(result?.overlaySeries.length ?? 0, 37)).map((pt) => ({
         shortLabel: pt.periodIndex === 0 ? '过渡' : `${pt.periodIndex}月`,
         label: pt.label,
         before: toChartNumber(pt.beforeClosing),
         after: toChartNumber(pt.afterClosing),
       })),
-    [result.overlaySeries],
+    [result],
   );
 
   const verdictStyle =
-    result.verdict === 'safe'
+    !result || result.verdict === 'safe'
       ? {
           wrap: 'border-teal-200/90 bg-teal-50/75 text-teal-950 dark:border-teal-500/35 dark:bg-teal-500/15 dark:text-teal-100',
           badge: 'bg-teal-600 text-white',
@@ -236,7 +252,7 @@ export function QuickSpendCheckModal({
   const baseLineColor = isDark ? '#A1A1AA' : '#71717A';
 
   const handleSave = (mode: 'commit' | 'choice') => {
-    if (!onSaveEntry || !hasAmount || readOnly) return;
+    if (!onSaveEntry || !hasAmount || readOnly || !result) return;
     if (mode === 'choice') {
       onSaveEntry(
         {
@@ -508,7 +524,9 @@ export function QuickSpendCheckModal({
 
             {/* Right 7 cols: Instant Verdict, Risk Attribution, Reverse-Solved Limits & Method Compare */}
             <div className="space-y-3.5 lg:col-span-7">
-              {!hasAmount ? (
+              {!result ? (
+                <ModalComputeSkeleton label="正在按当前账本日级流水精算消费安全额度..." />
+              ) : !hasAmount ? (
                 <div className="flex h-full flex-col justify-between gap-4 rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/60 p-5 dark:border-zinc-800 dark:bg-zinc-900/40">
                   <div className="space-y-3">
                     <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
@@ -916,13 +934,13 @@ export function QuickSpendCheckModal({
           <div className="inline-flex items-center gap-1.5 text-[11px]">
             <CheckCircle2
               className={`h-3.5 w-3.5 ${
-                result.identityPassed
+                (result?.identityPassed ?? true)
                   ? 'text-teal-600 dark:text-teal-400'
                   : 'text-rose-600 dark:text-rose-400'
               }`}
             />
             <span className="text-zinc-500 dark:text-zinc-400">
-              {result.identityPassed ? '逐期恒等式校验通过' : '恒等式校验异常'}
+              {result ? (result.identityPassed ? '逐期恒等式校验通过' : '恒等式校验异常') : '正在校验恒等式...'}
             </span>
           </div>
 

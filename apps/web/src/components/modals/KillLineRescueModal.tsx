@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -45,8 +45,10 @@ import {
 } from '@yuliu/shared';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
+import { fastHash, getLedgerFingerprint, useDeferredCompute } from '../../lib/perfCache.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { DatePicker, MonthPicker } from '../common/DatePicker.js';
+import { ModalComputeSkeleton } from '../common/ModalLoadingState.js';
 import { MoneyMathInput } from '../common/MoneyMathInput.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
 
@@ -151,43 +153,69 @@ export function KillLineRescueModal({
     [entries],
   );
 
-  const report = useMemo(
-    () =>
-      analyzeKillLineAndRescue(ledger, prePeriod, entries, {
+  const rescueKey = useMemo(() => {
+    const fp = getLedgerFingerprint(ledger, prePeriod, entries);
+    const optSig = fastHash(
+      JSON.stringify({
         pool,
         targetLevel,
-        idealDrawdownDate: idealDrawdownDate || undefined,
+        idealDrawdownDate,
         idealAprPct,
-        activateHousingFund: activateHf,
-        activateLiquidAssets: activateAssets,
+        activateHf,
+        activateAssets,
         activatePauseDca,
-        realOffers: pool.realOffers,
       }),
-    [
-      ledger,
-      prePeriod,
-      entries,
+    );
+    return `rescue:${fp}:${optSig}`;
+  }, [
+    ledger,
+    prePeriod,
+    entries,
+    pool,
+    targetLevel,
+    idealDrawdownDate,
+    idealAprPct,
+    activateHf,
+    activateAssets,
+    activatePauseDca,
+  ]);
+
+  const { data: report } = useDeferredCompute(rescueKey, () =>
+    analyzeKillLineAndRescue(ledger, prePeriod, entries, {
       pool,
       targetLevel,
-      idealDrawdownDate,
+      idealDrawdownDate: idealDrawdownDate || undefined,
       idealAprPct,
-      activateHf,
-      activateAssets,
+      activateHousingFund: activateHf,
+      activateLiquidAssets: activateAssets,
       activatePauseDca,
-    ],
+      realOffers: pool.realOffers,
+    }),
   );
 
-  const { diagnosis, ownBuffer, idealMatrix, realEval, overlaySeries } = report;
+  const diagnosis = report?.diagnosis ?? null;
+  const ownBuffer = report?.ownBuffer ?? null;
+  const idealMatrix = report?.idealMatrix ?? null;
+  const realEval = report?.realEval ?? null;
+  const overlaySeries = report?.overlaySeries ?? [];
 
   const [tab, setTab] = useState<RescueTab>(() => {
     if ((ledger.liquidityPool?.realOffers ?? []).some((o) => o.enabled && D(o.principal || '0').gt(0))) {
       return 'real';
     }
-    if (diagnosis.breachesKillLine || diagnosis.breachesReserve) {
-      return 'ideal';
-    }
     return 'pool';
   });
+  const autoTabSetRef = useRef(false);
+  useEffect(() => {
+    if (autoTabSetRef.current || !diagnosis) return;
+    autoTabSetRef.current = true;
+    if (
+      !(ledger.liquidityPool?.realOffers ?? []).some((o) => o.enabled && D(o.principal || '0').gt(0)) &&
+      (diagnosis.breachesKillLine || diagnosis.breachesReserve)
+    ) {
+      setTab('ideal');
+    }
+  }, [diagnosis, ledger.liquidityPool]);
 
   const persistPool = (next: LiquidityPoolConfig) => {
     setPool(next);
@@ -212,7 +240,7 @@ export function KillLineRescueModal({
       name: '',
       amount: '',
       haircutPct: 100,
-      availableDate: diagnosis.recommendedDrawdownDate,
+      availableDate: diagnosis?.recommendedDrawdownDate ?? ledger.startDate,
       enabled: true,
     };
     setActivateAssets(true);
@@ -233,7 +261,7 @@ export function KillLineRescueModal({
     if ((pool.realOffers ?? []).length > 0) return;
     const offer = makeEmptyRealOffer(
       0,
-      idealDrawdownDate || diagnosis.recommendedDrawdownDate,
+      idealDrawdownDate || diagnosis?.recommendedDrawdownDate || ledger.startDate,
       firstMonthKey,
       ledger.paydayDay,
     );
@@ -245,7 +273,7 @@ export function KillLineRescueModal({
     if (list.length >= 2) return;
     const offer = makeEmptyRealOffer(
       list.length,
-      idealDrawdownDate || diagnosis.recommendedDrawdownDate,
+      idealDrawdownDate || diagnosis?.recommendedDrawdownDate || ledger.startDate,
       firstMonthKey,
       ledger.paydayDay,
     );
@@ -285,6 +313,7 @@ export function KillLineRescueModal({
 
   // Assemble ready-to-persist entries (own buffers + active real offers)
   const persistableEntries = useMemo(() => {
+    if (!ownBuffer || !realEval) return [];
     const list: Array<
       Omit<Entry, 'id' | 'ledgerId' | 'code' | 'createdAt' | 'updatedAt' | 'sortOrder'>
     > = [];
@@ -308,7 +337,7 @@ export function KillLineRescueModal({
       list.push(fin);
     }
     return list;
-  }, [ownBuffer.syntheticEntries, realEval.financingEntryInputs]);
+  }, [ownBuffer, realEval]);
 
   const handleApply = (mode: 'commit' | 'choice') => {
     if (!onApplyEntries || persistableEntries.length === 0 || readOnly) return;
@@ -345,8 +374,8 @@ export function KillLineRescueModal({
     [overlaySeries],
   );
 
-  const reserveVal = toChartNumber(diagnosis.reserveLine);
-  const killVal = toChartNumber(diagnosis.hardKillLine);
+  const reserveVal = diagnosis ? toChartNumber(diagnosis.reserveLine) : 0;
+  const killVal = diagnosis ? toChartNumber(diagnosis.hardKillLine) : 0;
   const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';
   const axisColor = isDark ? '#71717A' : '#A1A1AA';
   const tealColor = isDark ? '#2DD4BF' : '#0F766E';
@@ -355,7 +384,7 @@ export function KillLineRescueModal({
   const amberColor = isDark ? '#FBBF24' : '#D97706';
 
   const realVerdictMeta = (() => {
-    if (realEval.verdict === 'solved_full') {
+    if (!realEval || realEval.verdict === 'solved_full') {
       return {
         wrap: 'border-teal-200/90 bg-teal-50/75 text-teal-950 dark:border-teal-500/35 dark:bg-teal-500/15 dark:text-teal-100',
         badge: 'bg-teal-600 text-white',
@@ -423,9 +452,9 @@ export function KillLineRescueModal({
             <div className="flex min-w-0 items-center gap-2.5">
               <span
                 className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                  diagnosis.status === 'breached'
+                  diagnosis?.status === 'breached'
                     ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-                    : diagnosis.status === 'caution'
+                    : diagnosis?.status === 'caution'
                       ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
                       : 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300'
                 }`}
@@ -452,6 +481,11 @@ export function KillLineRescueModal({
         </div>
 
         {/* Scrollable Body */}
+        {!diagnosis || !ownBuffer || !idealMatrix || !realEval ? (
+          <div className="sheet-scroll flex-1 overflow-y-auto">
+            <ModalComputeSkeleton label="正在扫描斩杀线暗礁与自有流动性解危方案..." />
+          </div>
+        ) : (
         <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           {/* 1. Auto-Computed Kill-Line Panorama Strip (4 Cards) */}
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 tabular-nums">
@@ -1736,19 +1770,20 @@ export function KillLineRescueModal({
             </div>
           )}
         </div>
+        )}
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
           <div className="inline-flex items-center gap-1.5 text-[11px]">
             <CheckCircle2
               className={`h-3.5 w-3.5 ${
-                realEval.identityPassed
+                (realEval?.identityPassed ?? true)
                   ? 'text-teal-600 dark:text-teal-400'
                   : 'text-rose-600 dark:text-rose-400'
               }`}
             />
             <span className="text-zinc-500 dark:text-zinc-400">
-              {realEval.identityPassed ? '逐期恒等式校验通过' : '恒等式校验异常'}
+              {realEval ? (realEval.identityPassed ? '逐期恒等式校验通过' : '恒等式校验异常') : '正在校验恒等式...'}
             </span>
           </div>
 

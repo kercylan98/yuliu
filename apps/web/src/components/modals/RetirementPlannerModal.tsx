@@ -55,6 +55,7 @@ import {
   type PosterPrivacyMode,
 } from '../../lib/fateCopy.js';
 import { fmtCompactMoney } from '../../lib/format.js';
+import { fastHash, getOrComputeCached } from '../../lib/perfCache.js';
 import { usePreferences, type LangMode } from '../../lib/preferences.js';
 import { getRetirementLocale } from '../../lib/retirementCopy.js';
 import { saveCanvasAsPng } from '../../lib/savePosterImage.js';
@@ -160,7 +161,10 @@ export function RetirementPlannerModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const report = useMemo<RetirementPlanReport>(
-    () => evaluateRetirementPlan(input),
+    () =>
+      getOrComputeCached(`retire:${fastHash(JSON.stringify(input))}`, () =>
+        evaluateRetirementPlan(input),
+      ),
     [input],
   );
 

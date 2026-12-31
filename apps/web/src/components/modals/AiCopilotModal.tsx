@@ -63,6 +63,11 @@ import {
 } from '../../lib/aiClient.js';
 import { fmtDelta, fmtMoney } from '../../lib/format.js';
 import { todayIso } from '../../lib/localStore.js';
+import {
+  getLedgerFingerprint,
+  getOrComputeCached,
+  useDeferredCompute,
+} from '../../lib/perfCache.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { ChatMarkdown } from '../common/ChatMarkdown.js';
 import { SegmentedTabs } from '../common/SegmentedTabs.js';
@@ -368,32 +373,45 @@ export function AiCopilotModal({
   const activeMsgs = activeMode === 'builder' ? builderMsgs : advisorMsgs;
   const setActiveMsgs = activeMode === 'builder' ? setBuilderMsgs : setAdvisorMsgs;
 
-  // Ground-truth decimal.js snapshot for advisor mode
-  const contextSnapshot = useMemo(() => {
-    if (!existingLedger) return null;
-    return buildLedgerAiContextSnapshot(
+  // Ground-truth decimal.js snapshot for advisor mode (deferred + LRU-cached; skipped on config/builder!)
+  const advisorCtxKey = useMemo(() => {
+    if (tab !== 'advisor' || !existingLedger) return null;
+    const fp = getLedgerFingerprint(
       existingLedger.ledger,
       existingLedger.prePeriod,
       existingLedger.entries,
-      { maskSensitiveNotes: config.maskSensitiveNotes },
     );
-  }, [existingLedger, config.maskSensitiveNotes]);
+    return `ai_ctx:${fp}:${config.maskSensitiveNotes ? 1 : 0}`;
+  }, [tab, existingLedger, config.maskSensitiveNotes]);
+
+  const { data: contextSnapshot } = useDeferredCompute(advisorCtxKey, () =>
+    buildLedgerAiContextSnapshot(
+      existingLedger!.ledger,
+      existingLedger!.prePeriod,
+      existingLedger!.entries,
+      { maskSensitiveNotes: config.maskSensitiveNotes },
+    ),
+  );
 
   // Cumulative multi-turn draft chain for builder mode (Turn 2/3/N always builds on prior turns!)
   const builderDraftChain = useMemo(
-    () => resolveBuilderDraftChain(builderMsgs, todayIso()),
-    [builderMsgs],
+    () => (tab === 'builder' ? resolveBuilderDraftChain(builderMsgs, todayIso()) : { latestDraft: null, baseByMsgId: new Map() }),
+    [tab, builderMsgs],
   );
 
-  const builderDraftSnapshot = useMemo(() => {
-    if (!builderDraftChain.latestDraft) return null;
-    return buildLedgerAiContextSnapshot(
-      builderDraftChain.latestDraft.ledger,
-      builderDraftChain.latestDraft.prePeriod,
-      builderDraftChain.latestDraft.entries,
-      { maskSensitiveNotes: config.maskSensitiveNotes },
-    );
-  }, [builderDraftChain.latestDraft, config.maskSensitiveNotes]);
+  const builderCtxKey = useMemo(() => {
+    if (tab !== 'builder' || !builderDraftChain.latestDraft) return null;
+    const d = builderDraftChain.latestDraft;
+    const fp = getLedgerFingerprint(d.ledger, d.prePeriod, d.entries);
+    return `ai_draft_ctx:${fp}:${config.maskSensitiveNotes ? 1 : 0}`;
+  }, [tab, builderDraftChain.latestDraft, config.maskSensitiveNotes]);
+
+  const { data: builderDraftSnapshot } = useDeferredCompute(builderCtxKey, () => {
+    const d = builderDraftChain.latestDraft!;
+    return buildLedgerAiContextSnapshot(d.ledger, d.prePeriod, d.entries, {
+      maskSensitiveNotes: config.maskSensitiveNotes,
+    });
+  });
 
   const activeSnapshot = activeMode === 'advisor' ? contextSnapshot : builderDraftSnapshot;
   const activePromptText = useMemo(
@@ -487,11 +505,42 @@ export function AiCopilotModal({
     setDraftInput('');
     setIsStreaming(true);
 
+    const resolvedSnapshot =
+      activeMode === 'advisor'
+        ? contextSnapshot ??
+          (existingLedger
+            ? getOrComputeCached(
+                advisorCtxKey ??
+                  `ai_ctx:${getLedgerFingerprint(existingLedger.ledger, existingLedger.prePeriod, existingLedger.entries)}:${config.maskSensitiveNotes ? 1 : 0}`,
+                () =>
+                  buildLedgerAiContextSnapshot(
+                    existingLedger.ledger,
+                    existingLedger.prePeriod,
+                    existingLedger.entries,
+                    { maskSensitiveNotes: config.maskSensitiveNotes },
+                  ),
+              )
+            : null)
+        : builderDraftSnapshot ??
+          (builderDraftChain.latestDraft
+            ? getOrComputeCached(
+                builderCtxKey ??
+                  `ai_draft_ctx:${getLedgerFingerprint(builderDraftChain.latestDraft.ledger, builderDraftChain.latestDraft.prePeriod, builderDraftChain.latestDraft.entries)}:${config.maskSensitiveNotes ? 1 : 0}`,
+                () =>
+                  buildLedgerAiContextSnapshot(
+                    builderDraftChain.latestDraft!.ledger,
+                    builderDraftChain.latestDraft!.prePeriod,
+                    builderDraftChain.latestDraft!.entries,
+                    { maskSensitiveNotes: config.maskSensitiveNotes },
+                  ),
+              )
+            : null);
+
     const systemPrompt = buildAiCopilotSystemPrompt({
       mode: activeMode,
       lang: prefs.lang,
       todayIso: todayIso(),
-      snapshot: activeMode === 'advisor' ? contextSnapshot : builderDraftSnapshot,
+      snapshot: resolvedSnapshot,
     });
 
     const apiMessages: ChatTurnMessage[] = [

@@ -37,9 +37,11 @@ import {
   type PrePeriod,
 } from '@yuliu/shared';
 import { fmtCompactMoney, fmtDelta, fmtMoney } from '../../lib/format.js';
+import { fastHash, getLedgerFingerprint, useDeferredCompute } from '../../lib/perfCache.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { MonthPicker } from '../common/DatePicker.js';
+import { ModalComputeSkeleton } from '../common/ModalLoadingState.js';
 
 interface DecisionSandboxModalProps {
   ledger: Ledger;
@@ -114,14 +116,18 @@ export function DecisionSandboxModal({
   const [cbTransitionCost, setCbTransitionCost] = useState('4000');
   const [cbLostSharePct, setCbLostSharePct] = useState('50');
 
-  const survivalFloor = useMemo(
-    () => (kind === 'career_break' ? computeSurvivalSalaryFloor(ledger, prePeriod, entries) : null),
-    [kind, ledger, prePeriod, entries],
+  const ledgerFp = useMemo(
+    () => getLedgerFingerprint(ledger, prePeriod, entries),
+    [ledger, prePeriod, entries],
   );
 
-  const careerShockReport = useMemo(() => {
-    if (kind !== 'career_break') return null;
-    return evaluateCareerShockScenario(ledger, prePeriod, entries, {
+  const survivalKey = kind === 'career_break' ? `survival_floor:${ledgerFp}` : null;
+  const { data: survivalFloor } = useDeferredCompute(survivalKey, () =>
+    computeSurvivalSalaryFloor(ledger, prePeriod, entries),
+  );
+
+  const shockSpecObj = useMemo(
+    () => ({
       kind: shockPreset,
       startMonth: cbMonth,
       gapMonths: Math.max(1, Number(cbMonths) || 6),
@@ -139,40 +145,51 @@ export function DecisionSandboxModal({
       cutLivingPct: Math.max(0, Math.min(60, Number(cbCutLiving) || 0)),
       pauseInvestments: cbPauseInv,
       useHousingFundBuffer: cbUseHf,
-    });
-  }, [
-    kind,
-    ledger,
-    prePeriod,
-    entries,
-    shockPreset,
-    cbMonth,
-    cbMonths,
-    cbSeverance,
-    cbUiMonthly,
-    cbUiMonths,
-    cbSelfSocial,
-    cbPayCutPct,
-    cbStudyMonths,
-    cbRampMonths,
-    cbRampPct,
-    cbPostPivotPct,
-    cbTransitionCost,
-    cbLostSharePct,
-    cbCutLiving,
-    cbPauseInv,
-    cbUseHf,
-  ]);
+    }),
+    [
+      shockPreset,
+      cbMonth,
+      cbMonths,
+      cbSeverance,
+      cbUiMonthly,
+      cbUiMonths,
+      cbSelfSocial,
+      cbPayCutPct,
+      cbStudyMonths,
+      cbRampMonths,
+      cbRampPct,
+      cbPostPivotPct,
+      cbTransitionCost,
+      cbLostSharePct,
+      cbCutLiving,
+      cbPauseInv,
+      cbUseHf,
+    ],
+  );
 
-  const resignationReport = useMemo(() => {
-    if (kind !== 'career_break') return null;
-    return analyzeResignationWindow(ledger, prePeriod, entries, {
-      gapMonths: Math.max(1, Number(cbMonths) || 3),
-      severanceAmount: cbSeverance || '0',
-      cutLivingPct: Math.max(0, Math.min(80, Number(cbCutLiving) || 0)),
+  const careerShockKey =
+    kind === 'career_break'
+      ? `career_shock:${ledgerFp}:${fastHash(JSON.stringify(shockSpecObj))}`
+      : null;
+  const { data: careerShockReport } = useDeferredCompute(careerShockKey, () =>
+    evaluateCareerShockScenario(ledger, prePeriod, entries, shockSpecObj),
+  );
+
+  const resignGap = Math.max(1, Number(cbMonths) || 3);
+  const resignCut = Math.max(0, Math.min(80, Number(cbCutLiving) || 0));
+  const resignSev = cbSeverance || '0';
+  const resignKey =
+    kind === 'career_break'
+      ? `resign:${ledgerFp}:${resignGap}:${resignSev}:${resignCut}:${cbPauseInv ? 1 : 0}`
+      : null;
+  const { data: resignationReport } = useDeferredCompute(resignKey, () =>
+    analyzeResignationWindow(ledger, prePeriod, entries, {
+      gapMonths: resignGap,
+      severanceAmount: resignSev,
+      cutLivingPct: resignCut,
       pauseInvestments: cbPauseInv,
-    });
-  }, [kind, ledger, prePeriod, entries, cbMonths, cbSeverance, cbCutLiving, cbPauseInv]);
+    }),
+  );
 
   const [pkMonth, setPkMonth] = useState(defaultActionMonth);
   const [pkCash, setPkCash] = useState('100000');
@@ -267,34 +284,37 @@ export function DecisionSandboxModal({
     shkDrop,
   ]);
 
-  const verdict = useMemo(
-    () => evaluateDecisionSandbox(ledger, prePeriod, entries, spec),
-    [ledger, prePeriod, entries, spec],
+  const verdictKey = useMemo(
+    () => `sandbox:${ledgerFp}:${fastHash(JSON.stringify(spec))}`,
+    [ledgerFp, spec],
+  );
+  const { data: verdict } = useDeferredCompute(verdictKey, () =>
+    evaluateDecisionSandbox(ledger, prePeriod, entries, spec),
   );
 
   const chartData = useMemo(
     () =>
-      verdict.overlaySeries.map((pt) => ({
+      (verdict?.overlaySeries ?? []).map((pt) => ({
         shortLabel: pt.periodIndex === 0 ? '过渡' : `${pt.periodIndex}月`,
         label: pt.label,
         base: toChartNumber(chartMetric === 'cash' ? pt.baseCash : pt.baseNetWorth),
         decision: toChartNumber(chartMetric === 'cash' ? pt.decisionCash : pt.decisionNetWorth),
         alt: pt.altNetWorth ? toChartNumber(pt.altNetWorth) : undefined,
       })),
-    [verdict.overlaySeries, chartMetric],
+    [verdict, chartMetric],
   );
 
   const gridStroke = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(24,24,27,0.06)';
   const axisColor = isDark ? '#71717A' : '#A1A1AA';
 
   const toneStyles =
-    verdict.verdictTone === 'safe'
+    verdict?.verdictTone === 'safe'
       ? {
           wrap: 'border-teal-200/80 bg-teal-50/70 text-teal-900 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200',
           icon: CheckCircle2,
           lineColor: isDark ? '#2DD4BF' : '#0F766E',
         }
-      : verdict.verdictTone === 'caution'
+      : verdict?.verdictTone === 'caution'
         ? {
             wrap: 'border-amber-200/80 bg-amber-50/70 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
             icon: AlertTriangle,
@@ -994,6 +1014,10 @@ export function DecisionSandboxModal({
           </div>
 
           {/* Cold, Factual Verdict Banner */}
+          {!verdict ? (
+            <ModalComputeSkeleton label="正在推演平行宇宙现金流与净资产对比..." />
+          ) : (
+            <>
           <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 ${toneStyles.wrap}`}>
             <div className="flex items-center gap-2 font-semibold">
               <ToneIcon className="h-4 w-4 shrink-0" />
@@ -1246,6 +1270,8 @@ export function DecisionSandboxModal({
               </ResponsiveContainer>
             </div>
           </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}
@@ -1263,11 +1289,13 @@ export function DecisionSandboxModal({
             </button>
             <button
               type="button"
+              disabled={!verdict}
               onClick={() => {
+                if (!verdict) return;
                 onApplyDecision(verdict);
                 onClose();
               }}
-              className="btn-press rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+              className="btn-press rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
             >
               正式写入我的账本
             </button>

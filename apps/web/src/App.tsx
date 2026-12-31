@@ -46,10 +46,12 @@ import { type CloudSyncSummary } from './lib/cloudSync.js';
 import { downloadMonthlyCsv, type ShareableLedgerBundle } from './lib/compress.js';
 import { fmtMoney, resolveDefaultCalendarDate } from './lib/format.js';
 import { bundleToStoredLedger, computeLocalWorkspaceRun } from './lib/localStore.js';
+import { modalLoaders, scheduleIdleModalPrefetch } from './lib/modalLoaders.js';
 import { LANGUAGE_OPTIONS, usePreferences, type LangMode } from './lib/preferences.js';
 import { trackEvent, trackInitialPageView } from './lib/telemetry.js';
 import { IdentityPill } from './components/common/Badges.js';
 import { BrandMark } from './components/common/BrandMark.js';
+import { ModalChunkFallback } from './components/common/ModalLoadingState.js';
 import { MobileTextSpotlight } from './components/common/MobileTextSpotlight.js';
 import { SegmentedTabs } from './components/common/SegmentedTabs.js';
 import { Select } from './components/common/Select.js';
@@ -63,112 +65,30 @@ import type { ModalTab } from './components/views/AssumptionsAndRunsModal.js';
 import { OnboardingEmptyView } from './components/views/OnboardingEmptyView.js';
 import { OverviewView, type OverviewCanvasMode } from './components/views/OverviewView.js';
 
-// Code-split secondary views, mobile shell, and modals for snappy initial load
-const MobileApp = lazy(() =>
-  import('./components/layout/MobileApp.js').then((m) => ({ default: m.MobileApp })),
-);
-const LedgerManageView = lazy(() =>
-  import('./components/views/LedgerManageView.js').then((m) => ({ default: m.LedgerManageView })),
-);
-const PersonalView = lazy(() =>
-  import('./components/views/PersonalView.js').then((m) => ({ default: m.PersonalView })),
-);
-const SettingsModal = lazy(() =>
-  import('./components/modals/SettingsModal.js').then((m) => ({ default: m.SettingsModal })),
-);
-const ShareImportModal = lazy(() =>
-  import('./components/modals/ShareImportModal.js').then((m) => ({ default: m.ShareImportModal })),
-);
-const AssumptionsAndRunsModal = lazy(() =>
-  import('./components/views/AssumptionsAndRunsModal.js').then((m) => ({
-    default: m.AssumptionsAndRunsModal,
-  })),
-);
-const DecisionSandboxModal = lazy(() =>
-  import('./components/modals/DecisionSandboxModal.js').then((m) => ({
-    default: m.DecisionSandboxModal,
-  })),
-);
-const WealthGoalModal = lazy(() =>
-  import('./components/modals/WealthGoalModal.js').then((m) => ({
-    default: m.WealthGoalModal,
-  })),
-);
-const StressCheckupModal = lazy(() =>
-  import('./components/modals/StressCheckupModal.js').then((m) => ({
-    default: m.StressCheckupModal,
-  })),
-);
-const QuickCommandModal = lazy(() =>
-  import('./components/modals/QuickCommandModal.js').then((m) => ({
-    default: m.QuickCommandModal,
-  })),
-);
-const CheckInModal = lazy(() =>
-  import('./components/modals/CheckInModal.js').then((m) => ({
-    default: m.CheckInModal,
-  })),
-);
-const CheckupPosterModal = lazy(() =>
-  import('./components/modals/CheckupPosterModal.js').then((m) => ({
-    default: m.CheckupPosterModal,
-  })),
-);
-const FateQuizModal = lazy(() =>
-  import('./components/modals/FateQuizModal.js').then((m) => ({
-    default: m.FateQuizModal,
-  })),
-);
-const RetirementPlannerModal = lazy(() =>
-  import('./components/modals/RetirementPlannerModal.js').then((m) => ({
-    default: m.RetirementPlannerModal,
-  })),
-);
-const QuickSpendCheckModal = lazy(() =>
-  import('./components/modals/QuickSpendCheckModal.js').then((m) => ({
-    default: m.QuickSpendCheckModal,
-  })),
-);
-const KillLineRescueModal = lazy(() =>
-  import('./components/modals/KillLineRescueModal.js').then((m) => ({
-    default: m.KillLineRescueModal,
-  })),
-);
-const AuthModal = lazy(() =>
-  import('./components/modals/AuthModal.js').then((m) => ({
-    default: m.AuthModal,
-  })),
-);
-const LegalDocsModal = lazy(() =>
-  import('./components/modals/LegalDocsModal.js').then((m) => ({
-    default: m.LegalDocsModal,
-  })),
-);
-const FeedbackModal = lazy(() =>
-  import('./components/modals/FeedbackModal.js').then((m) => ({
-    default: m.FeedbackModal,
-  })),
-);
-const LoanTruthMirrorModal = lazy(() =>
-  import('./components/modals/LoanTruthMirrorModal.js').then((m) => ({
-    default: m.LoanTruthMirrorModal,
-  })),
-);
-const SponsorModal = lazy(() =>
-  import('./components/modals/SponsorModal.js').then((m) => ({
-    default: m.SponsorModal,
-  })),
-);
-const AiCopilotModal = lazy(() =>
-  import('./components/modals/AiCopilotModal.js').then((m) => ({
-    default: m.AiCopilotModal,
-  })),
-);
-const AdminDashboard = lazy(() =>
-  import('./components/admin/AdminDashboard.js').then((m) => ({
-    default: m.AdminDashboard,
-  })),
-);
+// Code-split secondary views, mobile shell, and modals for snappy initial load + idle pre-warming
+const MobileApp = lazy(modalLoaders.MobileApp);
+const LedgerManageView = lazy(modalLoaders.LedgerManageView);
+const PersonalView = lazy(modalLoaders.PersonalView);
+const SettingsModal = lazy(modalLoaders.SettingsModal);
+const ShareImportModal = lazy(modalLoaders.ShareImportModal);
+const AssumptionsAndRunsModal = lazy(modalLoaders.AssumptionsAndRunsModal);
+const DecisionSandboxModal = lazy(modalLoaders.DecisionSandboxModal);
+const WealthGoalModal = lazy(modalLoaders.WealthGoalModal);
+const StressCheckupModal = lazy(modalLoaders.StressCheckupModal);
+const QuickCommandModal = lazy(modalLoaders.QuickCommandModal);
+const CheckInModal = lazy(modalLoaders.CheckInModal);
+const CheckupPosterModal = lazy(modalLoaders.CheckupPosterModal);
+const FateQuizModal = lazy(modalLoaders.FateQuizModal);
+const RetirementPlannerModal = lazy(modalLoaders.RetirementPlannerModal);
+const QuickSpendCheckModal = lazy(modalLoaders.QuickSpendCheckModal);
+const KillLineRescueModal = lazy(modalLoaders.KillLineRescueModal);
+const AuthModal = lazy(modalLoaders.AuthModal);
+const LegalDocsModal = lazy(modalLoaders.LegalDocsModal);
+const FeedbackModal = lazy(modalLoaders.FeedbackModal);
+const LoanTruthMirrorModal = lazy(modalLoaders.LoanTruthMirrorModal);
+const SponsorModal = lazy(modalLoaders.SponsorModal);
+const AiCopilotModal = lazy(modalLoaders.AiCopilotModal);
+const AdminDashboard = lazy(modalLoaders.AdminDashboard);
 
 type DesktopTab = 'overview' | 'ledger' | 'profile';
 
@@ -284,6 +204,9 @@ function YuliuWorkspaceApp() {
     trackInitialPageView(prefs.lang);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Gently pre-warm modal JS chunks during browser idle time so opening any modal is instant
+  useEffect(() => scheduleIdleModalPrefetch(), []);
 
   const [desktopTab, setDesktopTab] = useState<DesktopTab>('overview');
   const [overviewCanvasMode, setOverviewCanvasMode] = useState<OverviewCanvasMode>('chart');
@@ -721,7 +644,7 @@ function YuliuWorkspaceApp() {
           cloudUserEmail={cloudAuth.user?.email ?? null}
         />
 
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalChunkFallback />}>
           {showSettingsOnEmpty && (
             <SettingsModal
               ledgerCount={ws.ledgers.length}
@@ -2010,7 +1933,7 @@ function YuliuWorkspaceApp() {
         />
       )}
 
-      <Suspense fallback={null}>
+      <Suspense fallback={<ModalChunkFallback />}>
         {modalTab && (
           <AssumptionsAndRunsModal
             initialTab={modalTab}

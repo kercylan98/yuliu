@@ -7,6 +7,7 @@ import {
 import { runMonteCarloAndStressTest, type MonteCarloPoint } from './decisions.js';
 import { computeAutoKillLine } from './rescue.js';
 import type {
+  CalculationResult,
   Entry,
   FinancingPayload,
   IncomePayload,
@@ -453,6 +454,7 @@ export function computeLedgerGlobalSnapshot(
   monthlyViews: MonthlyView[],
   globalMinBalance: string,
   firstNegativeDate: string | null,
+  baseCalc?: CalculationResult,
 ): LedgerGlobalSnapshot {
   const autoKill = computeAutoKillLine(entries, monthlyViews, ledger.liquidityPool);
   const hitsKillLine =
@@ -484,6 +486,7 @@ export function computeLedgerGlobalSnapshot(
   const stress = runMonteCarloAndStressTest(ledger, prePeriod, entries, {
     simulations: 120,
     annualVolatilityPct: 14,
+    baseCalc,
   });
 
   // Use exact day-level zero-income simulation runway from stress engine (avoids bogus "0天" when ledger starts near payday with small startingCash)
@@ -640,6 +643,12 @@ interface SimOptions {
   overrideStartAssetsAtRetireReal?: number;
   startFromRetireAgeOnly?: boolean;
   yearlyReturnShocks?: number[]; // additive nominal return shock per simulated year
+  /** Reuse precomputed statutory pension when retireAge is unchanged */
+  precomputedPensionInfo?: ReturnType<typeof computeStatutoryPension>;
+  /** Skip building full RetirementYearPoint row objects (used by binary searches & Monte Carlo) */
+  lightweight?: boolean;
+  /** Optional output buffer receiving per-year rounded endAssetsReal in lightweight mode */
+  outEndAssets?: number[];
 }
 
 function healthcareMultiplier(age: number, enabled: boolean): number {
@@ -655,32 +664,39 @@ function simulatePath(
   baseYear: number,
   opts: SimOptions = {},
 ) {
-  const input: RetirementPlanInput = {
-    ...baseInput,
-    retireAge: opts.overrideRetireAge ?? baseInput.retireAge,
-  };
-  const pensionInfo = computeStatutoryPension(input);
+  const input: RetirementPlanInput =
+    opts.overrideRetireAge !== undefined
+      ? { ...baseInput, retireAge: opts.overrideRetireAge }
+      : baseInput;
+  const pensionInfo = opts.precomputedPensionInfo ?? computeStatutoryPension(input);
   const inf = Math.max(0, Math.min(0.15, (Number(input.inflationPct) || 0) / 100));
   const preNom = (opts.overridePreReturnPct ?? (Number(input.preRetireReturnPct) || 0)) / 100;
   const postNom = (opts.overridePostReturnPct ?? (Number(input.postRetireReturnPct) || 0)) / 100;
   const preRealBase = (1 + preNom) / (1 + inf) - 1;
   const postRealBase = (1 + postNom) / (1 + inf) - 1;
 
-  const monthlySavings = opts.overrideMonthlySavings ?? Math.max(0, Number(D(input.monthlySavings || '0').toFixed(2)));
+  const monthlySavings =
+    opts.overrideMonthlySavings ?? Math.max(0, Number(input.monthlySavings) || 0);
   const targetMonthly =
-    opts.overrideTargetMonthlyToday ?? Math.max(0, Number(D(input.targetMonthlyPensionToday || '0').toFixed(2)));
+    opts.overrideTargetMonthlyToday ?? Math.max(0, Number(input.targetMonthlyPensionToday) || 0);
   const bridgeSideMonthly =
-    opts.overrideBridgeSideIncomeToday ?? Math.max(0, Number(D(input.bridgeSideIncomeToday || '0').toFixed(2)));
+    opts.overrideBridgeSideIncomeToday ?? Math.max(0, Number(input.bridgeSideIncomeToday) || 0);
   const bridgeSelfPayMonthly =
     input.pensionMode === 'cn_formula' && input.cnSelfPayBridgeToMinYears
-      ? Math.max(0, Number(D(input.cnBridgeSelfPayMonthlyToday || '0').toFixed(2)))
+      ? Math.max(0, Number(input.cnBridgeSelfPayMonthlyToday) || 0)
       : 0;
+  const partnerMonthly =
+    input.partnerEnabled && input.partnerMonthlyPensionToday
+      ? Math.max(0, Number(input.partnerMonthlyPensionToday) || 0)
+      : 0;
+  const partnerAgeOffset = input.partnerAgeOffset ?? 0;
+  const partnerClaimAge = input.partnerPensionStartAge ?? 58;
 
   const startAge = opts.startFromRetireAgeOnly ? input.retireAge : input.currentAge;
   let assetsReal =
     opts.overrideStartAssetsAtRetireReal !== undefined
       ? opts.overrideStartAssetsAtRetireReal
-      : Math.max(0, Number(D(input.currentAssets || '0').toFixed(2)));
+      : Math.max(0, Number(input.currentAssets) || 0);
 
   let assetsAtRetireReal = assetsReal;
   let depletionAge: number | null = null;
@@ -689,6 +705,8 @@ function simulatePath(
   let peakAssetsAge = startAge;
   let year1PassiveCoverPct = 0;
 
+  const lightweight = Boolean(opts.lightweight);
+  const outEndAssets = opts.outEndAssets;
   const rows: Omit<RetirementYearPoint, 'p10Real' | 'p50Real' | 'p90Real'>[] = [];
   const totalSteps = Math.max(1, input.lifeExpectancy - startAge);
 
@@ -696,11 +714,6 @@ function simulatePath(
     const age = startAge + i;
     const yearsFromNow = age - input.currentAge;
     const isWorking = age < input.retireAge;
-    const phase: RetirementYearPoint['phase'] = isWorking
-      ? 'accumulating'
-      : age < input.pensionStartAge
-        ? 'bridge'
-        : 'pension';
 
     if (age === input.retireAge) {
       assetsAtRetireReal = assetsReal;
@@ -736,13 +749,8 @@ function simulatePath(
         }
       }
       // Add household partner pension stream once partner reaches their own statutory pensionStartAge!
-      if (input.partnerEnabled && input.partnerMonthlyPensionToday) {
-        const partnerMonthly = Math.max(0, Number(D(input.partnerMonthlyPensionToday).toFixed(2)));
-        const partnerAge = age + (input.partnerAgeOffset ?? 0);
-        const partnerClaimAge = input.partnerPensionStartAge ?? 58;
-        if (partnerMonthly > 0 && partnerAge >= partnerClaimAge) {
-          annualPensionReal += partnerMonthly * 12;
-        }
+      if (partnerMonthly > 0 && age + partnerAgeOffset >= partnerClaimAge) {
+        annualPensionReal += partnerMonthly * 12;
       }
     }
 
@@ -754,7 +762,7 @@ function simulatePath(
     const annualInvestmentGainReal = startAssetsReal > 0 ? baseForGain * realRate : 0;
     const rawEnd = startAssetsReal + netCashflowReal + annualInvestmentGainReal;
 
-    if (!isWorking && age === input.retireAge && annualExpenseReal > 0) {
+    if (!lightweight && !isWorking && age === input.retireAge && annualExpenseReal > 0) {
       year1PassiveCoverPct = Math.round(
         ((Math.max(0, annualInvestmentGainReal) + annualPensionReal + annualSideIncomeReal) /
           (annualExpenseReal + annualSocialSelfPayReal)) *
@@ -766,34 +774,57 @@ function simulatePath(
       const drop = Math.max(1, startAssetsReal - rawEnd);
       const frac = Math.max(0, Math.min(0.99, startAssetsReal / drop));
       depletionAge = Number((age + frac).toFixed(1));
+      if (lightweight && !outEndAssets) {
+        return {
+          rows,
+          pensionInfo,
+          assetsAtRetireReal,
+          endAssetsReal: 0,
+          depletionAge,
+          survives: false,
+          postWorkGrowthYears,
+          peakAssetsReal,
+          peakAssetsAge,
+          year1PassiveCoverPct,
+        };
+      }
     }
 
     const endAssetsReal = Math.max(0, rawEnd);
-    const netChangeReal = endAssetsReal - startAssetsReal;
-    if (!isWorking && netChangeReal > 1 && depletionAge === null) {
-      postWorkGrowthYears += 1;
-    }
-    if (endAssetsReal > peakAssetsReal) {
-      peakAssetsReal = endAssetsReal;
-      peakAssetsAge = age + 1;
-    }
+    if (outEndAssets) {
+      outEndAssets[i] = Math.round(endAssetsReal * 100) / 100;
+    } else if (!lightweight) {
+      const phase: RetirementYearPoint['phase'] = isWorking
+        ? 'accumulating'
+        : age < input.pensionStartAge
+          ? 'bridge'
+          : 'pension';
+      const netChangeReal = endAssetsReal - startAssetsReal;
+      if (!isWorking && netChangeReal > 1 && depletionAge === null) {
+        postWorkGrowthYears += 1;
+      }
+      if (endAssetsReal > peakAssetsReal) {
+        peakAssetsReal = endAssetsReal;
+        peakAssetsAge = age + 1;
+      }
 
-    const infFactor = Math.pow(1 + inf, yearsFromNow + 1);
-    rows.push({
-      age: age + 1,
-      calendarYear: baseYear + yearsFromNow + 1,
-      phase,
-      startAssetsReal: Number(startAssetsReal.toFixed(2)),
-      endAssetsReal: Number(endAssetsReal.toFixed(2)),
-      endAssetsNominal: Number((endAssetsReal * infFactor).toFixed(2)),
-      annualSavingsReal: Number(annualSavingsReal.toFixed(2)),
-      annualExpenseReal: Number(annualExpenseReal.toFixed(2)),
-      annualPensionReal: Number(annualPensionReal.toFixed(2)),
-      annualSideIncomeReal: Number(annualSideIncomeReal.toFixed(2)),
-      annualSocialSelfPayReal: Number(annualSocialSelfPayReal.toFixed(2)),
-      annualInvestmentGainReal: Number(annualInvestmentGainReal.toFixed(2)),
-      netChangeReal: Number(netChangeReal.toFixed(2)),
-    });
+      const infFactor = Math.pow(1 + inf, yearsFromNow + 1);
+      rows.push({
+        age: age + 1,
+        calendarYear: baseYear + yearsFromNow + 1,
+        phase,
+        startAssetsReal: Number(startAssetsReal.toFixed(2)),
+        endAssetsReal: Number(endAssetsReal.toFixed(2)),
+        endAssetsNominal: Number((endAssetsReal * infFactor).toFixed(2)),
+        annualSavingsReal: Number(annualSavingsReal.toFixed(2)),
+        annualExpenseReal: Number(annualExpenseReal.toFixed(2)),
+        annualPensionReal: Number(annualPensionReal.toFixed(2)),
+        annualSideIncomeReal: Number(annualSideIncomeReal.toFixed(2)),
+        annualSocialSelfPayReal: Number(annualSocialSelfPayReal.toFixed(2)),
+        annualInvestmentGainReal: Number(annualInvestmentGainReal.toFixed(2)),
+        netChangeReal: Number(netChangeReal.toFixed(2)),
+      });
+    }
 
     assetsReal = endAssetsReal;
   }
@@ -828,6 +859,7 @@ function runRetirementMonteCarlo(
   input: RetirementPlanInput,
   baseYear: number,
   simulations = 500,
+  precomputedPensionInfo?: ReturnType<typeof computeStatutoryPension>,
 ) {
   const years = Math.max(1, input.lifeExpectancy - input.currentAge);
   const sigma = Math.max(0, input.annualVolatilityPct) / 100;
@@ -839,11 +871,12 @@ function runRetirementMonteCarlo(
     0;
   const rand = mulberry32(seed || 20261227);
 
-  const perYearValues: number[][] = Array.from({ length: years }, () => []);
+  const perYearValues: Float64Array[] = Array.from({ length: years }, () => new Float64Array(simulations));
+  const shocks = new Array<number>(years);
+  const outEndAssets = new Array<number>(years);
   let survivedCount = 0;
 
   for (let s = 0; s < simulations; s++) {
-    const shocks: number[] = new Array(years);
     for (let y = 0; y < years; y++) {
       if (sigma <= 0.0001) {
         shocks[y] = 0;
@@ -855,14 +888,19 @@ function runRetirementMonteCarlo(
         shocks[y] = Math.max(-0.55, Math.min(0.65, z * sigma));
       }
     }
-    const sim = simulatePath(input, baseYear, { yearlyReturnShocks: shocks });
+    const sim = simulatePath(input, baseYear, {
+      yearlyReturnShocks: shocks,
+      precomputedPensionInfo,
+      lightweight: true,
+      outEndAssets,
+    });
     if (sim.survives) survivedCount += 1;
-    for (let y = 0; y < sim.rows.length; y++) {
-      perYearValues[y].push(sim.rows[y].endAssetsReal);
+    for (let y = 0; y < years; y++) {
+      perYearValues[y][s] = outEndAssets[y];
     }
   }
 
-  const pct = (arr: number[], p: number) => {
+  const pct = (arr: Float64Array, p: number) => {
     if (arr.length === 0) return 0;
     const idx = Math.max(0, Math.min(arr.length - 1, Math.floor(arr.length * p)));
     return arr[idx];
@@ -872,7 +910,7 @@ function runRetirementMonteCarlo(
   const p50: number[] = [];
   const p90: number[] = [];
   for (let y = 0; y < years; y++) {
-    const sorted = perYearValues[y].sort((a, b) => a - b);
+    const sorted = perYearValues[y].sort();
     p10.push(Number(pct(sorted, 0.1).toFixed(2)));
     p50.push(Number(pct(sorted, 0.5).toFixed(2)));
     p90.push(Number(pct(sorted, 0.9).toFixed(2)));
@@ -907,7 +945,8 @@ export function evaluateRetirementPlan(
 
   // 1. Baseline deterministic trajectory
   const baseSim = simulatePath(input, baseYear);
-  const mc = runRetirementMonteCarlo(input, baseYear, 500);
+  const basePensionInfo = baseSim.pensionInfo;
+  const mc = runRetirementMonteCarlo(input, baseYear, 500, basePensionInfo);
 
   const trajectory: RetirementYearPoint[] = baseSim.rows.map((r, i) => ({
     ...r,
@@ -925,6 +964,8 @@ export function evaluateRetirementPlan(
       overrideTargetMonthlyToday: mid,
       overrideStartAssetsAtRetireReal: baseSim.assetsAtRetireReal,
       startFromRetireAgeOnly: true,
+      precomputedPensionInfo: basePensionInfo,
+      lightweight: true,
     });
     if (probe.survives) loPay = mid;
     else hiPay = mid;
@@ -939,6 +980,8 @@ export function evaluateRetirementPlan(
     const probe = simulatePath(input, baseYear, {
       overrideStartAssetsAtRetireReal: mid,
       startFromRetireAgeOnly: true,
+      precomputedPensionInfo: basePensionInfo,
+      lightweight: true,
     });
     if (probe.survives) hiNeed = mid;
     else loNeed = mid;
@@ -955,7 +998,11 @@ export function evaluateRetirementPlan(
     let hiSave = Math.max(200_000, (requiredAssetsAtRetireReal / (yearsToRetire * 12)) * 2.5);
     for (let i = 0; i < 32; i++) {
       const mid = (loSave + hiSave) / 2;
-      const probe = simulatePath(input, baseYear, { overrideMonthlySavings: mid });
+      const probe = simulatePath(input, baseYear, {
+        overrideMonthlySavings: mid,
+        precomputedPensionInfo: basePensionInfo,
+        lightweight: true,
+      });
       if (probe.survives) hiSave = mid;
       else loSave = mid;
     }
@@ -968,7 +1015,10 @@ export function evaluateRetirementPlan(
   // 5. Reverse Lever B: Earliest Safe Retirement Age (without changing savings or target lifestyle)
   let earliestSafeRetireAge: number | null = null;
   for (let testAge = input.currentAge; testAge <= 75; testAge++) {
-    const probe = simulatePath(input, baseYear, { overrideRetireAge: testAge });
+    const probe = simulatePath(input, baseYear, {
+      overrideRetireAge: testAge,
+      lightweight: true,
+    });
     if (probe.survives) {
       earliestSafeRetireAge = testAge;
       break;
@@ -985,13 +1035,19 @@ export function evaluateRetirementPlan(
     const maxReasonableSide = Math.max(100_000, Number(input.targetMonthlyPensionToday || '5000') * 3);
     const maxCheck = simulatePath(input, baseYear, {
       overrideBridgeSideIncomeToday: maxReasonableSide,
+      precomputedPensionInfo: basePensionInfo,
+      lightweight: true,
     });
     if (maxCheck.survives) {
       let loSide = currentBridgeSide;
       let hiSide = maxReasonableSide;
       for (let i = 0; i < 30; i++) {
         const mid = (loSide + hiSide) / 2;
-        const probe = simulatePath(input, baseYear, { overrideBridgeSideIncomeToday: mid });
+        const probe = simulatePath(input, baseYear, {
+          overrideBridgeSideIncomeToday: mid,
+          precomputedPensionInfo: basePensionInfo,
+          lightweight: true,
+        });
         if (probe.survives) hiSide = mid;
         else loSide = mid;
       }
@@ -1006,6 +1062,8 @@ export function evaluateRetirementPlan(
           overrideBridgeSideIncomeToday: bridgeSideIncomeToCloseGapToday,
           overrideStartAssetsAtRetireReal: mid,
           startFromRetireAgeOnly: true,
+          precomputedPensionInfo: basePensionInfo,
+          lightweight: true,
         });
         if (probe.survives) hiNeedSide = mid;
         else loNeedSide = mid;
@@ -1024,6 +1082,8 @@ export function evaluateRetirementPlan(
       const hiCheck = simulatePath(input, baseYear, {
         overridePreReturnPct: basePre + maxDelta,
         overridePostReturnPct: basePost + maxDelta,
+        precomputedPensionInfo: basePensionInfo,
+        lightweight: true,
       });
       if (hiCheck.survives) {
         let loD = 0;
@@ -1033,6 +1093,8 @@ export function evaluateRetirementPlan(
           const probe = simulatePath(input, baseYear, {
             overridePreReturnPct: basePre + mid,
             overridePostReturnPct: basePost + mid,
+            precomputedPensionInfo: basePensionInfo,
+            lightweight: true,
           });
           if (probe.survives) hiD = mid;
           else loD = mid;

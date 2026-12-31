@@ -104,6 +104,12 @@ import {
   computeLedgerMonthlyStructure,
 } from '../../lib/ledgerStructure.js';
 import type { StoredLedgerData } from '../../lib/localStore.js';
+import {
+  getLedgerFingerprint,
+  getOrComputeCached,
+  runDataToCalculationResult,
+  useDeferredCompute,
+} from '../../lib/perfCache.js';
 import { usePreferences } from '../../lib/preferences.js';
 import { MiniSparkline } from '../charts/MiniSparkline.js';
 import {
@@ -511,23 +517,39 @@ export function MobileApp({
       : views;
   }, [showMobileBaseOverlay, mobilePlanGroupsAnalysis, infOn, infRate]);
 
+  const mobileBaseCalc = useMemo(() => runDataToCalculationResult(runData), [runData]);
+  const mobileActiveFp = useMemo(
+    () => getLedgerFingerprint(ledger, prePeriod, activeViewEntries),
+    [ledger, prePeriod, activeViewEntries],
+  );
+  const mobileFullFp = useMemo(
+    () => getLedgerFingerprint(ledger, prePeriod, entries),
+    [ledger, prePeriod, entries],
+  );
+
   const mobileGlobalSnapshot = useMemo(
     () =>
-      computeLedgerGlobalSnapshot(
-        ledger,
-        prePeriod,
-        activeViewEntries,
-        runData.monthlyViews,
-        runData.run.summary.globalMinBalance,
-        runData.run.summary.firstNegativeDate,
+      getOrComputeCached(`global_snap:${mobileActiveFp}:${runData.run.paramsHash}`, () =>
+        computeLedgerGlobalSnapshot(
+          ledger,
+          prePeriod,
+          activeViewEntries,
+          runData.monthlyViews,
+          runData.run.summary.globalMinBalance,
+          runData.run.summary.firstNegativeDate,
+          mobileBaseCalc,
+        ),
       ),
     [
+      mobileActiveFp,
       ledger,
       prePeriod,
       activeViewEntries,
+      runData.run.paramsHash,
       runData.monthlyViews,
       runData.run.summary.globalMinBalance,
       runData.run.summary.firstNegativeDate,
+      mobileBaseCalc,
     ],
   );
   const mobileInlineWhatIf = useMemo(() => {
@@ -811,12 +833,14 @@ export function MobileApp({
     [cashflowEntries],
   );
 
-  const mobileResignationWindow = useMemo(
-    () =>
-      cashflowEntries.some((e) => e.isActive)
-        ? analyzeResignationWindow(ledger, prePeriod, entries, { gapMonths: 3 })
-        : null,
-    [ledger, prePeriod, entries, cashflowEntries],
+  const mobileResignKey = cashflowEntries.some((e) => e.isActive)
+    ? `resign:${mobileFullFp}:3:0:0:1`
+    : null;
+  const { data: mobileResignationWindow } = useDeferredCompute(mobileResignKey, () =>
+    analyzeResignationWindow(ledger, prePeriod, entries, {
+      gapMonths: 3,
+      baseCalc: mobileBaseCalc,
+    }),
   );
 
   const mobileWealthGoalPoint = useMemo(
@@ -2576,14 +2600,7 @@ export function MobileApp({
               ledger={ledger}
               prePeriod={prePeriod}
               entries={entries}
-              calc={{
-                paramsHash: runData.run.paramsHash,
-                columns: runData.columns,
-                events: runData.events,
-                monthlyViews: runData.monthlyViews,
-                identityCheck: runData.run.identityCheck,
-                summary: runData.run.summary,
-              }}
+              calc={mobileBaseCalc}
               disabled={isReadOnly}
               onOpenLoanTruthMirror={onOpenLoanTruthMirror}
               onMergeCashIncome={(entryId, amt) => {

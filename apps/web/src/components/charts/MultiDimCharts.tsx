@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
   Area,
   Bar,
@@ -33,7 +33,7 @@ import { usePreferences } from '../../lib/preferences.js';
 
 // ================= 1. Net Worth & Compounding Wealth Chart =================
 
-export function NetWorthWealthChart({
+export const NetWorthWealthChart = memo(function NetWorthWealthChart({
   monthlyViews,
   summary,
   stressBandSeries = null,
@@ -623,11 +623,11 @@ export function NetWorthWealthChart({
       </ResponsiveContainer>
     </div>
   );
-}
+});
 
 // ================= 2. Monthly Inflow vs Outflow & Net Surplus Chart =================
 
-export function MonthlyCashflowBarChart({
+export const MonthlyCashflowBarChart = memo(function MonthlyCashflowBarChart({
   monthlyViews,
   birthDate = null,
   height = 345,
@@ -836,7 +836,7 @@ export function MonthlyCashflowBarChart({
       </ResponsiveContainer>
     </div>
   );
-}
+});
 
 // ================= 3. Expense & Investment Allocation Breakdown =================
 
@@ -851,7 +851,7 @@ const PALETTE = [
   '#64748B',
 ];
 
-export function ExpenseBreakdownChart({
+export const ExpenseBreakdownChart = memo(function ExpenseBreakdownChart({
   monthlyViews,
   columns,
   horizonMonths,
@@ -1017,11 +1017,11 @@ export function ExpenseBreakdownChart({
       </div>
     </div>
   );
-}
+});
 
 // ================= 4. Integrated Lifelong Pension & Self-Sustaining Trajectory Chart =================
 
-export function PensionTrajectoryChart({
+export const PensionTrajectoryChart = memo(function PensionTrajectoryChart({
   report,
   height = 345,
 }: {
@@ -1194,4 +1194,4 @@ export function PensionTrajectoryChart({
       </ResponsiveContainer>
     </div>
   );
-}
+});

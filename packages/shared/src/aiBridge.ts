@@ -355,31 +355,44 @@ export function buildLedgerAiContextSnapshot(
   const killLine = computeAutoKillLine(entries, calc.monthlyViews, ledger.liquidityPool);
   const firstMonthKey = toMonthKey(prePeriod.endDate);
 
-  const layoff6m = evaluateCareerShockScenario(ledger, prePeriod, entries, {
-    kind: 'layoff',
-    startMonth: firstMonthKey,
-    gapMonths: 6,
-    severanceAmount: survivalFloor.currentMonthlyIncome,
-    unemploymentBenefitMonthly: '1800',
-    unemploymentBenefitMonths: 6,
-    selfPaySocialMonthly: '1000',
-    cutLivingPct: 20,
-    pauseInvestments: true,
-  });
+  const layoff6m = evaluateCareerShockScenario(
+    ledger,
+    prePeriod,
+    entries,
+    {
+      kind: 'layoff',
+      startMonth: firstMonthKey,
+      gapMonths: 6,
+      severanceAmount: survivalFloor.currentMonthlyIncome,
+      unemploymentBenefitMonthly: '1800',
+      unemploymentBenefitMonths: 6,
+      selfPaySocialMonthly: '1000',
+      cutLivingPct: 20,
+      pauseInvestments: true,
+    },
+    calc,
+  );
 
-  const payCut30 = evaluateCareerShockScenario(ledger, prePeriod, entries, {
-    kind: 'pay_cut',
-    startMonth: firstMonthKey,
-    payCutPct: 30,
-    cutLivingPct: 10,
-    pauseInvestments: false,
-  });
+  const payCut30 = evaluateCareerShockScenario(
+    ledger,
+    prePeriod,
+    entries,
+    {
+      kind: 'pay_cut',
+      startMonth: firstMonthKey,
+      payCutPct: 30,
+      cutLivingPct: 10,
+      pauseInvestments: false,
+    },
+    calc,
+  );
 
   const resignation = analyzeResignationWindow(ledger, prePeriod, entries, {
     gapMonths: 3,
     severanceAmount: '0',
     cutLivingPct: 15,
     pauseInvestments: true,
+    baseCalc: calc,
   });
 
   const retireSnap = computeLedgerGlobalSnapshot(
@@ -389,6 +402,7 @@ export function buildLedgerAiContextSnapshot(
     calc.monthlyViews,
     calc.summary.globalMinBalance,
     calc.summary.firstNegativeDate,
+    calc,
   );
   const pgAnalysis = evaluateAllPlanGroupsImpact(ledger, prePeriod, entries);
   const pgById = new Map(pgAnalysis.perGroup.map((g) => [g.groupId, g]));

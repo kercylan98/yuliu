@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
   Area,
   CartesianGrid,
@@ -80,7 +80,7 @@ interface ChartPoint {
   raw: MonthlyView;
 }
 
-export function BalanceCurveChart({
+export const BalanceCurveChart = memo(function BalanceCurveChart({
   monthlyViews,
   summary,
   probabilityReport,
@@ -890,4 +890,4 @@ export function BalanceCurveChart({
       </ResponsiveContainer>
     </div>
   );
-}
+});

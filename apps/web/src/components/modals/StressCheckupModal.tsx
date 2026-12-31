@@ -27,8 +27,10 @@ import {
   type StressCheckupReport,
 } from '@yuliu/shared';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
+import { getLedgerFingerprint, useDeferredCompute } from '../../lib/perfCache.js';
 import { useDismissTransition } from '../../hooks/useDismissTransition.js';
 import { usePreferences } from '../../lib/preferences.js';
+import { ModalComputeSkeleton } from '../common/ModalLoadingState.js';
 
 interface StressCheckupModalProps {
   ledger: Ledger;
@@ -60,32 +62,35 @@ export function StressCheckupModal({
   const isDark = resolvedTheme === 'dark';
   const [volatility, setVolatility] = useState(18);
 
-  const report = useMemo(
-    () =>
-      runMonteCarloAndStressTest(ledger, prePeriod, entries, {
-        simulations: 500,
-        annualVolatilityPct: volatility,
-      }),
+  const stressKey = useMemo(
+    () => `stress:${getLedgerFingerprint(ledger, prePeriod, entries)}:${volatility}`,
     [ledger, prePeriod, entries, volatility],
+  );
+
+  const { data: report } = useDeferredCompute(stressKey, () =>
+    runMonteCarloAndStressTest(ledger, prePeriod, entries, {
+      simulations: 500,
+      annualVolatilityPct: volatility,
+    }),
   );
 
   const chartData = useMemo(
     () =>
-      report.monteCarlo.series.map((pt) => ({
+      (report?.monteCarlo.series ?? []).map((pt) => ({
         shortLabel: pt.periodIndex === 0 ? '过渡' : `${pt.periodIndex}月`,
         ...pt,
       })),
-    [report.monteCarlo.series],
+    [report],
   );
 
   const gradeColor =
-    report.grade === 'S'
+    report?.grade === 'S'
       ? 'from-teal-500 to-emerald-600 text-white'
-      : report.grade === 'A'
+      : report?.grade === 'A'
         ? 'from-teal-600 to-cyan-600 text-white'
-        : report.grade === 'B'
+        : report?.grade === 'B'
           ? 'from-indigo-500 to-violet-600 text-white'
-          : report.grade === 'C'
+          : report?.grade === 'C'
             ? 'from-amber-500 to-orange-500 text-white'
             : 'from-rose-500 to-red-600 text-white';
 
@@ -127,7 +132,7 @@ export function StressCheckupModal({
               </div>
             </div>
             <div className="flex items-center gap-1.5">
-              {onOpenPoster && (
+              {onOpenPoster && report && (
                 <button
                   type="button"
                   onClick={() => onOpenPoster(report)}
@@ -149,6 +154,11 @@ export function StressCheckupModal({
         </div>
 
         {/* Body */}
+        {!report ? (
+          <div className="sheet-scroll flex-1 overflow-y-auto">
+            <ModalComputeSkeleton label="正在运行 500 组蒙特卡洛随机波动与黑天鹅压测..." />
+          </div>
+        ) : (
         <div className="sheet-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           {/* Top Grade Hero + Runway + Goal Win Rate */}
           <div className="grid gap-3 md:grid-cols-12">
@@ -440,6 +450,7 @@ export function StressCheckupModal({
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

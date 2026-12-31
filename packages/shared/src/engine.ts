@@ -939,6 +939,16 @@ export function resolveInvestmentCategory(
   return 'general';
 }
 
+const _investmentRatesCache = new Map<
+  string,
+  {
+    monthlyRate: Decimal;
+    annualRate: Decimal;
+    effectiveMonthlyRatePct: string;
+    effectiveAnnualRatePct: string;
+  }
+>();
+
 export function computeInvestmentRates(
   returnRate: string | number | null | undefined,
   period: 'annual' | 'monthly',
@@ -948,32 +958,48 @@ export function computeInvestmentRates(
   effectiveMonthlyRatePct: string;
   effectiveAnnualRatePct: string;
 } {
+  const cacheKey = `${period}::${returnRate ?? '0'}`;
+  const cached = _investmentRatesCache.get(cacheKey);
+  if (cached) return cached;
+
   const rawPct = D(returnRate ?? '0');
   const clampedPct = rawPct.lt(-95) ? new Decimal(-95) : rawPct;
   const r = clampedPct.div(100);
   const one = new Decimal(1);
 
+  let result: {
+    monthlyRate: Decimal;
+    annualRate: Decimal;
+    effectiveMonthlyRatePct: string;
+    effectiveAnnualRatePct: string;
+  };
   if (period === 'monthly') {
     const monthlyRate = r;
     const annualRate = one.plus(monthlyRate).pow(12).minus(one);
-    return {
+    result = {
+      monthlyRate,
+      annualRate,
+      effectiveMonthlyRatePct: monthlyRate.mul(100).toDecimalPlaces(2).toFixed(2),
+      effectiveAnnualRatePct: annualRate.mul(100).toDecimalPlaces(2).toFixed(2),
+    };
+  } else {
+    const annualRate = r;
+    const base = one.plus(annualRate);
+    const monthlyRate = base.gt(0)
+      ? base.pow(one.div(12)).minus(one)
+      : new Decimal(0);
+    result = {
       monthlyRate,
       annualRate,
       effectiveMonthlyRatePct: monthlyRate.mul(100).toDecimalPlaces(2).toFixed(2),
       effectiveAnnualRatePct: annualRate.mul(100).toDecimalPlaces(2).toFixed(2),
     };
   }
-  const annualRate = r;
-  const base = one.plus(annualRate);
-  const monthlyRate = base.gt(0)
-    ? base.pow(one.div(12)).minus(one)
-    : new Decimal(0);
-  return {
-    monthlyRate,
-    annualRate,
-    effectiveMonthlyRatePct: monthlyRate.mul(100).toDecimalPlaces(2).toFixed(2),
-    effectiveAnnualRatePct: annualRate.mul(100).toDecimalPlaces(2).toFixed(2),
-  };
+  if (_investmentRatesCache.size >= 512) {
+    _investmentRatesCache.clear();
+  }
+  _investmentRatesCache.set(cacheKey, result);
+  return result;
 }
 
 /**
@@ -1014,6 +1040,8 @@ export function formatRateStagesSummary(stages: RateStage[] | undefined): string
  * Deflate a nominal future value at `periodIndex` (months from start) back into
  * today's purchasing power using exact Decimal compounding: val / (1 + inf)^(m / 12).
  */
+const _inflationFactorCache = new Map<string, Decimal>();
+
 export function deflateByInflation(
   nominalValue: string | number | null | undefined,
   periodIndex: number,
@@ -1021,9 +1049,17 @@ export function deflateByInflation(
 ): string {
   const val = D(nominalValue ?? '0');
   if (periodIndex <= 0) return toExactStr(val);
-  const inf = D(annualInflationPct ?? '0').div(100);
-  if (inf.isZero() || inf.lte(-1)) return toExactStr(val);
-  const factor = new Decimal(1).plus(inf).pow(new Decimal(periodIndex).div(12));
+  const infKey = `${annualInflationPct ?? '0'}::${periodIndex}`;
+  let factor = _inflationFactorCache.get(infKey);
+  if (!factor) {
+    const inf = D(annualInflationPct ?? '0').div(100);
+    if (inf.isZero() || inf.lte(-1)) return toExactStr(val);
+    factor = new Decimal(1).plus(inf).pow(new Decimal(periodIndex).div(12));
+    if (_inflationFactorCache.size >= 2048) {
+      _inflationFactorCache.clear();
+    }
+    _inflationFactorCache.set(infKey, factor);
+  }
   return toExactStr(val.div(factor));
 }
 
@@ -1207,6 +1243,8 @@ export function calculateCashflow(
   const runningIncomeMap = new Map<string, Decimal>();
   const runningRecurringMap = new Map<string, Decimal>();
   const runningInvContribMap = new Map<string, Decimal>();
+  const precomputedIncomeStages = new Map<string, AmountStage[]>();
+  const precomputedRecurringStages = new Map<string, AmountStage[]>();
   const liabilityStateMap = new Map<
     string,
     {
@@ -1246,10 +1284,20 @@ export function calculateCashflow(
       const p = e.payload as IncomePayload;
       if (p.frequency !== 'once') {
         runningIncomeMap.set(e.id, D(p.amount));
+        precomputedIncomeStages.set(e.id, normalizeAmountStages(p.amountStages, p.growthStages));
       }
     } else if (e.kind === 'recurring') {
       const p = e.payload as RecurringPayload;
       runningRecurringMap.set(e.id, getEffectiveRecurringAmount(p));
+      precomputedRecurringStages.set(
+        e.id,
+        normalizeAmountStages(
+          p.amountStages,
+          p.growthStages,
+          p.adjustWithInflation,
+          p.inflationRateAnnual,
+        ),
+      );
     } else if (e.kind === 'investment') {
       const p = e.payload as InvestmentPayload;
       runningInvContribMap.set(e.id, D(p.amount));
@@ -1965,7 +2013,7 @@ export function calculateCashflow(
         const p = entry.payload as IncomePayload;
         if (p.frequency !== 'once') {
           const overrideVal = p.monthlyOverrides?.[monthKey];
-          const unifiedStages = normalizeAmountStages(p.amountStages, p.growthStages);
+          const unifiedStages = precomputedIncomeStages.get(entry.id) ?? [];
           let curr = runningIncomeMap.get(entry.id) ?? D(p.amount);
           if (unifiedStages.length > 0) {
             curr = stepAmountForPeriod(curr, D(p.amount), unifiedStages, periodIndex);
@@ -2413,12 +2461,7 @@ export function calculateCashflow(
         }
       } else if (entry.kind === 'recurring') {
         const p = entry.payload as RecurringPayload;
-        const unifiedStages = normalizeAmountStages(
-          p.amountStages,
-          p.growthStages,
-          p.adjustWithInflation,
-          p.inflationRateAnnual,
-        );
+        const unifiedStages = precomputedRecurringStages.get(entry.id) ?? [];
         let amount: Decimal;
         if (unifiedStages.length > 0) {
           let curr = runningRecurringMap.get(entry.id) ?? getEffectiveRecurringAmount(p);

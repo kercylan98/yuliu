@@ -2,6 +2,7 @@ import { D, Decimal, toExactStr, toMoney2 } from './decimal.js';
 import {
   addDays,
   addMonths,
+  applyPlanGroupFilter,
   calculateCashflow,
   computeInvestmentRates,
   diffDays,
@@ -20,6 +21,7 @@ import type {
   OneoffPayload,
   PrePeriod,
   RecurringPayload,
+  ReservePayload,
   UnexpectedBufferConfig,
 } from './types.js';
 
@@ -767,21 +769,33 @@ function computeRunwayDays(
   entries: Entry[],
   pauseDca: boolean,
 ): { days: number; capped: boolean } {
-  const testLedger: Ledger = {
-    ...structuredClone(ledger),
-    horizonMonths: Math.max(ledger.horizonMonths, 36),
-    cashAdvanceConfig: { ...ledger.cashAdvanceConfig, enabled: false },
-  };
-  const testEntries = structuredClone(entries).map((e) => {
+  const targetHorizon = Math.max(ledger.horizonMonths, 36);
+  const testEntries = entries.map((e) => {
     if (e.kind === 'income' || e.kind === 'financing') {
-      return { ...e, isActive: false };
+      return e.isActive ? { ...e, isActive: false } : e;
     }
     if (pauseDca && e.kind === 'investment') {
-      return { ...e, isActive: false };
+      return e.isActive ? { ...e, isActive: false } : e;
     }
     return e;
   });
-  const calc = calculateCashflow(testLedger, prePeriod, testEntries);
+
+  // Fast two-stage probe: zero-income runway almost always breaches within 36 months;
+  // probing 36m first is 100% bit-exact whenever firstNegativeDate occurs in months 1..36!
+  const firstHorizon = targetHorizon > 36 ? 36 : targetHorizon;
+  const probeLedger: Ledger = {
+    ...ledger,
+    horizonMonths: firstHorizon,
+    cashAdvanceConfig: { ...ledger.cashAdvanceConfig, enabled: false },
+  };
+  let calc = calculateCashflow(probeLedger, prePeriod, testEntries);
+  if (!calc.summary.firstNegativeDate && targetHorizon > firstHorizon) {
+    calc = calculateCashflow(
+      { ...probeLedger, horizonMonths: targetHorizon },
+      prePeriod,
+      testEntries,
+    );
+  }
   if (!calc.summary.firstNegativeDate) {
     const endDate = calc.monthlyViews[calc.monthlyViews.length - 1]?.endDate ?? ledger.startDate;
     return { days: Math.max(1, diffDays(ledger.startDate, endDate)), capped: true };
@@ -800,15 +814,28 @@ export function runMonteCarloAndStressTest(
     simulations?: number;
     annualVolatilityPct?: number;
     baseCalc?: CalculationResult;
+    /** Skip runway + emergency shock simulations when caller only consumes monteCarlo.series */
+    skipStressChecks?: boolean;
   },
 ): StressCheckupReport {
   const simulations = Math.max(100, Math.min(1000, options?.simulations ?? 500));
   const annualVolatilityPct = Math.max(2, Math.min(45, options?.annualVolatilityPct ?? 18));
   const baseCalc = options?.baseCalc ?? calculateCashflow(baseLedger, basePrePeriod, baseEntries);
+  const skipStressChecks = Boolean(options?.skipStressChecks);
 
   // 1. Exact Unemployment Survival Runway (Normal vs Lean/Pause DCA)
-  const runwayNormal = computeRunwayDays(baseLedger, basePrePeriod, baseEntries, false);
-  const runwayLean = computeRunwayDays(baseLedger, basePrePeriod, baseEntries, true);
+  let runwayNormal: { days: number; capped: boolean };
+  let runwayLean: { days: number; capped: boolean };
+  if (skipStressChecks) {
+    runwayNormal = { days: 0, capped: false };
+    runwayLean = { days: 0, capped: false };
+  } else {
+    runwayNormal = computeRunwayDays(baseLedger, basePrePeriod, baseEntries, false);
+    const hasActiveInv = baseEntries.some((e) => e.isActive && e.kind === 'investment');
+    runwayLean = hasActiveInv
+      ? computeRunwayDays(baseLedger, basePrePeriod, baseEntries, true)
+      : runwayNormal;
+  }
 
   // 2. Sudden Emergency Expense Stress Tiers (¥10k / ¥30k / ¥50k / ¥100k in Month 1)
   const firstMonth = basePrePeriod.endDate.slice(0, 7);
@@ -819,42 +846,125 @@ export function runMonteCarloAndStressTest(
     { amount: '50000', label: '突发 ¥5 万' },
     { amount: '100000', label: '突发 ¥10 万' },
   ];
-  const emergencyShocks: EmergencyShockTier[] = tiers.map((t) => {
-    const shockEntry: Entry = {
-      id: `stress-shock-${t.amount}`,
-      ledgerId: baseLedger.id,
-      code: `stress_${t.amount}`,
-      kind: 'oneoff',
-      name: t.label,
-      source: '压力测试',
-      isActive: true,
-      confirmedStatus: 'assumed',
-      probability: 100,
-      altAmount: null,
-      effectiveDate: null,
-      endDate: null,
-      notes: '',
-      sortOrder: 999,
-      payload: {
-        subKind: 'other',
-        amount: t.amount,
-        date: shockDate,
-        canUseCreditCard: false,
-        useCreditCard: false,
-        refundable: false,
-      } as OneoffPayload,
-      createdAt: baseLedger.createdAt,
-      updatedAt: baseLedger.updatedAt,
-    };
-    const res = calculateCashflow(baseLedger, basePrePeriod, [...baseEntries, shockEntry]);
-    return {
-      amount: t.amount,
-      label: t.label,
-      survives: res.summary.firstNegativeDate === null,
-      aboveReserve: D(res.summary.globalMinAvailableBuffer).gte(0),
-      minBalanceAfter: res.summary.globalMinBalance,
-    };
-  });
+  let emergencyShocks: EmergencyShockTier[];
+  if (skipStressChecks) {
+    emergencyShocks = [];
+  } else {
+    const effActiveEntries = applyPlanGroupFilter(baseLedger, baseEntries).filter((e) => e.isActive);
+    const hasCashFeedback =
+      Boolean(baseLedger.cashAdvanceConfig?.enabled) ||
+      Boolean(baseLedger.rollingAnchor) ||
+      effActiveEntries.some((e) => {
+        if (e.kind !== 'investment') return false;
+        const ip = e.payload as InvestmentPayload;
+        return (
+          Boolean(ip.pauseWhenBelowReserve) ||
+          ip.contributionMode === 'surplus_pct' ||
+          ip.contributionMode === 'excess_cash_pct'
+        );
+      });
+    const hasSameDayEvent = baseCalc.events.some((ev) => ev.date === shockDate);
+    const canUseExactLinearShift =
+      !hasCashFeedback && !hasSameDayEvent && shockDate >= basePrePeriod.endDate;
+
+    if (canUseExactLinearShift) {
+      const reserveAmt = D(baseCalc.summary.reserveAmount ?? '0');
+      const reserveCheckFrom: string | null =
+        effActiveEntries
+          .filter((e) => e.kind === 'reserve')
+          .map((e) => (e.payload as ReservePayload).checkFrom)
+          .filter(Boolean)
+          .sort()[0] ?? null;
+
+      let balBeforeShock = D(baseLedger.startingCash);
+      let preMinAll = new Decimal(Infinity);
+      let preMinChecked = new Decimal(Infinity);
+      let postMinAll = new Decimal(Infinity);
+      let postMinChecked = new Decimal(Infinity);
+
+      for (const ev of baseCalc.events) {
+        const bal = D(ev.balanceAfter);
+        const checked = !reserveCheckFrom || ev.date >= reserveCheckFrom;
+        if (ev.date < shockDate) {
+          balBeforeShock = bal;
+          if (bal.lt(preMinAll)) preMinAll = bal;
+          if (checked && bal.lt(preMinChecked)) preMinChecked = bal;
+        } else {
+          if (bal.lt(postMinAll)) postMinAll = bal;
+          if (checked && bal.lt(postMinChecked)) postMinChecked = bal;
+        }
+      }
+      const shockIsChecked = !reserveCheckFrom || shockDate >= reserveCheckFrom;
+      const startCash = D(baseLedger.startingCash);
+
+      emergencyShocks = tiers.map((t) => {
+        const shockAmt = D(t.amount);
+        const balAtShock = balBeforeShock.minus(shockAmt);
+        let absMin = Decimal.min(startCash, balAtShock);
+        if (preMinAll.isFinite() && preMinAll.lt(absMin)) absMin = preMinAll;
+        if (postMinAll.isFinite()) {
+          const postShifted = postMinAll.minus(shockAmt);
+          if (postShifted.lt(absMin)) absMin = postShifted;
+        }
+        let globalMin = new Decimal(Infinity);
+        if (preMinChecked.isFinite() && preMinChecked.lt(globalMin)) globalMin = preMinChecked;
+        if (shockIsChecked && balAtShock.lt(globalMin)) globalMin = balAtShock;
+        if (postMinChecked.isFinite()) {
+          const postShiftedChecked = postMinChecked.minus(shockAmt);
+          if (postShiftedChecked.lt(globalMin)) globalMin = postShiftedChecked;
+        }
+        if (!globalMin.isFinite()) globalMin = absMin;
+
+        const hasNegPre = preMinAll.isFinite() && preMinAll.lt(0);
+        const hasNegShock = balAtShock.lt(0);
+        const hasNegPost = postMinAll.isFinite() && postMinAll.minus(shockAmt).lt(0);
+        return {
+          amount: t.amount,
+          label: t.label,
+          survives: !(hasNegPre || hasNegShock || hasNegPost),
+          aboveReserve: globalMin.minus(reserveAmt).gte(0),
+          minBalanceAfter: toExactStr(globalMin),
+        };
+      });
+    } else {
+      emergencyShocks = tiers.map((t) => {
+        const shockEntry: Entry = {
+          id: `stress-shock-${t.amount}`,
+          ledgerId: baseLedger.id,
+          code: `stress_${t.amount}`,
+          kind: 'oneoff',
+          name: t.label,
+          source: '压力测试',
+          isActive: true,
+          confirmedStatus: 'assumed',
+          probability: 100,
+          altAmount: null,
+          effectiveDate: null,
+          endDate: null,
+          notes: '',
+          sortOrder: 999,
+          payload: {
+            subKind: 'other',
+            amount: t.amount,
+            date: shockDate,
+            canUseCreditCard: false,
+            useCreditCard: false,
+            refundable: false,
+          } as OneoffPayload,
+          createdAt: baseLedger.createdAt,
+          updatedAt: baseLedger.updatedAt,
+        };
+        const res = calculateCashflow(baseLedger, basePrePeriod, [...baseEntries, shockEntry]);
+        return {
+          amount: t.amount,
+          label: t.label,
+          survives: res.summary.firstNegativeDate === null,
+          aboveReserve: D(res.summary.globalMinAvailableBuffer).gte(0),
+          minBalanceAfter: res.summary.globalMinBalance,
+        };
+      });
+    }
+  }
 
   // 3. Top 3 Weakest Months
   const weakestMonths = [...baseCalc.monthlyViews]
@@ -1040,7 +1150,9 @@ export function runMonteCarloAndStressTest(
   score += Math.min(25, Math.round((runwayLean.days / 180) * 25));
   // Emergency Shock Survival (15 pts)
   const survivedShocks = emergencyShocks.filter((s) => s.survives).length;
-  score += Math.round((survivedShocks / emergencyShocks.length) * 15);
+  if (emergencyShocks.length > 0) {
+    score += Math.round((survivedShocks / emergencyShocks.length) * 15);
+  }
   // Wealth Trajectory / Growth (10 pts)
   const finalNW = D(baseCalc.summary.finalNetWorth ?? baseCalc.summary.finalBalance);
   if (finalNW.gt(D(baseLedger.startingCash))) score += 10;

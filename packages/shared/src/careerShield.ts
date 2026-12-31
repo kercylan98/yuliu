@@ -431,7 +431,13 @@ export function evaluateCareerShockScenario(
   const survivalFloor = computeSurvivalSalaryFloor(ledger, prePeriod, entries, baseCalc);
 
   const withKit = buildShockSimulation(ledger, prePeriod, entries, spec, false);
-  const withoutKit = buildShockSimulation(ledger, prePeriod, entries, spec, true);
+  const hasAnyKit =
+    Math.max(0, Math.round(spec.cutLivingPct ?? 0)) > 0 ||
+    Boolean(spec.pauseInvestments) ||
+    Boolean(spec.useHousingFundBuffer);
+  const withoutKit = hasAnyKit
+    ? buildShockSimulation(ledger, prePeriod, entries, spec, true)
+    : withKit;
 
   const measureRunway = (sim: ReturnType<typeof buildShockSimulation>) => {
     const evsFromShock = sim.calc.events.filter((ev) => ev.date >= sim.shockStartIso);

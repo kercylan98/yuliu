@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -20,6 +20,7 @@ import {
   type PrePeriod,
 } from '@yuliu/shared';
 import { fmtCompactMoney, fmtMoney } from '../../lib/format.js';
+import { getLedgerFingerprint, getOrComputeCached } from '../../lib/perfCache.js';
 
 interface LedgerHealthAndDebtBarProps {
   ledger: Ledger;
@@ -37,7 +38,7 @@ interface LedgerHealthAndDebtBarProps {
   onOpenLoanTruthMirror?: () => void;
 }
 
-export function LedgerHealthAndDebtBar({
+export const LedgerHealthAndDebtBar = memo(function LedgerHealthAndDebtBar({
   ledger,
   prePeriod,
   entries,
@@ -54,13 +55,24 @@ export function LedgerHealthAndDebtBar({
 }: LedgerHealthAndDebtBarProps) {
   const [expanded, setExpanded] = useState(false);
 
+  const cacheBaseKey = useMemo(
+    () => `${getLedgerFingerprint(ledger, prePeriod, entries)}:${calc.paramsHash}`,
+    [ledger, prePeriod, entries, calc.paramsHash],
+  );
+
   const debtRoadmap = useMemo(
-    () => analyzeDebtPayoffRoadmap(ledger, prePeriod, entries, calc),
-    [ledger, prePeriod, entries, calc],
+    () =>
+      getOrComputeCached(`debt_road:${cacheBaseKey}`, () =>
+        analyzeDebtPayoffRoadmap(ledger, prePeriod, entries, calc),
+      ),
+    [cacheBaseKey, ledger, prePeriod, entries, calc],
   );
   const health = useMemo(
-    () => auditLedgerHealth(ledger, prePeriod, entries, calc, debtRoadmap),
-    [ledger, prePeriod, entries, calc, debtRoadmap],
+    () =>
+      getOrComputeCached(`health_audit:${cacheBaseKey}`, () =>
+        auditLedgerHealth(ledger, prePeriod, entries, calc, debtRoadmap),
+      ),
+    [cacheBaseKey, ledger, prePeriod, entries, calc, debtRoadmap],
   );
 
   const showDebtCard =
@@ -310,4 +322,4 @@ export function LedgerHealthAndDebtBar({
       )}
     </section>
   );
-}
+});
